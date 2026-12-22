@@ -41,7 +41,7 @@ func TestQuotes(t *testing.T) {
 		want   int
 	}{
 		{[]domain.Quote{b, a}, 2},
-		{[]domain.Quote{a, b}, 0}, // the same download again
+		{[]domain.Quote{a, b}, 0},   // the same download again
 		{[]domain.Quote{halved}, 1}, // a short download after a split of two for one
 	} {
 		if n, err := s.SaveQuotes(ctx, ticker, step.quotes); err != nil || n != step.want {
