@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
@@ -80,6 +81,11 @@ type Nonlinear struct {
 // Detected reports whether structure beyond linear correlation was found. It is not
 // evidence of chaos: changing volatility can produce it too.
 func (n Nonlinear) Detected() bool { return n.PValue < 0.05 }
+
+// HoldoutRun reports whether any holdout has been scored.
+func (r Report) HoldoutRun() bool {
+	return slices.ContainsFunc(r.Findings, func(f Finding) bool { return f.Holdout != nil })
+}
 
 // Find returns the finding for a model at a horizon.
 func (r Report) Find(model string, h domain.Horizon) (Finding, bool) {
