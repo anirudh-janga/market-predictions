@@ -1,6 +1,7 @@
 package stats_test
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -112,6 +113,9 @@ func TestOverfitStatisticsRejectUnusableInput(t *testing.T) {
 	}
 	if _, err := stats.OverfitProbability([][]float64{{1, 2, 3, 4}, {1, 2, 3}}, 2); err == nil {
 		t.Error("settings with different periods were compared")
+	}
+	if _, err := stats.OverfitProbability([][]float64{{1, math.NaN()}, {1, 2}}, 2); err == nil {
+		t.Error("an undefined error was accepted")
 	}
 	if _, err := stats.OverfitProbability([][]float64{{1, 2}, {1, 2}}, 3); err == nil {
 		t.Error("an odd number of blocks was accepted")

@@ -76,6 +76,11 @@ func OverfitProbability(errors [][]float64, blocks int) (float64, error) {
 		if len(e) != len(errors[0]) || len(e) < blocks {
 			return 0, fmt.Errorf("setting %d has %d periods; all need the same number, at least %d", i, len(e), blocks)
 		}
+		for _, v := range e {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return 0, fmt.Errorf("setting %d has an error of %v", i, v)
+			}
+		}
 		sums[i] = blockSums(e, blocks)
 	}
 	overfit, splits := 0, 0
