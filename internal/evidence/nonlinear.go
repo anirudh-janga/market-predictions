@@ -17,7 +17,7 @@ import (
 // Settings of the surrogate test, fixed in docs/PREREGISTRATION.md.
 const (
 	embedDimension   = 3
-	excludeMonths    = 12
+	excludeMonths    = 12 // on either side, the twelfth included
 	volatilityMonths = 12
 	numNeighbours    = 10
 	numSurrogates    = 199
@@ -57,7 +57,7 @@ func testNonlinearity(ctx context.Context, src study.Source, last domain.Month) 
 }
 
 func describe(x []float64) (predictionError, lyapunov float64, err error) {
-	e, err := chaos.Embed(x, embedDimension, excludeMonths)
+	e, err := chaos.Embed(x, embedDimension, excludeMonths+1)
 	if err != nil {
 		return 0, 0, err
 	}
