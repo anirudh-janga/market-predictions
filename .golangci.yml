@@ -1,0 +1,20 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - gocritic
+    - misspell
+    - nestif
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    nestif:
+      min-complexity: 5
+    revive:
+      rules:
+        - name: exported
+        - name: context-as-argument
+        - name: error-return
+        - name: indent-error-flow
+        - name: var-naming
