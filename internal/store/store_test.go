@@ -1,0 +1,106 @@
+package store_test
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/store"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
+)
+
+var january = domain.MonthOf(2024, time.January)
+
+func open(t *testing.T, path string) *store.Store {
+	t.Helper()
+	s, err := store.Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return s
+}
+
+func observations(t *testing.T, values ...float64) []timeline.Observation {
+	t.Helper()
+	var out []timeline.Observation
+	for i, v := range values {
+		m := january.Add(i)
+		o, err := timeline.Observe(m, v, m.End())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+func save(t *testing.T, s *store.Store, obs []timeline.Observation, retrieved domain.Date, want int) {
+	t.Helper()
+	n, err := s.SaveObservations(context.Background(), "x", obs, retrieved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != want {
+		t.Errorf("added %d figures, want %d", n, want)
+	}
+}
+
+func TestSavingTwiceChangesNothing(t *testing.T) {
+	// The name checks that the path is not misread as a connection option.
+	path := filepath.Join(t.TempDir(), "my data?mode=ro#1.db")
+	day := january.Add(6).End()
+	s := open(t, path)
+	save(t, s, observations(t, 1, 2), day, 2)
+	save(t, s, observations(t, 1, 2), day, 0)
+	save(t, open(t, path), observations(t, 1, 2, 3), day, 1)
+}
+
+func TestRevisionKeepsWhatWasKnownBefore(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "a.db"))
+	revised := january.Add(6).End()
+	save(t, s, observations(t, 1, 2), january.Add(2).End(), 2)
+	save(t, s, observations(t, 1, 5), revised, 1)
+	save(t, s, observations(t, 1, 5), revised.AddDays(1), 0)
+
+	got, err := s.Series(context.Background(), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	february := january.Add(1)
+	if v, _ := got.AsOf(revised.AddDays(-1)).At(february); v != 2 {
+		t.Errorf("before the revision the value was %v, want 2", v)
+	}
+	if v, _ := got.AsOf(revised).At(february); v != 5 {
+		t.Errorf("after the revision the value was %v, want 5", v)
+	}
+}
+
+func TestMissingSeries(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "a.db"))
+	if _, err := s.Series(context.Background(), "nothing"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSeveralProcessesCanWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	var wg sync.WaitGroup
+	for i := range 4 {
+		s := open(t, path)
+		wg.Go(func() {
+			if _, err := s.SaveObservations(context.Background(), string(rune('a'+i)), observations(t, 1, 2, 3), january.End()); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+}
