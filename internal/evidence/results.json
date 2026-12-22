@@ -1,0 +1,682 @@
+{
+  "data_through": "2006-12",
+  "findings": [
+    {
+      "study": "market",
+      "model": "cape",
+      "horizon_years": 1,
+      "development": {
+        "months": 1356,
+        "separate_outcomes": 113,
+        "out_of_sample_r2": -0.008729042748018223,
+        "p_value": 0.6244,
+        "holm_p_value": 1,
+        "interval_factor": 1.135979518900917,
+        "beat_rate": 0.5427728613569321,
+        "overfit_probability": 0.45634920634920634
+      }
+    },
+    {
+      "study": "market",
+      "model": "regime",
+      "horizon_years": 1,
+      "development": {
+        "months": 1356,
+        "separate_outcomes": 113,
+        "out_of_sample_r2": -0.010407990339065476,
+        "p_value": 0.7818,
+        "holm_p_value": 1,
+        "interval_factor": 1.0933277684649558,
+        "beat_rate": 0.5427728613569321,
+        "overfit_probability": 0.4126984126984127
+      }
+    },
+    {
+      "study": "market",
+      "model": "neighbours",
+      "horizon_years": 1,
+      "development": {
+        "months": 1356,
+        "separate_outcomes": 113,
+        "out_of_sample_r2": -0.13516228146469644,
+        "p_value": 0.988,
+        "holm_p_value": 1,
+        "interval_factor": 1.29550422739643,
+        "beat_rate": 0.5427728613569321,
+        "overfit_probability": 0
+      }
+    },
+    {
+      "study": "market",
+      "model": "equal-weight",
+      "horizon_years": 1,
+      "development": {
+        "months": 1356,
+        "separate_outcomes": 113,
+        "out_of_sample_r2": -0.004244528975490214,
+        "p_value": 0.6042,
+        "holm_p_value": 1,
+        "interval_factor": 1.1013225457400868,
+        "beat_rate": 0.5427728613569321
+      }
+    },
+    {
+      "study": "market",
+      "model": "hedge",
+      "horizon_years": 1,
+      "development": {
+        "months": 1356,
+        "separate_outcomes": 113,
+        "out_of_sample_r2": -0.0027955522859386406,
+        "p_value": 0.5744,
+        "holm_p_value": 1,
+        "interval_factor": 1.100776766091139,
+        "beat_rate": 0.5427728613569321
+      }
+    },
+    {
+      "study": "market",
+      "model": "minimax-regret",
+      "horizon_years": 1,
+      "development": {
+        "months": 1356,
+        "separate_outcomes": 113,
+        "out_of_sample_r2": -0.026501397380794378,
+        "p_value": 0.8832,
+        "holm_p_value": 1,
+        "interval_factor": 1.1193907407818975,
+        "beat_rate": 0.5427728613569321
+      }
+    },
+    {
+      "study": "market",
+      "model": "cape",
+      "horizon_years": 3,
+      "development": {
+        "months": 1308,
+        "separate_outcomes": 36,
+        "out_of_sample_r2": 0.0053624430436226556,
+        "p_value": 0.465,
+        "holm_p_value": 1,
+        "interval_factor": 1.461449098205631,
+        "beat_rate": 0.5359327217125383,
+        "overfit_probability": 0.7420634920634921
+      }
+    },
+    {
+      "study": "market",
+      "model": "regime",
+      "horizon_years": 3,
+      "development": {
+        "months": 1308,
+        "separate_outcomes": 36,
+        "out_of_sample_r2": -0.004158336709810806,
+        "p_value": 0.753,
+        "holm_p_value": 1,
+        "interval_factor": 1.3132460592039708,
+        "beat_rate": 0.5359327217125383,
+        "overfit_probability": 0.4166666666666667
+      }
+    },
+    {
+      "study": "market",
+      "model": "neighbours",
+      "horizon_years": 3,
+      "development": {
+        "months": 1308,
+        "separate_outcomes": 36,
+        "out_of_sample_r2": -0.14902073968486462,
+        "p_value": 0.9918,
+        "holm_p_value": 1,
+        "interval_factor": 1.9298934737917863,
+        "beat_rate": 0.5359327217125383,
+        "overfit_probability": 0.003968253968253968
+      }
+    },
+    {
+      "study": "market",
+      "model": "equal-weight",
+      "horizon_years": 3,
+      "development": {
+        "months": 1308,
+        "separate_outcomes": 36,
+        "out_of_sample_r2": 0.012352225063357425,
+        "p_value": 0.2498,
+        "holm_p_value": 1,
+        "interval_factor": 1.453780726195996,
+        "beat_rate": 0.5359327217125383
+      }
+    },
+    {
+      "study": "market",
+      "model": "hedge",
+      "horizon_years": 3,
+      "development": {
+        "months": 1308,
+        "separate_outcomes": 36,
+        "out_of_sample_r2": 0.012304704610245132,
+        "p_value": 0.2388,
+        "holm_p_value": 1,
+        "interval_factor": 1.3965779786415746,
+        "beat_rate": 0.5359327217125383
+      }
+    },
+    {
+      "study": "market",
+      "model": "minimax-regret",
+      "horizon_years": 3,
+      "development": {
+        "months": 1308,
+        "separate_outcomes": 36,
+        "out_of_sample_r2": 0.011858767789516445,
+        "p_value": 0.3148,
+        "holm_p_value": 1,
+        "interval_factor": 1.383518892841206,
+        "beat_rate": 0.5359327217125383
+      }
+    },
+    {
+      "study": "market",
+      "model": "cape",
+      "horizon_years": 5,
+      "development": {
+        "months": 1260,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": 0.03322352163836362,
+        "p_value": 0.3536,
+        "holm_p_value": 1,
+        "interval_factor": 1.5140988173613732,
+        "beat_rate": 0.5214285714285715,
+        "overfit_probability": 0.7380952380952381
+      }
+    },
+    {
+      "study": "market",
+      "model": "regime",
+      "horizon_years": 5,
+      "development": {
+        "months": 1260,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": 0.005710612109921298,
+        "p_value": 0.3696,
+        "holm_p_value": 1,
+        "interval_factor": 1.4363792450946549,
+        "beat_rate": 0.5214285714285715,
+        "overfit_probability": 0.8531746031746031
+      }
+    },
+    {
+      "study": "market",
+      "model": "neighbours",
+      "horizon_years": 5,
+      "development": {
+        "months": 1260,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": -0.04970240198596554,
+        "p_value": 0.7996,
+        "holm_p_value": 1,
+        "interval_factor": 1.7241958537311313,
+        "beat_rate": 0.5214285714285715,
+        "overfit_probability": 0.051587301587301584
+      }
+    },
+    {
+      "study": "market",
+      "model": "equal-weight",
+      "horizon_years": 5,
+      "development": {
+        "months": 1260,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": 0.04076961215261621,
+        "p_value": 0.0936,
+        "holm_p_value": 1,
+        "interval_factor": 1.4845350704611608,
+        "beat_rate": 0.5214285714285715
+      }
+    },
+    {
+      "study": "market",
+      "model": "hedge",
+      "horizon_years": 5,
+      "development": {
+        "months": 1260,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": 0.024512461092546234,
+        "p_value": 0.2498,
+        "holm_p_value": 1,
+        "interval_factor": 1.511516258513114,
+        "beat_rate": 0.5214285714285715
+      }
+    },
+    {
+      "study": "market",
+      "model": "minimax-regret",
+      "horizon_years": 5,
+      "development": {
+        "months": 1260,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": -0.0046813249855988115,
+        "p_value": 0.5582,
+        "holm_p_value": 1,
+        "interval_factor": 1.5358008541815134,
+        "beat_rate": 0.5214285714285715
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "value",
+      "horizon_years": 1,
+      "development": {
+        "months": 823,
+        "separate_outcomes": 68,
+        "out_of_sample_r2": 0.026967320419075902,
+        "p_value": 0.0128,
+        "holm_p_value": 0.156,
+        "interval_factor": 0.6103543624260697,
+        "beat_rate": 0.5608748481166465,
+        "overfit_probability": 0.20634920634920634
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "value",
+      "horizon_years": 3,
+      "development": {
+        "months": 775,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": 0.07497500697264248,
+        "p_value": 0.0066,
+        "holm_p_value": 0.0924,
+        "interval_factor": 0.7395011344602527,
+        "beat_rate": 0.604516129032258,
+        "overfit_probability": 0.09523809523809523
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "value",
+      "horizon_years": 5,
+      "development": {
+        "months": 727,
+        "separate_outcomes": 12,
+        "out_of_sample_r2": 0.13031904474886435,
+        "p_value": 0.0046,
+        "holm_p_value": 0.069,
+        "interval_factor": 0.7800584471945133,
+        "beat_rate": 0.6287482806052269,
+        "overfit_probability": 0.06746031746031746
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "profitability",
+      "horizon_years": 1,
+      "development": {
+        "months": 379,
+        "separate_outcomes": 31,
+        "out_of_sample_r2": 0.01128667579853082,
+        "p_value": 0.2694,
+        "holm_p_value": 1,
+        "interval_factor": 0.8465891319097585,
+        "beat_rate": 0.5060686015831135,
+        "overfit_probability": 0.6587301587301587
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "profitability",
+      "horizon_years": 3,
+      "development": {
+        "months": 331,
+        "separate_outcomes": 9,
+        "out_of_sample_r2": 0.041839494382170606,
+        "p_value": 0.0868,
+        "holm_p_value": 0.711,
+        "interval_factor": 0.846325204772616,
+        "beat_rate": 0.4990936555891239,
+        "overfit_probability": 0.2619047619047619
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "profitability",
+      "horizon_years": 5,
+      "development": {
+        "months": 283,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": 0.07237426248259748,
+        "p_value": 0.012,
+        "holm_p_value": 0.156,
+        "interval_factor": 0.9437620497916526,
+        "beat_rate": 0.4950530035335689,
+        "overfit_probability": 0
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "investment",
+      "horizon_years": 1,
+      "development": {
+        "months": 379,
+        "separate_outcomes": 31,
+        "out_of_sample_r2": 0.03272974200240153,
+        "p_value": 0.0616,
+        "holm_p_value": 0.6776,
+        "interval_factor": 0.878244908663691,
+        "beat_rate": 0.5319261213720317,
+        "overfit_probability": 0.5753968253968254
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "investment",
+      "horizon_years": 3,
+      "development": {
+        "months": 331,
+        "separate_outcomes": 9,
+        "out_of_sample_r2": 0.06507679877554551,
+        "p_value": 0.0616,
+        "holm_p_value": 0.6776,
+        "interval_factor": 0.9990742131034678,
+        "beat_rate": 0.5622356495468278,
+        "overfit_probability": 0.49603174603174605
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "investment",
+      "horizon_years": 5,
+      "development": {
+        "months": 283,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": 0.08580351654132412,
+        "p_value": 0.079,
+        "holm_p_value": 0.711,
+        "interval_factor": 1.2047762903349215,
+        "beat_rate": 0.6190812720848057,
+        "overfit_probability": 0.3611111111111111
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "momentum",
+      "horizon_years": 1,
+      "development": {
+        "months": 817,
+        "separate_outcomes": 68,
+        "out_of_sample_r2": 0.15956702354221697,
+        "p_value": 0.0006,
+        "holm_p_value": 0.0096,
+        "interval_factor": 0.6460768008804093,
+        "beat_rate": 0.48531211750305997,
+        "overfit_probability": 0.19444444444444445
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "momentum",
+      "horizon_years": 3,
+      "development": {
+        "months": 769,
+        "separate_outcomes": 21,
+        "out_of_sample_r2": 0.3790149154908746,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0036000000000000003,
+        "interval_factor": 0.669605355902125,
+        "beat_rate": 0.48842652795838754,
+        "overfit_probability": 0.0873015873015873
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "momentum",
+      "horizon_years": 5,
+      "development": {
+        "months": 721,
+        "separate_outcomes": 12,
+        "out_of_sample_r2": 0.5343838673258186,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0036000000000000003,
+        "interval_factor": 0.7022438049244534,
+        "beat_rate": 0.4783633841886269,
+        "overfit_probability": 0
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "low-volatility",
+      "horizon_years": 1,
+      "development": {
+        "months": 379,
+        "separate_outcomes": 31,
+        "out_of_sample_r2": -0.01298357637824954,
+        "p_value": 0.7036,
+        "holm_p_value": 1,
+        "interval_factor": 0.79242624012964,
+        "beat_rate": 0.5443271767810026,
+        "overfit_probability": 0.8293650793650794
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "low-volatility",
+      "horizon_years": 3,
+      "development": {
+        "months": 331,
+        "separate_outcomes": 9,
+        "out_of_sample_r2": 0.021974200972757818,
+        "p_value": 0.3362,
+        "holm_p_value": 1,
+        "interval_factor": 0.806396046126376,
+        "beat_rate": 0.5809667673716012,
+        "overfit_probability": 0.8849206349206349
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "low-volatility",
+      "horizon_years": 5,
+      "development": {
+        "months": 283,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": 0.06112279652457675,
+        "p_value": 0.1242,
+        "holm_p_value": 0.8694000000000001,
+        "interval_factor": 0.7604013012918389,
+        "beat_rate": 0.6208480565371025,
+        "overfit_probability": 0.25396825396825395
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "low-beta",
+      "horizon_years": 1,
+      "development": {
+        "months": 379,
+        "separate_outcomes": 31,
+        "out_of_sample_r2": -0.005709180737859976,
+        "p_value": 0.8908,
+        "holm_p_value": 1,
+        "interval_factor": 0.7834812042745933,
+        "beat_rate": 0.5319261213720317,
+        "overfit_probability": 0.3888888888888889
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "low-beta",
+      "horizon_years": 3,
+      "development": {
+        "months": 331,
+        "separate_outcomes": 9,
+        "out_of_sample_r2": -0.0323744404660784,
+        "p_value": 0.9124,
+        "holm_p_value": 1,
+        "interval_factor": 0.8277182605111395,
+        "beat_rate": 0.5622356495468278,
+        "overfit_probability": 0.26587301587301587
+      }
+    },
+    {
+      "study": "cross-section",
+      "model": "low-beta",
+      "horizon_years": 5,
+      "development": {
+        "months": 283,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.08150137457308593,
+        "p_value": 0.8128,
+        "holm_p_value": 1,
+        "interval_factor": 0.9701730534101692,
+        "beat_rate": 0.5674911660777385,
+        "overfit_probability": 0.6626984126984127
+      }
+    },
+    {
+      "study": "crowding",
+      "model": "crowding",
+      "horizon_years": 1,
+      "development": {
+        "months": 320,
+        "separate_outcomes": 26,
+        "out_of_sample_r2": 0.01694604628980123,
+        "p_value": 0.0902,
+        "holm_p_value": 0.2706,
+        "interval_factor": 1.146404035829872,
+        "beat_rate": 0.51640625,
+        "overfit_probability": 0.1388888888888889
+      }
+    },
+    {
+      "study": "crowding",
+      "model": "crowding",
+      "horizon_years": 3,
+      "development": {
+        "months": 272,
+        "separate_outcomes": 7,
+        "out_of_sample_r2": 0.044014105402387704,
+        "p_value": 0.1094,
+        "holm_p_value": 0.2706,
+        "interval_factor": 1.131197162067647,
+        "beat_rate": 0.5376838235294118,
+        "overfit_probability": 0.31746031746031744
+      }
+    },
+    {
+      "study": "crowding",
+      "model": "crowding",
+      "horizon_years": 5,
+      "development": {
+        "months": 224,
+        "separate_outcomes": 3,
+        "out_of_sample_r2": -0.016896828593232494,
+        "p_value": 0.5872,
+        "holm_p_value": 0.5872,
+        "interval_factor": 1.3850737554233066,
+        "beat_rate": 0.5323660714285714,
+        "overfit_probability": 0.6190476190476191
+      }
+    },
+    {
+      "study": "risk",
+      "model": "entropy",
+      "horizon_years": 1,
+      "development": {
+        "months": 704,
+        "separate_outcomes": 58,
+        "out_of_sample_r2": -0.0604394978034839,
+        "p_value": 0.9006,
+        "holm_p_value": 1,
+        "interval_factor": 1.133220977449953,
+        "beat_rate": 0.4971590909090909,
+        "overfit_probability": 0.24603174603174602
+      }
+    },
+    {
+      "study": "risk",
+      "model": "hurst",
+      "horizon_years": 1,
+      "development": {
+        "months": 704,
+        "separate_outcomes": 58,
+        "out_of_sample_r2": -0.013410256471835913,
+        "p_value": 0.7864,
+        "holm_p_value": 1,
+        "interval_factor": 1.0304535884473385,
+        "beat_rate": 0.4971590909090909,
+        "overfit_probability": 0.6587301587301587
+      }
+    },
+    {
+      "study": "risk",
+      "model": "entropy",
+      "horizon_years": 3,
+      "development": {
+        "months": 656,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.36415097249499606,
+        "p_value": 0.93,
+        "holm_p_value": 1,
+        "interval_factor": 1.3174987626337489,
+        "beat_rate": 0.5,
+        "overfit_probability": 0.11507936507936507
+      }
+    },
+    {
+      "study": "risk",
+      "model": "hurst",
+      "horizon_years": 3,
+      "development": {
+        "months": 656,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.024840096493856434,
+        "p_value": 0.775,
+        "holm_p_value": 1,
+        "interval_factor": 1.0695780578820844,
+        "beat_rate": 0.5,
+        "overfit_probability": 0.8174603174603174
+      }
+    },
+    {
+      "study": "risk",
+      "model": "entropy",
+      "horizon_years": 5,
+      "development": {
+        "months": 608,
+        "separate_outcomes": 10,
+        "out_of_sample_r2": -0.6455662472742976,
+        "p_value": 0.9328,
+        "holm_p_value": 1,
+        "interval_factor": 1.538212793871048,
+        "beat_rate": 0.600328947368421,
+        "overfit_probability": 0.09126984126984126
+      }
+    },
+    {
+      "study": "risk",
+      "model": "hurst",
+      "horizon_years": 5,
+      "development": {
+        "months": 608,
+        "separate_outcomes": 10,
+        "out_of_sample_r2": 0.0516729606073022,
+        "p_value": 0.1852,
+        "holm_p_value": 1,
+        "interval_factor": 1.1326220928959345,
+        "beat_rate": 0.600328947368421,
+        "overfit_probability": 0.6111111111111112
+      }
+    }
+  ],
+  "nonlinear_structure": {
+    "months": 954,
+    "prediction_error": 1.4541151584757155,
+    "median_surrogate_error": 1.4840757364579622,
+    "p_value": 0.165,
+    "lyapunov_exponent": 0.3942076559758867,
+    "surrogate_lyapunov_95pc_range": [
+      0.38862106335276503,
+      0.41143932665919575
+    ]
+  }
+}

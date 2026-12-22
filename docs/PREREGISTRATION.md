@@ -136,6 +136,26 @@ Made while writing the code and before any result was computed.
 - 2026-12-22: M2 and M3 use price returns before inflation and dividends, because Shiller's
   dividends are public only after six months.
 
+- 2026-12-22: the economic test starts in 2007-02, the first month a holdout forecast covers.
+
+### From portfolios to one company
+
+Written on 2026-12-22, after the development results and before the holdout was run. It
+changes no test and no grade.
+
+The deciles are re-sorted: momentum every month, the others every June. A result over five
+years is about a portfolio that keeps replacing its members. A company that is held drifts
+out of its decile, so the result does not carry over in full. When a premium is applied to
+one company, the yearly effect is therefore multiplied by:
+
+| Premium | 1 year | 3 years | 5 years | Assumption |
+|---|---|---|---|---|
+| Momentum | 1/2 | 1/6 | 1/10 | Half the effect in the first year, none after |
+| Value, profitability, investment | 1 | 0.77 | 0.61 | Full in the first year; each later year keeps 3/4 of the one before |
+
+These factors are judgements, not estimates. No test here measures how long one company
+keeps a premium. The program must say so where it shows a company forecast.
+
 ## Amendments
 
 None. An amended or added model is graded at most C until five blocks of data dated after
