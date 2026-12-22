@@ -11,9 +11,9 @@ import (
 // Report holds everything the studies found. It and the types below are plain records,
 // written once by the runner and saved as JSON; judgements about them are methods.
 type Report struct {
-	DataThrough string    `json:"data_through"` // last month of the US data
-	Findings    []Finding `json:"findings"`
-	Nonlinear   Nonlinear `json:"nonlinear_structure"`
+	DataThrough string     `json:"data_through"` // last month of the US data
+	Findings    []Finding  `json:"findings"`
+	Nonlinear   *Nonlinear `json:"nonlinear_structure,omitempty"` // nil until tested
 }
 
 // Finding is the evidence for one model at one horizon.
