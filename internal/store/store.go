@@ -10,9 +10,13 @@ import (
 	"io/fs"
 	"net/url"
 	"slices"
+	"time"
 
-	_ "modernc.org/sqlite" // the pure Go driver, registered as "sqlite"
+	"modernc.org/sqlite" // the pure Go driver, registered as "sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
+
+const openTimeout = 15 * time.Second
 
 // ErrNotFound is returned when the requested data has not been stored.
 var ErrNotFound = errors.New("not found")
@@ -34,7 +38,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, fmt.Errorf("open database %s: %w", path, err)
 	}
 	s := &Store{db}
-	if err := s.migrate(ctx); err != nil {
+	if err := s.migrateWhenFree(ctx); err != nil {
 		return nil, errors.Join(fmt.Errorf("open database %s: %w", path, err), db.Close())
 	}
 	return s, nil
@@ -42,6 +46,25 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 // Close releases the database.
 func (s *Store) Close() error { return s.db.Close() }
+
+// migrateWhenFree retries while another process is creating the same file. SQLite does not
+// apply its busy timeout to the first switch of a file to write-ahead logging.
+func (s *Store) migrateWhenFree(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, openTimeout)
+	defer cancel()
+	for {
+		err := s.migrate(ctx)
+		var failure *sqlite.Error
+		if !errors.As(err, &failure) || failure.Code()&0xff != sqlite3.SQLITE_BUSY {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
 
 // migrate applies, in one transaction, every migration the file has not yet had. The
 // file's user_version counts those applied.

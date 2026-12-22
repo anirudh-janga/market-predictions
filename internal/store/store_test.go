@@ -91,16 +91,32 @@ func TestMissingSeries(t *testing.T) {
 	}
 }
 
-func TestSeveralProcessesCanWrite(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "a.db")
-	var wg sync.WaitGroup
-	for i := range 4 {
-		s := open(t, path)
-		wg.Go(func() {
-			if _, err := s.SaveObservations(context.Background(), string(rune('a'+i)), observations(t, 1, 2, 3), january.End()); err != nil {
-				t.Error(err)
-			}
-		})
+func TestRepeatedMonthIsRejected(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "a.db"))
+	twice := append(observations(t, 1), observations(t, 2)...)
+	if _, err := s.SaveObservations(context.Background(), "x", twice, january.End()); err == nil {
+		t.Error("two values for one month were accepted")
 	}
-	wg.Wait()
+}
+
+// Each round has several openers create the same new file and write to it at once.
+func TestSeveralProcessesCanOpenAndWrite(t *testing.T) {
+	for range 10 {
+		path := filepath.Join(t.TempDir(), "a.db")
+		var wg sync.WaitGroup
+		for i := range 8 {
+			wg.Go(func() {
+				s, err := store.Open(context.Background(), path)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				defer func() { _ = s.Close() }()
+				if _, err := s.SaveObservations(context.Background(), string(rune('a'+i)), observations(t, 1, 2, 3), january.End()); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+	}
 }

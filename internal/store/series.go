@@ -10,12 +10,16 @@ import (
 )
 
 // SaveObservations adds new figures to a series and returns how many were added. Figures
-// already stored are skipped, so the same download can be saved any number of times.
+// already stored are skipped, so the same download can be saved any number of times. A
+// download must give each month once.
 //
 // A figure that differs from the stored one is a revision. It is added beside the original
 // as public from the day it was retrieved, because that is the first day this program
 // could have known it.
 func (s *Store) SaveObservations(ctx context.Context, name string, obs []timeline.Observation, retrieved domain.Date) (int, error) {
+	if m, repeated := repeatedMonth(obs); repeated {
+		return 0, fmt.Errorf("save series %s: %s appears twice", name, m)
+	}
 	added := 0
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		id, err := seriesID(ctx, tx, name)
@@ -45,7 +49,6 @@ func (s *Store) SaveObservations(ctx context.Context, name string, obs []timelin
 			if _, err := insert.ExecContext(ctx, id, o.Month().String(), public.String(), o.Value()); err != nil {
 				return err
 			}
-			stored[o.Month().String()] = o.Value()
 			added++
 		}
 		return nil
@@ -54,6 +57,17 @@ func (s *Store) SaveObservations(ctx context.Context, name string, obs []timelin
 		return 0, fmt.Errorf("save series %s: %w", name, err)
 	}
 	return added, nil
+}
+
+func repeatedMonth(obs []timeline.Observation) (domain.Month, bool) {
+	seen := make(map[domain.Month]bool, len(obs))
+	for _, o := range obs {
+		if seen[o.Month()] {
+			return o.Month(), true
+		}
+		seen[o.Month()] = true
+	}
+	return domain.Month{}, false
 }
 
 func seriesID(ctx context.Context, tx *sql.Tx, name string) (int64, error) {
