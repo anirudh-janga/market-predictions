@@ -8,7 +8,8 @@ trust.
     gofmt -l .                 # prints nothing
     go vet ./...
     golangci-lint run
-    go test -race ./...
+    go test -race -short ./...
+    go test ./internal/evidence   # the full procedure, over a minute
 
 - One story from [docs/PLAN.md](docs/PLAN.md) per pull request, under about 400 changed
   lines excluding generated files and fixtures.

@@ -59,6 +59,12 @@ func (t Track) Skill(h domain.Horizon, seed uint64) (Skill, error) {
 	return skill, nil
 }
 
+// MonthlyErrors returns the model's squared error in each month, averaged over assets.
+func (t Track) MonthlyErrors() []float64 {
+	own, _ := t.monthlyErrors()
+	return own
+}
+
 // monthlyErrors returns the squared errors of the model and of the baseline, averaged over
 // the assets of each month so that a month counts once.
 func (t Track) monthlyErrors() (own, base []float64) {
