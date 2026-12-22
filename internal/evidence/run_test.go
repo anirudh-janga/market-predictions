@@ -1,0 +1,110 @@
+package evidence_test
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"testing"
+	"time"
+
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
+)
+
+type fake map[string]timeline.Series
+
+func (f fake) Series(_ context.Context, name string) (timeline.Series, error) {
+	s, ok := f[name]
+	if !ok {
+		return timeline.Series{}, fmt.Errorf("no series %s", name)
+	}
+	return s, nil
+}
+
+func (f fake) add(t *testing.T, name string, first, last domain.Month, value func() float64) {
+	t.Helper()
+	var obs []timeline.Observation
+	for m := first; m.Sub(last) <= 0; m = m.Add(1) {
+		o, err := timeline.Observe(m, value(), m.End())
+		if err != nil {
+			t.Fatal(err)
+		}
+		obs = append(obs, o)
+	}
+	s, err := timeline.NewSeries(name, obs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f[name] = s
+}
+
+// world is a century in which nothing can be forecast, except that the top value decile
+// beats the bottom one by twice valuePremium a month.
+func world(t *testing.T, valuePremium float64) fake {
+	t.Helper()
+	first, abroad, last := domain.MonthOf(1926, time.July), domain.MonthOf(1990, time.July), domain.MonthOf(2026, time.June)
+	rng := rand.New(rand.NewPCG(7, 7))
+	noise := func(mean, sd float64) func() float64 {
+		return func() float64 { return mean + sd*rng.NormFloat64() }
+	}
+	f := fake{}
+	price := 100.0
+	f.add(t, shiller.Price, first, last, func() float64 {
+		price *= math.Exp(0.005 + 0.04*rng.NormFloat64())
+		return price
+	})
+	f.add(t, shiller.CPI, first, last, func() float64 { return 10 })
+	f.add(t, shiller.Dividend, first, last, func() float64 { return 1 })
+	f.add(t, shiller.Earnings, first, last, func() float64 { return 5 })
+	f.add(t, french.FactorSeries("us", "rf"), first, last, func() float64 { return 0.002 })
+	f.add(t, french.FactorSeries("us", "mkt-rf"), first, last, noise(0.006, 0.045))
+	for _, factor := range []string{"hml", "rmw", "cma", "wml"} {
+		mean := 0.0
+		if factor == "hml" {
+			mean = valuePremium
+		}
+		f.add(t, french.FactorSeries("us", factor), first, last, noise(mean, 0.03))
+		for _, region := range french.Regions() {
+			f.add(t, french.FactorSeries(region, factor), abroad, last, noise(mean, 0.03))
+		}
+	}
+	for _, sort := range french.Sorts() {
+		for d := 1; d <= 10; d++ {
+			mean := 0.008
+			if sort == "value" {
+				mean += valuePremium * (2*float64(d-1)/9 - 1)
+			}
+			f.add(t, french.DecileSeries(sort, d), first, last, noise(mean, 0.02))
+		}
+	}
+	return f
+}
+
+// Development must find what is there and little that is not.
+func TestDevelopmentFindsOnlyThePlantedEffect(t *testing.T) {
+	if testing.Short() {
+		t.Skip("takes most of a minute; CI runs it in a job of its own")
+	}
+	r, err := evidence.Develop(context.Background(), world(t, 0.004))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 3 * (6 + 6 + 1 + 2); len(r.Findings) != want {
+		t.Errorf("%d findings, want %d: 15 models at 3 horizons", len(r.Findings), want)
+	}
+	for _, f := range r.Findings {
+		if f.Holdout != nil || f.Grade() != evidence.Untested {
+			t.Errorf("%s has a holdout or a grade after development alone", f.Model)
+		}
+		if found := f.Development.HolmPValue < 0.05; found != (f.Model == "value") {
+			t.Errorf("%s at %d years: effect found is %t, with p = %v", f.Model, f.Years, found, f.Development.HolmPValue)
+		}
+	}
+	if r.Nonlinear.Detected() {
+		t.Errorf("nonlinear structure was found in noise: %+v", *r.Nonlinear)
+	}
+}

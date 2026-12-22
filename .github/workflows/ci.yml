@@ -24,7 +24,17 @@ jobs:
       - name: build without cgo
         run: CGO_ENABLED=0 go build ./...
       - name: test
-        run: go test -race ./...
+        run: go test -race -short ./...
+  evidence:
+    # The full procedure on synthetic data. Under the race detector it would take too long.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: test
+        run: go test ./internal/evidence
   lint:
     runs-on: ubuntu-latest
     steps:
