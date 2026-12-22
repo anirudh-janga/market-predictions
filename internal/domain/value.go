@@ -102,3 +102,18 @@ func (i Interval) Level() Probability { return i.level }
 
 // Contains reports whether x lies within the interval, ends included.
 func (i Interval) Contains(x float64) bool { return i.low <= x && x <= i.high }
+
+// Quote is the closing price on a day.
+type Quote struct {
+	day   Date
+	price Price
+}
+
+// NewQuote pairs a price with its day.
+func NewQuote(d Date, p Price) Quote { return Quote{d, p} }
+
+// Day returns the trading day.
+func (q Quote) Day() Date { return q.day }
+
+// Price returns the closing price.
+func (q Quote) Price() Price { return q.price }
