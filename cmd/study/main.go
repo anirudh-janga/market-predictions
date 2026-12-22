@@ -8,11 +8,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
@@ -24,19 +27,21 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	if err := run(ctx); err != nil {
+	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "study:", err)
-		stop()
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context) error {
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 	database := flag.String("db", "research.db", "database of research data")
 	results := flag.String("results", "internal/evidence/results.json", "file of results")
 	flag.Parse()
+	if flag.NArg() != 1 {
+		return fmt.Errorf("give options first, then one of refresh, develop or confirm")
+	}
 	db, err := store.Open(ctx, *database)
 	if err != nil {
 		return err
@@ -66,7 +71,11 @@ func refresh(ctx context.Context, db *store.Store) error {
 // develop refuses to replace results that include the holdout: changing a model after
 // seeing them is what the registration forbids.
 func develop(ctx context.Context, db *store.Store, path string) error {
-	if old, err := read(path); err == nil && old.HoldoutRun() {
+	old, err := read(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err // it may include a holdout that cannot be read
+	}
+	if old.HoldoutRun() {
 		return fmt.Errorf("%s already includes the holdout", path)
 	}
 	report, err := evidence.Develop(ctx, db)
@@ -98,14 +107,15 @@ func read(path string) (evidence.Report, error) {
 	return evidence.Read(f)
 }
 
+// write replaces the file in one step, so that an interruption cannot lose the results.
 func write(path string, r evidence.Report) error {
-	f, err := os.Create(path)
+	f, err := os.CreateTemp(filepath.Dir(path), "results-*.tmp")
 	if err != nil {
 		return err
 	}
-	if err := r.Write(f); err != nil {
-		_ = f.Close()
+	defer func() { _ = os.Remove(f.Name()) }() // does nothing once renamed
+	if err := errors.Join(r.Write(f), f.Chmod(0o644), f.Close()); err != nil {
 		return err
 	}
-	return f.Close()
+	return os.Rename(f.Name(), path)
 }
