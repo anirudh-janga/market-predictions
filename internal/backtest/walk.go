@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"sort"
 
 	"golang.org/x/sync/errgroup"
 
@@ -45,24 +46,24 @@ func (t Track) Len() int { return len(t.scores) }
 // Scores returns the forecasts in order of time.
 func (t Track) Scores() []Score { return append([]Score(nil), t.scores...) }
 
-// EndedBy keeps the forecasts whose outcome ended by month m.
-func (t Track) EndedBy(m domain.Month) Track {
-	return t.keep(func(s Score) bool { return s.End().Sub(m) <= 0 })
+// EndedBy keeps the forecasts whose outcome ended by month m. It fails if none did, since
+// nothing can be measured on an empty track.
+func (t Track) EndedBy(m domain.Month) (Track, error) {
+	n := sort.Search(len(t.scores), func(i int) bool { return t.scores[i].End().Sub(m) > 0 })
+	return t.part(0, n)
 }
 
-// MadeFrom keeps the forecasts made in month m or later.
-func (t Track) MadeFrom(m domain.Month) Track {
-	return t.keep(func(s Score) bool { return s.Origin().Sub(m) >= 0 })
+// MadeFrom keeps the forecasts made in month m or later. It fails if there are none.
+func (t Track) MadeFrom(m domain.Month) (Track, error) {
+	n := sort.Search(len(t.scores), func(i int) bool { return t.scores[i].Origin().Sub(m) >= 0 })
+	return t.part(n, len(t.scores))
 }
 
-func (t Track) keep(wanted func(Score) bool) Track {
-	out := Track{name: t.name}
-	for _, s := range t.scores {
-		if wanted(s) {
-			out.scores = append(out.scores, s)
-		}
+func (t Track) part(from, to int) (Track, error) {
+	if from >= to {
+		return Track{}, fmt.Errorf("%s has no forecasts in this window", t.name)
 	}
-	return out
+	return Track{t.name, t.scores[from:to:to]}, nil
 }
 
 // Walk makes a forecast in every month of h that has at least minMonths of known history,
@@ -113,8 +114,11 @@ func forecastMonth(h model.History, origin domain.Month, m, baseline model.Model
 	if err != nil {
 		return nil, fmt.Errorf("%s: %s: %w", origin, baseline.Name(), err)
 	}
-	scores := make([]Score, len(examples))
-	for i, e := range examples {
+	var scores []Score
+	for _, e := range examples {
+		if !training.Includes(e.Asset()) {
+			continue // the asset is too new for any model to know it
+		}
 		f, err := fitted.Forecast(e.Case)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", origin, err)
@@ -123,7 +127,7 @@ func forecastMonth(h model.History, origin domain.Month, m, baseline model.Model
 		if err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", origin, baseline.Name(), err)
 		}
-		scores[i] = Score{e.Span, e.Asset(), f, b, e.Outcome()}
+		scores = append(scores, Score{e.Span, e.Asset(), f, b, e.Outcome()})
 	}
 	return scores, nil
 }

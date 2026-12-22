@@ -3,6 +3,7 @@ package backtest
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
@@ -38,20 +39,24 @@ func (t Track) Skill(h domain.Horizon, seed uint64) (Skill, error) {
 	for i := range own {
 		advantage[i] = base[i] - own[i]
 	}
+	skill := Skill{
+		months:   len(own),
+		blocks:   len(own) / h.Months(),
+		rSquared: 1 - stats.Mean(own)/stats.Mean(base),
+		pValue:   1,
+	}
+	if slices.Equal(own, base) {
+		return skill, nil // a rejected effect leaves the model equal to its baseline
+	}
 	b, err := stats.NewBootstrap(h.Months(), resamples, seed)
 	if err != nil {
 		return Skill{}, err
 	}
-	p, err := b.MeanAbovePValue(advantage)
+	skill.pValue, err = b.MeanAbovePValue(advantage)
 	if err != nil {
 		return Skill{}, fmt.Errorf("skill of %s at %s: %w", t.name, h, err)
 	}
-	return Skill{
-		months:   len(own),
-		blocks:   len(own) / h.Months(),
-		rSquared: 1 - stats.Mean(own)/stats.Mean(base),
-		pValue:   p,
-	}, nil
+	return skill, nil
 }
 
 // monthlyErrors returns the squared errors of the model and of the baseline, averaged over

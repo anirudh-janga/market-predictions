@@ -88,7 +88,8 @@ func (e Example) Outcome() float64 { return e.outcome }
 type History struct{ examples []Example }
 
 // NewHistory orders the examples. It requires outcomes to become known in the order the
-// forecasts were made, which makes "known by" a cut at one point.
+// forecasts were made, which makes "known by" a cut at one point. Forecasts made in the
+// same month must end in the same month, so that a month falls in one window or another.
 func NewHistory(examples []Example) (History, error) {
 	if len(examples) == 0 {
 		return History{}, fmt.Errorf("a history needs examples")
@@ -98,6 +99,10 @@ func NewHistory(examples []Example) (History, error) {
 		return cmp.Or(a.origin.Sub(b.origin), a.known.Sub(b.known))
 	})
 	for i := 1; i < len(sorted); i++ {
+		if sorted[i].origin == sorted[i-1].origin && sorted[i].end != sorted[i-1].end {
+			return History{}, fmt.Errorf("forecasts from %s end in both %s and %s",
+				sorted[i].origin, sorted[i-1].end, sorted[i].end)
+		}
 		if sorted[i].known.Sub(sorted[i-1].known) < 0 {
 			return History{}, fmt.Errorf("the outcome from %s was known before the one from %s",
 				sorted[i].origin, sorted[i-1].origin)
@@ -126,6 +131,11 @@ type Training struct{ examples []Example }
 // Len returns the number of examples.
 func (t Training) Len() int { return len(t.examples) }
 
+// Includes reports whether anything can have been learned about the asset.
+func (t Training) Includes(asset string) bool {
+	return slices.ContainsFunc(t.examples, func(e Example) bool { return e.asset == asset })
+}
+
 // Months returns the number of different months in which the forecasts were made.
 func (t Training) Months() int { return len(origins(t.examples)) }
 
@@ -140,12 +150,8 @@ func (t Training) holdBack() (fit, score Training) {
 	start := months[len(months)-len(months)/3]
 	last := months[len(months)-1]
 	fit = History(t).KnownBy(start)
-	seen := map[string]bool{}
-	for _, e := range fit.examples {
-		seen[e.asset] = true
-	}
 	for _, e := range between(t.examples, start, last.Add(1)) {
-		if seen[e.asset] {
+		if fit.Includes(e.asset) {
 			score.examples = append(score.examples, e)
 		}
 	}

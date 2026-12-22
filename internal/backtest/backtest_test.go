@@ -48,7 +48,12 @@ func simulate(t *testing.T, months int, effect float64, seed uint64) model.Histo
 
 func example(t *testing.T, month int, x, outcome float64) model.Example {
 	t.Helper()
-	c, err := model.NewCase("market", map[model.Feature]float64{signal: x})
+	return exampleOf(t, "market", month, x, outcome)
+}
+
+func exampleOf(t *testing.T, asset string, month int, x, outcome float64) model.Example {
+	t.Helper()
+	c, err := model.NewCase(asset, map[model.Feature]float64{signal: x})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,9 +166,44 @@ func TestForecastStartsWhenHistorySuffices(t *testing.T) {
 func TestWindowsSplitDevelopmentFromHoldout(t *testing.T) {
 	track := walk(t, simulate(t, 600, 0, 1), model.Mean{})
 	cut := start.Add(400)
-	development, holdout := track.EndedBy(cut), track.MadeFrom(cut.Add(1))
+	development, err := track.EndedBy(cut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holdout, err := track.MadeFrom(cut.Add(1))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if lost := track.Len() - development.Len() - holdout.Len(); lost != 12 {
 		t.Errorf("%d forecasts straddle the split, want the 12 that overlap it", lost)
+	}
+	if _, err := track.MadeFrom(never); err == nil {
+		t.Error("an empty window was returned as if it could be measured")
+	}
+}
+
+func TestModelEqualToItsBaselineHasNoSkill(t *testing.T) {
+	s := skill(t, walk(t, simulate(t, 400, 0, 1), model.Mean{}))
+	if s.RSquared() != 0 || s.PValue() != 1 {
+		t.Errorf("R² = %v, p = %v, want 0 and 1", s.RSquared(), s.PValue())
+	}
+}
+
+func TestLateAssetIsForecastOnceKnown(t *testing.T) {
+	var examples []model.Example
+	for i := range 300 {
+		examples = append(examples, exampleOf(t, "a", i, 0, math.Sin(float64(i))))
+		if i >= 200 {
+			examples = append(examples, exampleOf(t, "b", i, 0, math.Cos(float64(i))))
+		}
+	}
+	h, err := model.NewHistory(examples)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// a: months 131 to 299. b: its first outcome is known at month 212.
+	if n := walk(t, h, model.Mean{}).Len(); n != 169+88 {
+		t.Errorf("%d forecasts, want 257", n)
 	}
 }
 
