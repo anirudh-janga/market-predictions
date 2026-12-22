@@ -71,7 +71,8 @@ survivorship-free data here. They are **untested**, not supported.
 - **First forecast:** the first month with at least 120 training months.
 - **Tuning** happens inside each fit. The last third of the training months scores each
   setting after fitting on earlier months, purged the same way. If fewer than 60 months
-  remain to fit on, the setting is s = 0.5, or k = 20 and m = 3.
+  remain to fit on, or no setting scores better, the setting is s = 0.5, or k = 20 and
+  m = 3.
 - **Combinations** M5 and M6 use only errors public by t. Until 120 are known they use equal
   weights.
 - **Development window:** outcomes that ended by 2006-12.
@@ -124,6 +125,12 @@ Caps:
 `baseline + Σ wᵢ·(forecastᵢ − baseline) / max(1, Σ wᵢ)`. With no supported model this is the
 baseline. X1 to X6 are combined for a company. C1, R1 and R2 are reported and do not enter
 a company forecast.
+
+## Clarifications
+
+Made while writing the code and before any result was computed.
+
+- 2026-12-22: ties between settings go to s = 0.5, or k = 20 and m = 3.
 
 ## Amendments
 
