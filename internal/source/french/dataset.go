@@ -59,10 +59,10 @@ func Datasets() []Dataset {
 		// two factors it adds are read from it.
 		factors("F-F_Research_Data_5_Factors_2x3", "us", "rmw", "cma"),
 		factors("F-F_Momentum_Factor", "us"),
-		breakpoints("BE-ME_Breakpoints", "value"),
-		breakpoints("OP_Breakpoints", "profitability"),
-		breakpoints("INV_Breakpoints", "investment"),
-		breakpoints("Prior_2-12_Breakpoints", "momentum"),
+		breakpoints("BE-ME_Breakpoints", "value", 2),
+		breakpoints("OP_Breakpoints", "profitability", 1),
+		breakpoints("INV_Breakpoints", "investment", 1),
+		breakpoints("Prior_2-12_Breakpoints", "momentum", 1),
 	}
 	regional := map[string]string{
 		"europe": "Europe", "japan": "Japan", "asia-pacific": "Asia_Pacific_ex_Japan", "emerging": "Emerging",
@@ -85,8 +85,9 @@ func factors(file, market string, only ...string) Dataset {
 	return Dataset{file, func(lines []string) (Observations, error) { return parseFactors(lines, market, only) }}
 }
 
-func breakpoints(file, sort string) Dataset {
-	return Dataset{file, func(lines []string) (Observations, error) { return parseBreakpoints(lines, sort) }}
+// breakpoints describes a file whose rows give counts firm counts before the percentiles.
+func breakpoints(file, sort string, counts int) Dataset {
+	return Dataset{file, func(lines []string) (Observations, error) { return parseBreakpoints(lines, sort, counts) }}
 }
 
 // observe records a figure as public when its month ended: returns are visible in the

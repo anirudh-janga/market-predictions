@@ -30,12 +30,10 @@ Missing data are indicated by -99.99 or -999.
 const factorFile = "Notes.\r\n\r\n,Mkt-RF,SMB,HML,RMW,CMA,RF\r\n199007    ,0.77    ,0.60   ,-0.36    ,0.21    ,1.35    ,0.68\r\n" +
 	"\r\n Annual Factors: January-December\r\n,Mkt-RF,SMB,HML,RMW,CMA,RF\r\n  1991,  29.44,  -3.05,  -3.36,   3.12, 1, 2\r\n"
 
-const breakpointFile = `Notes about 1 file.
-
-  ,<= 0,>0
-1926,     3,   428, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-
-Copyright 2026`
+// Rows end with the 100th percentile, a trailing comma and a carriage return.
+const breakpointFile = "Notes about 1 file.\r\n\r\n  ,<= 0,>0\r\n" +
+	"1926,     3,   428, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 999,\r\n" +
+	"\r\nCopyright 2026"
 
 func dataset(t *testing.T, name string) french.Dataset {
 	t.Helper()
@@ -116,6 +114,10 @@ func TestBreakpointsDescribeJune(t *testing.T) {
 	}
 	only(t, got[french.BreakpointSeries("value", 5)], "1926-06", 1)
 	only(t, got[french.BreakpointSeries("value", 95)], "1926-06", 19)
+
+	if _, err := fetch(t, "OP_Breakpoints", breakpointFile); err == nil {
+		t.Error("a file with an unexpected extra column was accepted")
+	}
 }
 
 func TestUnexpectedFilesAreRejected(t *testing.T) {

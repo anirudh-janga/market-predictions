@@ -12,8 +12,8 @@ import (
 
 const (
 	numDeciles     = 10
-	numBreakpoints = 19
 	percent        = 100
+	numPercentiles = 20 // the 5th to the 100th; the 100th is the largest company
 )
 
 // row is one month of a table. A missing figure is absent from values.
@@ -140,20 +140,22 @@ func factorName(column string) string {
 	return name
 }
 
-// parseBreakpoints reads rows of a date, one or two firm counts, and the 5th to 95th
-// percentiles. Yearly rows describe the sort made at the end of June.
-func parseBreakpoints(lines []string, sort string) (Observations, error) {
+// parseBreakpoints reads rows of a date, firm counts, and the 5th to 100th percentiles.
+// Yearly rows describe the sort made at the end of June.
+func parseBreakpoints(lines []string, sort string, counts int) (Observations, error) {
 	out := Observations{}
 	for _, line := range lines {
-		c := cells(strings.TrimRight(line, ", "))
+		c := cells(strings.TrimRight(line, ", \r"))
 		m, ok := breakpointMonth(c[0])
 		if !ok {
 			continue
 		}
-		if len(c) < numBreakpoints+2 {
-			return nil, fmt.Errorf("%s: expected %d breakpoints in %q", m, numBreakpoints, line)
+		// An exact count matters: one column too many would silently shift every percentile.
+		first := 1 + counts
+		if len(c) != first+numPercentiles {
+			return nil, fmt.Errorf("%s: %d columns, expected %d", m, len(c), first+numPercentiles)
 		}
-		for i, s := range c[len(c)-numBreakpoints:] {
+		for i, s := range c[first : first+numPercentiles-1] {
 			x, err := strconv.ParseFloat(s, 64)
 			if err != nil {
 				return nil, fmt.Errorf("%s: breakpoint %q: %w", m, s, err)
