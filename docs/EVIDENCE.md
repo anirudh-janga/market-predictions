@@ -1,0 +1,122 @@
+# What the evidence shows
+
+**No model here has been shown to predict long-term returns or risk.** Fifteen models were
+tested at one, three and five years. All 45 tests end in grade D, "not supported".
+
+This includes every idea from chaos theory and game theory.
+
+The rules were written down before any result was seen, in
+[PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The
+holdout is every forecast made from 2007 on whose outcome is known, with data to 2026-10. It
+was run once, on 2026-12-22.
+
+## What happened
+
+- **Momentum** was the only model to pass development, at all three horizons. After 2006 it
+  had no edge, and lost 3.0% a year to the market after assumed costs.
+- **Value** and **investment** looked good before 2007 and pointed the wrong way after.
+- **Profitability** did the opposite. It failed development and then did well after 2006.
+  Picking it now would be choosing the winner after the race. It is the idea most worth
+  testing on data that does not exist yet.
+- **Chaos theory.** Forecasting from similar past moments did worse than a plain average.
+  Market returns show no nonlinear structure beyond what linear imitations have
+  (p = 0.165). Entropy and long memory did not improve forecasts of risk.
+- **Game theory.** Hedge and minimax regret combined four market models, and could not find
+  skill that the four did not have. Crowding pointed the expected way in the holdout but was
+  too weak to tell from luck.
+
+## What the program does with this
+
+A model graded D has no weight. A forecast for a company is therefore the long-run return
+of the market, with a wide range around it. The program still shows what each model says, with
+its grade beside it.
+
+## All results
+
+R² is how much of the baseline's squared error the model removed, so above zero is better
+than the baseline. Development p-values are corrected for the number of tests in a study.
+"Outcomes" is how many that do not overlap fit in the holdout. "In range" is how often the 80%
+range held the outcome.
+
+| Model | Years | Development R² | Corrected p | Holdout R² | p | Outcomes | In range | Grade |
+|---|---|---|---|---|---|---|---|---|
+| cape | 1 | -0.9% | 1.000 | -0.6% | 0.545 | 15 | 89% | D |
+| regime | 1 | -1.0% | 1.000 | +1.3% | 0.133 | 15 | 89% | D |
+| neighbours | 1 | -13.5% | 1.000 | -1.7% | 0.583 | 15 | 90% | D |
+| equal-weight | 1 | -0.4% | 1.000 | +1.1% | 0.294 | 15 | 88% | D |
+| hedge | 1 | -0.3% | 1.000 | +1.0% | 0.290 | 15 | 88% | D |
+| minimax-regret | 1 | -2.7% | 1.000 | +1.0% | 0.122 | 15 | 89% | D |
+| cape | 3 | +0.5% | 1.000 | -32.1% | 0.964 | 4 | 100% | D |
+| regime | 3 | -0.4% | 1.000 | -2.0% | 0.954 | 4 | 99% | D |
+| neighbours | 3 | -14.9% | 1.000 | -66.7% | 0.968 | 4 | 96% | D |
+| equal-weight | 3 | +1.2% | 1.000 | -13.5% | 0.945 | 4 | 99% | D |
+| hedge | 3 | +1.2% | 1.000 | -11.6% | 0.985 | 4 | 100% | D |
+| minimax-regret | 3 | +1.2% | 1.000 | -13.7% | 0.932 | 4 | 100% | D |
+| cape | 5 | +3.3% | 1.000 | -58.0% | 1.000 | 2 | 100% | D |
+| regime | 5 | +0.6% | 1.000 | +0.6% | 0.207 | 2 | 100% | D |
+| neighbours | 5 | -5.0% | 1.000 | -55.4% | 0.935 | 2 | 96% | D |
+| equal-weight | 5 | +4.1% | 1.000 | -14.5% | 0.971 | 2 | 100% | D |
+| hedge | 5 | +2.5% | 1.000 | -21.3% | 1.000 | 2 | 100% | D |
+| minimax-regret | 5 | -0.5% | 1.000 | -13.3% | 0.908 | 2 | 100% | D |
+| value | 1 | +2.7% | 0.156 | -3.4% | 0.987 | 18 | 70% | D |
+| value | 3 | +7.5% | 0.092 | -12.7% | 0.989 | 5 | 77% | D |
+| value | 5 | +13.0% | 0.069 | -27.2% | 1.000 | 2 | 72% | D |
+| profitability | 1 | +1.1% | 1.000 | +4.1% | 0.081 | 18 | 74% | D |
+| profitability | 3 | +4.2% | 0.711 | +17.8% | 0.007 | 5 | 79% | D |
+| profitability | 5 | +7.2% | 0.156 | +31.8% | 0.000 | 2 | 85% | D |
+| investment | 1 | +3.3% | 0.678 | -4.9% | 0.963 | 18 | 79% | D |
+| investment | 3 | +6.5% | 0.678 | -16.9% | 0.927 | 5 | 88% | D |
+| investment | 5 | +8.6% | 0.711 | -37.3% | 0.962 | 2 | 93% | D |
+| momentum | 1 | +16.0% | 0.010 | -0.0% | 0.506 | 18 | 70% | D |
+| momentum | 3 | +37.9% | 0.004 | -11.5% | 0.805 | 5 | 72% | D |
+| momentum | 5 | +53.4% | 0.004 | -15.2% | 0.824 | 2 | 73% | D |
+| low-volatility | 1 | -1.3% | 1.000 | -2.1% | 0.789 | 18 | 77% | D |
+| low-volatility | 3 | +2.2% | 1.000 | +4.4% | 0.262 | 5 | 89% | D |
+| low-volatility | 5 | +6.1% | 0.869 | +13.5% | 0.000 | 2 | 85% | D |
+| low-beta | 1 | -0.6% | 1.000 | -1.3% | 0.937 | 18 | 71% | D |
+| low-beta | 3 | -3.2% | 1.000 | -2.8% | 0.939 | 5 | 78% | D |
+| low-beta | 5 | -8.2% | 1.000 | -7.3% | 0.934 | 2 | 81% | D |
+| crowding | 1 | +1.7% | 0.271 | +2.3% | 0.138 | 18 | 89% | D |
+| crowding | 3 | +4.4% | 0.271 | +1.0% | 0.169 | 5 | 85% | D |
+| crowding | 5 | -1.7% | 0.587 | +0.3% | 0.380 | 2 | 82% | D |
+| entropy | 1 | -6.0% | 1.000 | -2.2% | 0.834 | 18 | 83% | D |
+| hurst | 1 | -1.3% | 1.000 | -3.4% | 0.971 | 18 | 81% | D |
+| entropy | 3 | -36.4% | 1.000 | +4.4% | 0.122 | 5 | 89% | D |
+| hurst | 3 | -2.5% | 1.000 | -5.2% | 0.970 | 5 | 81% | D |
+| entropy | 5 | -64.6% | 1.000 | +3.6% | 0.019 | 2 | 100% | D |
+| hurst | 5 | +5.2% | 1.000 | -15.5% | 0.934 | 2 | 73% | D |
+
+The deciles each idea favours, against the US market from 2007-02, after assumed costs; and the
+long-short premium outside the US from 1990:
+
+| Model | Net return beyond the market, a year | Deflated Sharpe | Premium abroad, a year | p |
+|---|---|---|---|---|
+| value | -0.6% | 0.03 | +6.2% | 0.0002 |
+| profitability | +1.3% | 0.51 | +2.7% | 0.0002 |
+| investment | -0.8% | 0.01 | +2.4% | 0.0157 |
+| momentum | -3.0% | 0.00 | +7.7% | 0.0000 |
+| low-volatility | -0.4% | 0.02 | not published | |
+| low-beta | -2.3% | 0.00 | not published | |
+
+The premiums abroad are positive and unlikely to be luck. But they are long-short, before
+costs, and did not make the US long side pay.
+
+## Limits
+
+- The holdout has 18 separate one-year outcomes and only two of five years. A real but
+  small effect could be missed. "Not supported" does not mean "disproved".
+- These ideas were published, and the data chosen, by people who knew much of this history.
+  That favours the models, and they still failed.
+- The US market is one that survived and did well. Its average return may flatter the future.
+- Portfolios include companies that later failed. Fair-value models for single companies
+  could not be tested without such data, so they are marked **untested**.
+- Company results would be noisier than these portfolio results.
+
+## Run it again
+
+    go run ./cmd/study refresh
+    go run ./cmd/study -results /tmp/results.json develop
+
+Data: [Kenneth R. French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
+and [Robert J. Shiller](http://www.econ.yale.edu/~shiller/data.htm). It is downloaded, not
+redistributed here.

@@ -1,5 +1,5 @@
 {
-  "data_through": "2006-12",
+  "data_through": "2026-10",
   "findings": [
     {
       "study": "market",
@@ -14,6 +14,15 @@
         "interval_factor": 1.135979518900917,
         "beat_rate": 0.5427728613569321,
         "overfit_probability": 0.45634920634920634
+      },
+      "holdout": {
+        "months": 185,
+        "separate_outcomes": 15,
+        "out_of_sample_r2": -0.006322144696631282,
+        "p_value": 0.5454,
+        "coverage_of_80pc_interval": 0.8918918918918919,
+        "brier": 0.2579275986947521,
+        "brier_reference": 0.24188771746137305
       }
     },
     {
@@ -29,6 +38,15 @@
         "interval_factor": 1.0933277684649558,
         "beat_rate": 0.5427728613569321,
         "overfit_probability": 0.4126984126984127
+      },
+      "holdout": {
+        "months": 185,
+        "separate_outcomes": 15,
+        "out_of_sample_r2": 0.01311959622650416,
+        "p_value": 0.133,
+        "coverage_of_80pc_interval": 0.8864864864864865,
+        "brier": 0.24722654390344254,
+        "brier_reference": 0.24188771746137305
       }
     },
     {
@@ -44,6 +62,15 @@
         "interval_factor": 1.29550422739643,
         "beat_rate": 0.5427728613569321,
         "overfit_probability": 0
+      },
+      "holdout": {
+        "months": 185,
+        "separate_outcomes": 15,
+        "out_of_sample_r2": -0.0166341602997373,
+        "p_value": 0.5826,
+        "coverage_of_80pc_interval": 0.9027027027027027,
+        "brier": 0.24880759943868916,
+        "brier_reference": 0.24188771746137305
       }
     },
     {
@@ -58,6 +85,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.1013225457400868,
         "beat_rate": 0.5427728613569321
+      },
+      "holdout": {
+        "months": 185,
+        "separate_outcomes": 15,
+        "out_of_sample_r2": 0.011448979914466029,
+        "p_value": 0.2944,
+        "coverage_of_80pc_interval": 0.8756756756756757,
+        "brier": 0.24961520036353613,
+        "brier_reference": 0.24188771746137305
       }
     },
     {
@@ -72,6 +108,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.100776766091139,
         "beat_rate": 0.5427728613569321
+      },
+      "holdout": {
+        "months": 185,
+        "separate_outcomes": 15,
+        "out_of_sample_r2": 0.010073275309643748,
+        "p_value": 0.2902,
+        "coverage_of_80pc_interval": 0.8756756756756757,
+        "brier": 0.2501252972029665,
+        "brier_reference": 0.24188771746137305
       }
     },
     {
@@ -86,6 +131,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.1193907407818975,
         "beat_rate": 0.5427728613569321
+      },
+      "holdout": {
+        "months": 185,
+        "separate_outcomes": 15,
+        "out_of_sample_r2": 0.010289578290834878,
+        "p_value": 0.1216,
+        "coverage_of_80pc_interval": 0.8918918918918919,
+        "brier": 0.24791533200349702,
+        "brier_reference": 0.24188771746137305
       }
     },
     {
@@ -101,6 +155,15 @@
         "interval_factor": 1.461449098205631,
         "beat_rate": 0.5359327217125383,
         "overfit_probability": 0.7420634920634921
+      },
+      "holdout": {
+        "months": 161,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.3208375219731783,
+        "p_value": 0.9636,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.2909350490387279,
+        "brier_reference": 0.22830314597792223
       }
     },
     {
@@ -116,6 +179,15 @@
         "interval_factor": 1.3132460592039708,
         "beat_rate": 0.5359327217125383,
         "overfit_probability": 0.4166666666666667
+      },
+      "holdout": {
+        "months": 161,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.01974043544012649,
+        "p_value": 0.9542,
+        "coverage_of_80pc_interval": 0.9937888198757764,
+        "brier": 0.25136314999081283,
+        "brier_reference": 0.22830314597792223
       }
     },
     {
@@ -131,6 +203,15 @@
         "interval_factor": 1.9298934737917863,
         "beat_rate": 0.5359327217125383,
         "overfit_probability": 0.003968253968253968
+      },
+      "holdout": {
+        "months": 161,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.6667495085844881,
+        "p_value": 0.968,
+        "coverage_of_80pc_interval": 0.9565217391304348,
+        "brier": 0.25222100185599694,
+        "brier_reference": 0.22830314597792223
       }
     },
     {
@@ -145,6 +226,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.453780726195996,
         "beat_rate": 0.5359327217125383
+      },
+      "holdout": {
+        "months": 161,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.1351933411966706,
+        "p_value": 0.9454,
+        "coverage_of_80pc_interval": 0.9937888198757764,
+        "brier": 0.25735555237991364,
+        "brier_reference": 0.22830314597792223
       }
     },
     {
@@ -159,6 +249,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.3965779786415746,
         "beat_rate": 0.5359327217125383
+      },
+      "holdout": {
+        "months": 161,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.11598092103609026,
+        "p_value": 0.9848,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.26222548052278155,
+        "brier_reference": 0.22830314597792223
       }
     },
     {
@@ -173,6 +272,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.383518892841206,
         "beat_rate": 0.5359327217125383
+      },
+      "holdout": {
+        "months": 161,
+        "separate_outcomes": 4,
+        "out_of_sample_r2": -0.1372655167038055,
+        "p_value": 0.9324,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.2703914291689092,
+        "brier_reference": 0.22830314597792223
       }
     },
     {
@@ -188,6 +296,15 @@
         "interval_factor": 1.5140988173613732,
         "beat_rate": 0.5214285714285715,
         "overfit_probability": 0.7380952380952381
+      },
+      "holdout": {
+        "months": 137,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.5796872637832187,
+        "p_value": 1,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.3075953468645074,
+        "brier_reference": 0.23716408461194666
       }
     },
     {
@@ -203,6 +320,15 @@
         "interval_factor": 1.4363792450946549,
         "beat_rate": 0.5214285714285715,
         "overfit_probability": 0.8531746031746031
+      },
+      "holdout": {
+        "months": 137,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": 0.006087752947502745,
+        "p_value": 0.2066,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.24998755820918253,
+        "brier_reference": 0.23716408461194666
       }
     },
     {
@@ -218,6 +344,15 @@
         "interval_factor": 1.7241958537311313,
         "beat_rate": 0.5214285714285715,
         "overfit_probability": 0.051587301587301584
+      },
+      "holdout": {
+        "months": 137,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.5542069287585136,
+        "p_value": 0.9354,
+        "coverage_of_80pc_interval": 0.9635036496350365,
+        "brier": 0.28183085308975053,
+        "brier_reference": 0.23716408461194666
       }
     },
     {
@@ -232,6 +367,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.4845350704611608,
         "beat_rate": 0.5214285714285715
+      },
+      "holdout": {
+        "months": 137,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.14519813699032436,
+        "p_value": 0.9708,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.2671214899329135,
+        "brier_reference": 0.23716408461194666
       }
     },
     {
@@ -246,6 +390,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.511516258513114,
         "beat_rate": 0.5214285714285715
+      },
+      "holdout": {
+        "months": 137,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.2132208317014861,
+        "p_value": 1,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.2742454182340896,
+        "brier_reference": 0.23716408461194666
       }
     },
     {
@@ -260,6 +413,15 @@
         "holm_p_value": 1,
         "interval_factor": 1.5358008541815134,
         "beat_rate": 0.5214285714285715
+      },
+      "holdout": {
+        "months": 137,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.1329409354852269,
+        "p_value": 0.9078,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.26561742137109323,
+        "brier_reference": 0.23716408461194666
       }
     },
     {
@@ -275,6 +437,27 @@
         "interval_factor": 0.6103543624260697,
         "beat_rate": 0.5608748481166465,
         "overfit_probability": 0.20634920634920634
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.03362481498021763,
+        "p_value": 0.9874,
+        "coverage_of_80pc_interval": 0.6982300884955752,
+        "brier": 0.2591010290171517,
+        "brier_reference": 0.25812321398770816
+      },
+      "replication": {
+        "months": 448,
+        "annual_mean": 0.0624100446428571,
+        "p_value": 0.00015578595872101086
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.005819409282700413,
+        "annual_sharpe_ratio": -0.051658519772401545,
+        "deflated_sharpe": 0.03019397985468929
       }
     },
     {
@@ -290,6 +473,27 @@
         "interval_factor": 0.7395011344602527,
         "beat_rate": 0.604516129032258,
         "overfit_probability": 0.09523809523809523
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": -0.12687957822631635,
+        "p_value": 0.9894,
+        "coverage_of_80pc_interval": 0.7688118811881188,
+        "brier": 0.27664562697691375,
+        "brier_reference": 0.2743761922914472
+      },
+      "replication": {
+        "months": 448,
+        "annual_mean": 0.0624100446428571,
+        "p_value": 0.00015578595872101086
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.005819409282700413,
+        "annual_sharpe_ratio": -0.051658519772401545,
+        "deflated_sharpe": 0.03019397985468929
       }
     },
     {
@@ -305,6 +509,27 @@
         "interval_factor": 0.7800584471945133,
         "beat_rate": 0.6287482806052269,
         "overfit_probability": 0.06746031746031746
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.2723470806771293,
+        "p_value": 1,
+        "coverage_of_80pc_interval": 0.7162921348314607,
+        "brier": 0.30423897802148947,
+        "brier_reference": 0.2942063687426169
+      },
+      "replication": {
+        "months": 448,
+        "annual_mean": 0.0624100446428571,
+        "p_value": 0.00015578595872101086
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.005819409282700413,
+        "annual_sharpe_ratio": -0.051658519772401545,
+        "deflated_sharpe": 0.03019397985468929
       }
     },
     {
@@ -320,6 +545,27 @@
         "interval_factor": 0.8465891319097585,
         "beat_rate": 0.5060686015831135,
         "overfit_probability": 0.6587301587301587
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": 0.04058919112718473,
+        "p_value": 0.0814,
+        "coverage_of_80pc_interval": 0.7442477876106195,
+        "brier": 0.24674446977152797,
+        "brier_reference": 0.25054164964979775
+      },
+      "replication": {
+        "months": 436,
+        "annual_mean": 0.027217201834862412,
+        "p_value": 0.0001780858837524546
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.004,
+        "annual_net_excess": 0.012594092827004216,
+        "annual_sharpe_ratio": 0.37560195567889687,
+        "deflated_sharpe": 0.5075484134214134
       }
     },
     {
@@ -335,6 +581,27 @@
         "interval_factor": 0.846325204772616,
         "beat_rate": 0.4990936555891239,
         "overfit_probability": 0.2619047619047619
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": 0.1779638338512637,
+        "p_value": 0.0066,
+        "coverage_of_80pc_interval": 0.7940594059405941,
+        "brier": 0.22475819568623823,
+        "brier_reference": 0.24991916072614798
+      },
+      "replication": {
+        "months": 436,
+        "annual_mean": 0.027217201834862412,
+        "p_value": 0.0001780858837524546
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.004,
+        "annual_net_excess": 0.012594092827004216,
+        "annual_sharpe_ratio": 0.37560195567889687,
+        "deflated_sharpe": 0.5075484134214134
       }
     },
     {
@@ -350,6 +617,27 @@
         "interval_factor": 0.9437620497916526,
         "beat_rate": 0.4950530035335689,
         "overfit_probability": 0
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": 0.31849306563454205,
+        "p_value": 0.0002,
+        "coverage_of_80pc_interval": 0.8455056179775281,
+        "brier": 0.20521956565336877,
+        "brier_reference": 0.24918515090165053
+      },
+      "replication": {
+        "months": 436,
+        "annual_mean": 0.027217201834862412,
+        "p_value": 0.0001780858837524546
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.004,
+        "annual_net_excess": 0.012594092827004216,
+        "annual_sharpe_ratio": 0.37560195567889687,
+        "deflated_sharpe": 0.5075484134214134
       }
     },
     {
@@ -365,6 +653,27 @@
         "interval_factor": 0.878244908663691,
         "beat_rate": 0.5319261213720317,
         "overfit_probability": 0.5753968253968254
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.0487540918825593,
+        "p_value": 0.9632,
+        "coverage_of_80pc_interval": 0.79070796460177,
+        "brier": 0.2592177910157963,
+        "brier_reference": 0.2522906714397938
+      },
+      "replication": {
+        "months": 436,
+        "annual_mean": 0.02362889908256882,
+        "p_value": 0.015717632032473672
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.012,
+        "annual_net_excess": -0.007932489451476812,
+        "annual_sharpe_ratio": -0.1476207781561715,
+        "deflated_sharpe": 0.011492361446973482
       }
     },
     {
@@ -380,6 +689,27 @@
         "interval_factor": 0.9990742131034678,
         "beat_rate": 0.5622356495468278,
         "overfit_probability": 0.49603174603174605
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": -0.16879965016328513,
+        "p_value": 0.9268,
+        "coverage_of_80pc_interval": 0.8792079207920792,
+        "brier": 0.2617994534437371,
+        "brier_reference": 0.2592957881142476
+      },
+      "replication": {
+        "months": 436,
+        "annual_mean": 0.02362889908256882,
+        "p_value": 0.015717632032473672
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.012,
+        "annual_net_excess": -0.007932489451476812,
+        "annual_sharpe_ratio": -0.1476207781561715,
+        "deflated_sharpe": 0.011492361446973482
       }
     },
     {
@@ -395,6 +725,27 @@
         "interval_factor": 1.2047762903349215,
         "beat_rate": 0.6190812720848057,
         "overfit_probability": 0.3611111111111111
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.3732242428804333,
+        "p_value": 0.9618,
+        "coverage_of_80pc_interval": 0.9337078651685393,
+        "brier": 0.26182367282405,
+        "brier_reference": 0.27916585775852465
+      },
+      "replication": {
+        "months": 436,
+        "annual_mean": 0.02362889908256882,
+        "p_value": 0.015717632032473672
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.012,
+        "annual_net_excess": -0.007932489451476812,
+        "annual_sharpe_ratio": -0.1476207781561715,
+        "deflated_sharpe": 0.011492361446973482
       }
     },
     {
@@ -410,6 +761,27 @@
         "interval_factor": 0.6460768008804093,
         "beat_rate": 0.48531211750305997,
         "overfit_probability": 0.19444444444444445
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.00011983691897365922,
+        "p_value": 0.5058,
+        "coverage_of_80pc_interval": 0.7008849557522124,
+        "brier": 0.26080040983653835,
+        "brier_reference": 0.24983878823523384
+      },
+      "replication": {
+        "months": 442,
+        "annual_mean": 0.07655294117647066,
+        "p_value": 0.000015195153235669778
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.03,
+        "annual_net_excess": -0.029831223628691984,
+        "annual_sharpe_ratio": -0.4729260242019901,
+        "deflated_sharpe": 0.00005657778352990882
       }
     },
     {
@@ -425,6 +797,27 @@
         "interval_factor": 0.669605355902125,
         "beat_rate": 0.48842652795838754,
         "overfit_probability": 0.0873015873015873
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": -0.11523307708891517,
+        "p_value": 0.8052,
+        "coverage_of_80pc_interval": 0.7242574257425742,
+        "brier": 0.28767337645892954,
+        "brier_reference": 0.24937765896326788
+      },
+      "replication": {
+        "months": 442,
+        "annual_mean": 0.07655294117647066,
+        "p_value": 0.000015195153235669778
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.03,
+        "annual_net_excess": -0.029831223628691984,
+        "annual_sharpe_ratio": -0.4729260242019901,
+        "deflated_sharpe": 0.00005657778352990882
       }
     },
     {
@@ -440,6 +833,27 @@
         "interval_factor": 0.7022438049244534,
         "beat_rate": 0.4783633841886269,
         "overfit_probability": 0
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.15237541331975124,
+        "p_value": 0.8242,
+        "coverage_of_80pc_interval": 0.7292134831460674,
+        "brier": 0.3024676587402957,
+        "brier_reference": 0.24840172477976172
+      },
+      "replication": {
+        "months": 442,
+        "annual_mean": 0.07655294117647066,
+        "p_value": 0.000015195153235669778
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.03,
+        "annual_net_excess": -0.029831223628691984,
+        "annual_sharpe_ratio": -0.4729260242019901,
+        "deflated_sharpe": 0.00005657778352990882
       }
     },
     {
@@ -455,6 +869,22 @@
         "interval_factor": 0.79242624012964,
         "beat_rate": 0.5443271767810026,
         "overfit_probability": 0.8293650793650794
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.020739242816592007,
+        "p_value": 0.7892,
+        "coverage_of_80pc_interval": 0.7672566371681416,
+        "brier": 0.2571083391800779,
+        "brier_reference": 0.25243562968223354
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.004237974683544318,
+        "annual_sharpe_ratio": -0.07899982993401337,
+        "deflated_sharpe": 0.023465903075532996
       }
     },
     {
@@ -470,6 +900,22 @@
         "interval_factor": 0.806396046126376,
         "beat_rate": 0.5809667673716012,
         "overfit_probability": 0.8849206349206349
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": 0.04400598870804129,
+        "p_value": 0.2618,
+        "coverage_of_80pc_interval": 0.8866336633663366,
+        "brier": 0.24052024955581683,
+        "brier_reference": 0.2624878360181071
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.004237974683544318,
+        "annual_sharpe_ratio": -0.07899982993401337,
+        "deflated_sharpe": 0.023465903075532996
       }
     },
     {
@@ -485,6 +931,22 @@
         "interval_factor": 0.7604013012918389,
         "beat_rate": 0.6208480565371025,
         "overfit_probability": 0.25396825396825395
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": 0.13473542706319086,
+        "p_value": 0.0002,
+        "coverage_of_80pc_interval": 0.85,
+        "brier": 0.23690275984444137,
+        "brier_reference": 0.28049101975176083
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.004237974683544318,
+        "annual_sharpe_ratio": -0.07899982993401337,
+        "deflated_sharpe": 0.023465903075532996
       }
     },
     {
@@ -500,6 +962,22 @@
         "interval_factor": 0.7834812042745933,
         "beat_rate": 0.5319261213720317,
         "overfit_probability": 0.3888888888888889
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.013259142263924772,
+        "p_value": 0.9368,
+        "coverage_of_80pc_interval": 0.7123893805309734,
+        "brier": 0.2529785107615708,
+        "brier_reference": 0.25065198556406143
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.022707172995780595,
+        "annual_sharpe_ratio": -0.2960471233350283,
+        "deflated_sharpe": 0.0017886579952579554
       }
     },
     {
@@ -515,6 +993,22 @@
         "interval_factor": 0.8277182605111395,
         "beat_rate": 0.5622356495468278,
         "overfit_probability": 0.26587301587301587
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": -0.0281453481637417,
+        "p_value": 0.9386,
+        "coverage_of_80pc_interval": 0.7777227722772277,
+        "brier": 0.2576346041743252,
+        "brier_reference": 0.2535035593445433
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.022707172995780595,
+        "annual_sharpe_ratio": -0.2960471233350283,
+        "deflated_sharpe": 0.0017886579952579554
       }
     },
     {
@@ -530,6 +1024,22 @@
         "interval_factor": 0.9701730534101692,
         "beat_rate": 0.5674911660777385,
         "overfit_probability": 0.6626984126984127
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.07345946215768007,
+        "p_value": 0.9338,
+        "coverage_of_80pc_interval": 0.8101123595505618,
+        "brier": 0.2635763039888714,
+        "brier_reference": 0.26009084977233343
+      },
+      "economics": {
+        "months": 237,
+        "annual_cost": 0.006,
+        "annual_net_excess": -0.022707172995780595,
+        "annual_sharpe_ratio": -0.2960471233350283,
+        "deflated_sharpe": 0.0017886579952579554
       }
     },
     {
@@ -545,6 +1055,15 @@
         "interval_factor": 1.146404035829872,
         "beat_rate": 0.51640625,
         "overfit_probability": 0.1388888888888889
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": 0.022878894946634087,
+        "p_value": 0.1382,
+        "coverage_of_80pc_interval": 0.8860619469026548,
+        "brier": 0.2490055522967553,
+        "brier_reference": 0.254951479751451
       }
     },
     {
@@ -560,6 +1079,15 @@
         "interval_factor": 1.131197162067647,
         "beat_rate": 0.5376838235294118,
         "overfit_probability": 0.31746031746031744
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": 0.010116816166075071,
+        "p_value": 0.169,
+        "coverage_of_80pc_interval": 0.849009900990099,
+        "brier": 0.2516432291647274,
+        "brier_reference": 0.2738065003752471
       }
     },
     {
@@ -575,6 +1103,15 @@
         "interval_factor": 1.3850737554233066,
         "beat_rate": 0.5323660714285714,
         "overfit_probability": 0.6190476190476191
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": 0.0034183052819398707,
+        "p_value": 0.3802,
+        "coverage_of_80pc_interval": 0.8230337078651685,
+        "brier": 0.2502036368196858,
+        "brier_reference": 0.2747766205652707
       }
     },
     {
@@ -590,6 +1127,15 @@
         "interval_factor": 1.133220977449953,
         "beat_rate": 0.4971590909090909,
         "overfit_probability": 0.24603174603174602
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.022236146058542072,
+        "p_value": 0.8336,
+        "coverage_of_80pc_interval": 0.831858407079646,
+        "brier": 0.2563961839719031,
+        "brier_reference": 0.2502594786486131
       }
     },
     {
@@ -605,6 +1151,15 @@
         "interval_factor": 1.0304535884473385,
         "beat_rate": 0.4971590909090909,
         "overfit_probability": 0.6587301587301587
+      },
+      "holdout": {
+        "months": 226,
+        "separate_outcomes": 18,
+        "out_of_sample_r2": -0.03411414257257728,
+        "p_value": 0.9708,
+        "coverage_of_80pc_interval": 0.8097345132743363,
+        "brier": 0.25438265925669107,
+        "brier_reference": 0.2502594786486131
       }
     },
     {
@@ -620,6 +1175,15 @@
         "interval_factor": 1.3174987626337489,
         "beat_rate": 0.5,
         "overfit_probability": 0.11507936507936507
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": 0.04447793103112696,
+        "p_value": 0.1218,
+        "coverage_of_80pc_interval": 0.8910891089108911,
+        "brier": 0.24435051335975416,
+        "brier_reference": 0.25000000000000017
       }
     },
     {
@@ -635,6 +1199,15 @@
         "interval_factor": 1.0695780578820844,
         "beat_rate": 0.5,
         "overfit_probability": 0.8174603174603174
+      },
+      "holdout": {
+        "months": 202,
+        "separate_outcomes": 5,
+        "out_of_sample_r2": -0.05173142224535221,
+        "p_value": 0.9698,
+        "coverage_of_80pc_interval": 0.806930693069307,
+        "brier": 0.2569717747781319,
+        "brier_reference": 0.25000000000000017
       }
     },
     {
@@ -650,6 +1223,15 @@
         "interval_factor": 1.538212793871048,
         "beat_rate": 0.600328947368421,
         "overfit_probability": 0.09126984126984126
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": 0.035926886245646994,
+        "p_value": 0.0194,
+        "coverage_of_80pc_interval": 1,
+        "brier": 0.2431100118167367,
+        "brier_reference": 0.24202923298460952
       }
     },
     {
@@ -665,6 +1247,15 @@
         "interval_factor": 1.1326220928959345,
         "beat_rate": 0.600328947368421,
         "overfit_probability": 0.6111111111111112
+      },
+      "holdout": {
+        "months": 178,
+        "separate_outcomes": 2,
+        "out_of_sample_r2": -0.1545341179316484,
+        "p_value": 0.934,
+        "coverage_of_80pc_interval": 0.7303370786516854,
+        "brier": 0.282707219417355,
+        "brier_reference": 0.24202923298460952
       }
     }
   ],
