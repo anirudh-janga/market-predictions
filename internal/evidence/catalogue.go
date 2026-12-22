@@ -33,6 +33,9 @@ func sortNames() map[string]string {
 	}
 }
 
+// PremiumName returns the registered name of the model for a sort.
+func PremiumName(sort string) string { return sortNames()[sort] }
+
 // PremiumModel returns the registered model for a sort: excess return in proportion to
 // the decile's score.
 func PremiumModel(sort string) (model.Model, error) {
