@@ -7,8 +7,9 @@ This includes every idea from chaos theory and game theory.
 
 The rules were written down before any result was seen, in
 [PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The
-holdout is every forecast made from 2007 on whose outcome is known, with data to 2026-10. It
-was run once, on 2026-12-22.
+holdout is every forecast made from 2007 on whose outcome is known. It was run once, on
+2026-12-22. The data ends in 2026-10, except for the six market models: Shiller's file ends in
+2023-09.
 
 ## What happened
 
@@ -20,7 +21,9 @@ was run once, on 2026-12-22.
   testing on data that does not exist yet.
 - **Chaos theory.** Forecasting from similar past moments did worse than a plain average.
   Market returns show no nonlinear structure beyond what linear imitations have
-  (p = 0.165). Entropy and long memory did not improve forecasts of risk.
+  (p = 0.165). Entropy and long memory failed to improve forecasts of risk in development.
+  Entropy did better in the holdout at three and five years, which the rules do not let us
+  count either.
 - **Game theory.** Hedge and minimax regret combined four market models, and could not find
   skill that the four did not have. Crowding pointed the expected way in the holdout but was
   too weak to tell from luck.
@@ -99,11 +102,14 @@ long-short premium outside the US from 1990:
 | low-beta | -2.3% | 0.00 | not published | |
 
 The premiums abroad are positive and unlikely to be luck. But they are long-short, before
-costs, and did not make the US long side pay.
+costs. In the US the long side of value, investment and momentum lost to the market.
+Profitability earned 1.3% a year more than the market, but its deflated Sharpe of 0.51 is far below
+the 0.90 required.
 
 ## Limits
 
-- The holdout has 18 separate one-year outcomes and only two of five years. A real but
+- The holdout has 15 to 18 separate one-year outcomes, depending on the study, and only two
+  of five years. A real but
   small effect could be missed. "Not supported" does not mean "disproved".
 - These ideas were published, and the data chosen, by people who knew much of this history.
   That favours the models, and they still failed.
