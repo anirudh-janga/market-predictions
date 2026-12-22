@@ -15,7 +15,9 @@ import (
 const (
 	maxPriceDays     = 31
 	maxAccountMonths = 18
-	maxShareMonths   = 15
+	// Counts come every quarter, some months late. A short limit matters: prices are restated
+	// for a split at once, and the count only when it is next filed.
+	maxShareMonths = 7
 )
 
 // maxBookToMarket is far above any real company's ratio. A higher one means that the share

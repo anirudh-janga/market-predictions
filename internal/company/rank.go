@@ -32,16 +32,24 @@ func (r Rank) Score() float64 { return study.DecileScore(r.sort, r.decile) }
 // characteristic measures a company in the units of the published breakpoints. The
 // definitions follow Fama and French as closely as public accounts allow.
 type characteristic struct {
-	sort    string
-	measure func(Snapshot) (float64, error)
+	sort      string
+	maxMonths int // how old the ranking of all companies may be
+	measure   func(Snapshot) (float64, error)
 }
+
+// The library ranks momentum every month and the other characteristics every June, and
+// publishes a month or two later.
+const (
+	monthlyRanking = 4
+	yearlyRanking  = 15
+)
 
 func characteristics() []characteristic {
 	return []characteristic{
-		{"value", Snapshot.bookToMarket},
-		{"profitability", Snapshot.operatingProfitability},
-		{"investment", Snapshot.assetGrowth},
-		{"momentum", Snapshot.momentum},
+		{"value", yearlyRanking, Snapshot.bookToMarket},
+		{"profitability", yearlyRanking, Snapshot.operatingProfitability},
+		{"investment", yearlyRanking, Snapshot.assetGrowth},
+		{"momentum", monthlyRanking, Snapshot.momentum},
 	}
 }
 
@@ -68,6 +76,9 @@ func (s Snapshot) rank(c characteristic) (Rank, error) {
 	month, _, ok := s.reader.Latest(french.BreakpointSeries(c.sort, 10))
 	if !ok {
 		return Rank{}, fmt.Errorf("the ranking of US companies has not been downloaded")
+	}
+	if s.day.Month().Sub(month) > c.maxMonths {
+		return Rank{}, fmt.Errorf("the stored ranking of US companies is from %s, too old to use", month)
 	}
 	decile := 1
 	for percent := 10; percent <= 90; percent += 10 {

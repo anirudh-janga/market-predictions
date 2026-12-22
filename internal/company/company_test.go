@@ -17,6 +17,7 @@ type world struct {
 	accounts map[sec.Item]map[domain.Month]float64
 	prices   func(domain.Month) float64
 	day      domain.Date
+	ranked   domain.Month // of the ranking of all companies
 }
 
 var lastYear = domain.MonthOf(2025, time.December)
@@ -27,11 +28,12 @@ func ordinary() world {
 	}
 	return world{
 		accounts: map[sec.Item]map[domain.Month]float64{
-			sec.Equity: year(500, 480), sec.Assets: year(1100, 1000), sec.NetIncome: year(60, 55),
-			sec.Operating: year(80, 75), sec.Interest: year(5, 5), sec.Shares: year(10, 10),
+			sec.Equity: year(500, 480), sec.Assets: year(1080, 1000), sec.NetIncome: year(60, 55),
+			sec.Operating: year(80, 75), sec.Interest: year(5, 5), sec.Shares: {lastYear.Add(3): 10},
 		},
 		prices: func(m domain.Month) float64 { return 100 + float64(m.Sub(lastYear)) },
 		day:    domain.MonthOf(2026, time.June).End(),
+		ranked: domain.MonthOf(2026, time.April),
 	}
 }
 
@@ -78,7 +80,7 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 			if sort == "value" {
 				limit /= 100
 			}
-			all = append(all, series(t, french.BreakpointSeries(sort, percent), map[domain.Month]float64{lastYear: limit}, 0))
+			all = append(all, series(t, french.BreakpointSeries(sort, percent), map[domain.Month]float64{w.ranked: limit}, 0))
 		}
 	}
 	library, err := timeline.NewLibrary(all...)
@@ -126,7 +128,7 @@ func TestRanks(t *testing.T) {
 	}{
 		"value":         {500.0 / 1060, 5, -1.0 / 9},
 		"profitability": {15, 2, -7.0 / 9},
-		"investment":    {10, 1, 1},                          // slow growth is the end expected to win
+		"investment":    {8, 1, 1},                           // slow growth is the end expected to win
 		"momentum":      {100 * (105.0/94 - 1), 2, -7.0 / 9}, // from June to May
 	}
 	for _, r := range ranks {
@@ -149,11 +151,20 @@ func TestMissingFiguresAreNamed(t *testing.T) {
 	}
 }
 
+func TestOldRankingsAreNotUsed(t *testing.T) {
+	w := ordinary()
+	w.ranked = lastYear.Add(-3) // nine months before the day; momentum is ranked monthly
+	ranks, missing := w.mustLook(t).Ranks()
+	if len(ranks) != 3 || missing["momentum"] == nil {
+		t.Errorf("ranks %v, missing %v", ranks, missing)
+	}
+}
+
 func TestUnusableCompaniesAreRefused(t *testing.T) {
 	for name, spoil := range map[string]func(*world){
 		"no accounts":            func(w *world) { delete(w.accounts, sec.Equity) },
-		"old share count":        func(w *world) { w.accounts[sec.Shares] = map[domain.Month]float64{lastYear.Add(-60): 10} },
-		"another class of share": func(w *world) { w.accounts[sec.Shares][lastYear] = 0.01 },
+		"old share count":        func(w *world) { w.accounts[sec.Shares] = map[domain.Month]float64{lastYear.Add(-3): 10} },
+		"another class of share": func(w *world) { w.accounts[sec.Shares][lastYear.Add(3)] = 0.01 },
 		"accounts not yet filed": func(w *world) { w.accounts[sec.Equity] = map[domain.Month]float64{w.day.Month(): 500} },
 		"before any price":       func(w *world) { w.day = domain.MonthOf(2000, time.January).End() },
 	} {
