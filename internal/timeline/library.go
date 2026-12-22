@@ -48,3 +48,12 @@ func (r Reader) Window(name string, last domain.Month, n int) ([]float64, bool) 
 	}
 	return s.AsOf(r.day).Window(last, n)
 }
+
+// Latest returns the most recent month of a series that was public, and its value.
+func (r Reader) Latest(name string) (domain.Month, float64, bool) {
+	s, ok := r.library.series[name]
+	if !ok {
+		return domain.Month{}, 0, false
+	}
+	return s.AsOf(r.day).Latest()
+}

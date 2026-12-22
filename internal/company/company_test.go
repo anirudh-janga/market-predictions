@@ -1,0 +1,166 @@
+package company_test
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/anirudh-janga/market-predictions/internal/company"
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
+)
+
+// world is the data about one invented company, open to change by each test.
+type world struct {
+	accounts map[sec.Item]map[domain.Month]float64
+	prices   func(domain.Month) float64
+	day      domain.Date
+}
+
+var lastYear = domain.MonthOf(2025, time.December)
+
+func ordinary() world {
+	year := func(now, before float64) map[domain.Month]float64 {
+		return map[domain.Month]float64{lastYear: now, lastYear.Add(-12): before}
+	}
+	return world{
+		accounts: map[sec.Item]map[domain.Month]float64{
+			sec.Equity: year(500, 480), sec.Assets: year(1100, 1000), sec.NetIncome: year(60, 55),
+			sec.Operating: year(80, 75), sec.Interest: year(5, 5), sec.Shares: year(10, 10),
+		},
+		prices: func(m domain.Month) float64 { return 100 + float64(m.Sub(lastYear)) },
+		day:    domain.MonthOf(2026, time.June).End(),
+	}
+}
+
+func series(t *testing.T, name string, values map[domain.Month]float64, lag int) timeline.Series {
+	t.Helper()
+	var obs []timeline.Observation
+	for m, x := range values {
+		o, err := timeline.Observe(m, x, m.Add(lag).End())
+		if err != nil {
+			t.Fatal(err)
+		}
+		obs = append(obs, o)
+	}
+	s, err := timeline.NewSeries(name, obs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func cik(t *testing.T) domain.CIK {
+	t.Helper()
+	c, err := domain.ParseCIK("42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// look builds the snapshot. Accounts are public two months after the year ends.
+func (w world) look(t *testing.T) (company.Snapshot, error) {
+	t.Helper()
+	var all []timeline.Series
+	for item, values := range w.accounts {
+		if len(values) > 0 {
+			all = append(all, series(t, sec.SeriesName(cik(t), item), values, 2))
+		}
+	}
+	// A tenth of companies lies below 10, two tenths below 20, and so on; for value the
+	// figures are a hundredth of that.
+	for _, sort := range []string{"value", "profitability", "investment", "momentum"} {
+		for percent := 10; percent <= 90; percent += 10 {
+			limit := float64(percent)
+			if sort == "value" {
+				limit /= 100
+			}
+			all = append(all, series(t, french.BreakpointSeries(sort, percent), map[domain.Month]float64{lastYear: limit}, 0))
+		}
+	}
+	library, err := timeline.NewLibrary(all...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var quotes []domain.Quote
+	for m := lastYear.Add(-83); !m.End().After(w.day.AddDays(40)); m = m.Add(1) {
+		p, err := domain.NewPrice(w.prices(m))
+		if err != nil {
+			t.Fatal(err)
+		}
+		quotes = append(quotes, domain.NewQuote(m.End(), p))
+	}
+	return company.Look(library, cik(t), quotes, w.day)
+}
+
+func (w world) mustLook(t *testing.T) company.Snapshot {
+	t.Helper()
+	s, err := w.look(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func near(t *testing.T, name string, got, want float64) {
+	t.Helper()
+	if !(math.Abs(got-want) <= 1e-9*max(1, math.Abs(want))) {
+		t.Errorf("%s = %v, want %v", name, got, want)
+	}
+}
+
+func TestRanks(t *testing.T) {
+	s := ordinary().mustLook(t)
+	near(t, "price", s.Price().USD(), 106) // not the later price that the data also holds
+	ranks, missing := s.Ranks()
+	if len(missing) > 0 {
+		t.Errorf("missing: %v", missing)
+	}
+	want := map[string]struct {
+		value  float64
+		decile int
+		score  float64
+	}{
+		"value":         {500.0 / 1060, 5, -1.0 / 9},
+		"profitability": {15, 2, -7.0 / 9},
+		"investment":    {10, 1, 1},                          // slow growth is the end expected to win
+		"momentum":      {100 * (105.0/94 - 1), 2, -7.0 / 9}, // from June to May
+	}
+	for _, r := range ranks {
+		w := want[r.Sort()]
+		near(t, r.Sort(), r.Value(), w.value)
+		near(t, r.Sort()+" score", r.Score(), w.score)
+		if r.Decile() != w.decile {
+			t.Errorf("%s: decile %d, want %d", r.Sort(), r.Decile(), w.decile)
+		}
+	}
+}
+
+func TestMissingFiguresAreNamed(t *testing.T) {
+	w := ordinary()
+	delete(w.accounts, sec.Operating)
+	w.accounts[sec.Equity][lastYear] = -20
+	ranks, missing := w.mustLook(t).Ranks()
+	if len(ranks) != 2 || missing["value"] == nil || missing["profitability"] == nil {
+		t.Errorf("ranks %v, missing %v", ranks, missing)
+	}
+}
+
+func TestUnusableCompaniesAreRefused(t *testing.T) {
+	for name, spoil := range map[string]func(*world){
+		"no accounts":            func(w *world) { delete(w.accounts, sec.Equity) },
+		"old share count":        func(w *world) { w.accounts[sec.Shares] = map[domain.Month]float64{lastYear.Add(-60): 10} },
+		"another class of share": func(w *world) { w.accounts[sec.Shares][lastYear] = 0.01 },
+		"accounts not yet filed": func(w *world) { w.accounts[sec.Equity] = map[domain.Month]float64{w.day.Month(): 500} },
+		"before any price":       func(w *world) { w.day = domain.MonthOf(2000, time.January).End() },
+	} {
+		w := ordinary()
+		spoil(&w)
+		if _, err := w.look(t); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
