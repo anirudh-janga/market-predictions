@@ -1,2 +1,10 @@
+github.com/extrame/ole2 v0.11.0 h1:XKArQ7jZxhPubHhlPCEogPVxEg+oVBDphnk7kvBoTho=
+github.com/extrame/ole2 v0.11.0/go.mod h1:iv53L3MfFsU7RGu4Esk5bjctUWZhVJYuNefqHUyYMI4=
+github.com/extrame/xls v0.10.0 h1:5LoS73bf5ytWUoj4lycIkfrsPKQaCKnyi8dOdo6a5Sc=
+github.com/extrame/xls v0.10.0/go.mod h1:tjEXo+iYDdF173HTh6yOLPlxPdaTN1tiBiqGlOM+sPk=
+github.com/tealeg/xlsx v1.0.5 h1:+f8oFmvY8Gw1iUXzPk+kz+4GpbDZPK1FhPiQRd+ypgE=
+github.com/tealeg/xlsx v1.0.5/go.mod h1:btRS8dz54TDnvKNosuAqxrM1QgN1udgk9O34bDCnORM=
+golang.org/x/text v0.36.0 h1:JfKh3XmcRPqZPKevfXVpI1wXPTqbkE5f7JA92a55Yxg=
+golang.org/x/text v0.36.0/go.mod h1:NIdBknypM8iqVmPiuco0Dh6P5Jcdk8lJL0CUebqK164=
 gonum.org/v1/gonum v0.18.0 h1:orTSdp4P6z1ytfyfx7SDyaIyDYudkH/xe2RwhbFa1I4=
 gonum.org/v1/gonum v0.18.0/go.mod h1:WnP++6C07QZ1rOJvMA15uOyV08LHMq8u+PsVCYtaX2I=
