@@ -6,6 +6,12 @@ import "fmt"
 // docs/PREREGISTRATION.md.
 const minFitMonths = 60
 
+// fallbackShrinkage applies when settings cannot be compared. It and the settings below
+// are fixed in docs/PREREGISTRATION.md.
+const fallbackShrinkage = 0.5
+
+func shrinkages() []float64 { return []float64{1, 0.75, 0.5, 0.25} }
+
 // Tuned chooses among settings of a model using only its training examples.
 type Tuned struct {
 	fallback   Model
@@ -70,14 +76,14 @@ func trialError(m Model, fit, score Training) (float64, error) {
 // TunedTilt tunes the shrinkage of a tilt over the registered settings.
 func TunedTilt(t Tilt) (Tuned, error) {
 	var candidates []Model
-	for _, s := range []float64{1, 0.75, 0.5, 0.25} {
+	for _, s := range shrinkages() {
 		c, err := t.Shrunk(s)
 		if err != nil {
 			return Tuned{}, err
 		}
 		candidates = append(candidates, c)
 	}
-	fallback, err := t.Shrunk(0.5)
+	fallback, err := t.Shrunk(fallbackShrinkage)
 	if err != nil {
 		return Tuned{}, err
 	}
