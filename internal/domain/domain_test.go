@@ -9,14 +9,14 @@ import (
 )
 
 func TestNewTicker(t *testing.T) {
-	tests := map[string]string{ // input -> want, empty for an error
-		"aapl": "AAPL", " msft ": "MSFT", "BRK.B": "BRK-B", "brk-b": "BRK-B",
-		"": "", "1ABC": "", "TOOLONGNAME": "", "A;DROP": "", "../etc": "",
+	tests := []struct{ in, want string }{ // an empty want means an error
+		{"aapl", "AAPL"}, {" msft ", "MSFT"}, {"BRK.B", "BRK-B"}, {"brk-b", "BRK-B"},
+		{"", ""}, {"1ABC", ""}, {"TOOLONGNAME", ""}, {"A;DROP", ""}, {"../etc", ""},
 	}
-	for in, want := range tests {
-		got, err := domain.NewTicker(in)
-		if (err != nil) != (want == "") || got.String() != want {
-			t.Errorf("NewTicker(%q) = %q, %v; want %q", in, got, err, want)
+	for _, tt := range tests {
+		got, err := domain.NewTicker(tt.in)
+		if (err != nil) != (tt.want == "") || got.String() != tt.want {
+			t.Errorf("NewTicker(%q) = %q, %v; want %q", tt.in, got, err, tt.want)
 		}
 	}
 }
@@ -68,6 +68,10 @@ func TestDates(t *testing.T) {
 	}
 	if got := d.AddDays(20).DaysSince(d); got != 20 {
 		t.Errorf("days between = %d", got)
+	}
+	var first domain.Date
+	if got := first.AddDays(d.DaysSince(first)); got != d {
+		t.Errorf("a gap of two thousand years came back as %s", got)
 	}
 }
 
