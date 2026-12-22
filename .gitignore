@@ -1,0 +1,6 @@
+/marketpred
+/bin/
+*.db
+*.db-shm
+*.db-wal
+/data/
