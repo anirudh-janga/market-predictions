@@ -27,3 +27,13 @@ BEGIN SELECT RAISE(ABORT, 'a forecast cannot be changed'); END;
 
 CREATE TRIGGER forecast_is_kept BEFORE DELETE ON forecast
 BEGIN SELECT RAISE(ABORT, 'a forecast cannot be deleted'); END;
+
+-- REPLACE deletes the old row without running the trigger above, so an insert that would
+-- replace one is skipped instead.
+CREATE TRIGGER forecast_is_not_replaced BEFORE INSERT ON forecast
+WHEN EXISTS (
+    SELECT 1 FROM forecast
+    WHERE id = NEW.id
+       OR (ticker = NEW.ticker AND made = NEW.made AND years = NEW.years AND version = NEW.version)
+)
+BEGIN SELECT RAISE(IGNORE); END;

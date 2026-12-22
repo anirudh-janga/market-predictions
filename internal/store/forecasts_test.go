@@ -67,6 +67,13 @@ func TestForecastsAreFinal(t *testing.T) {
 			t.Errorf("%s was allowed", statement)
 		}
 	}
+	if _, err := db.ExecContext(ctx, `REPLACE INTO forecast SELECT id, ticker, made, years, version,
+		priced, usd, 0.2, low, high, level, gains, beats FROM forecast`); err != nil {
+		t.Error(err)
+	}
+	if got, err := s.Forecasts(ctx); err != nil || len(got) != 1 || got[0] != first {
+		t.Errorf("after REPLACE: got %+v, %v; want the first forecast", got, err)
+	}
 }
 
 func TestCompanies(t *testing.T) {

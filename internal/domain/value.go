@@ -3,6 +3,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -117,6 +118,9 @@ func (q Quote) Day() Date { return q.day }
 
 // Price returns the closing price.
 func (q Quote) Price() Price { return q.price }
+
+// ErrNotFound means that something asked for by name is not stored.
+var ErrNotFound = errors.New("not found")
 
 // Listing is a share of a company under its ticker.
 type Listing struct {

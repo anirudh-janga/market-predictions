@@ -14,12 +14,14 @@ import (
 
 	"modernc.org/sqlite" // the pure Go driver, registered as "sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
 
 const openTimeout = 15 * time.Second
 
 // ErrNotFound is returned when the requested data has not been stored.
-var ErrNotFound = errors.New("not found")
+var ErrNotFound = domain.ErrNotFound
 
 //go:embed migrations/*.sql
 var migrations embed.FS
