@@ -172,3 +172,64 @@ func TestForecast(t *testing.T) {
 		t.Error("a forecast without uncertainty was accepted")
 	}
 }
+
+func TestConstantFeatureIsRejected(t *testing.T) {
+	var examples []model.Example
+	for i := range 137 { // the average of 137 copies of 0.1 is not exactly 0.1
+		examples = append(examples, example(t, "a", i, 1, 0.1, math.Sin(float64(i))))
+	}
+	tilt := model.NewCentredTilt("t", model.Mean{}, signal, model.Either)
+	if _, err := tilt.Fit(history(t, examples...).KnownBy(start.Add(200))); err == nil {
+		t.Error("an effect was fitted to a constant feature")
+	}
+}
+
+// The early effect has the wrong sign, so every setting forecasts the same in the trial.
+func TestTiedSettingsUseTheFallback(t *testing.T) {
+	var examples []model.Example
+	for i := range 300 {
+		x, effect := math.Sin(float64(i)), -0.5
+		if i >= 200 {
+			effect = 3
+		}
+		examples = append(examples, example(t, "a", i, 1, x, effect*x))
+	}
+	tilt := model.NewTilt("t", model.Zero{}, signal, model.Positive)
+	tuned, err := model.TunedTilt(tilt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := history(t, examples...).KnownBy(start.Add(400))
+	full := predict(t, tilt, all, newCase(t, "a", 1))
+	near(t, "forecast", predict(t, tuned, all, newCase(t, "a", 1)), full/2, 1e-12)
+}
+
+func TestTuningAllowsAnAssetThatEntersLate(t *testing.T) {
+	var examples []model.Example
+	for i := range 300 {
+		x := math.Sin(float64(i))
+		examples = append(examples, example(t, "a", i, 1, x, x))
+		if i > 250 {
+			examples = append(examples, example(t, "b", i, 1, x, 1+x))
+		}
+	}
+	tuned, err := model.TunedTilt(model.NewTilt("t", model.Mean{}, signal, model.Either))
+	if err != nil {
+		t.Fatal(err)
+	}
+	predict(t, tuned, history(t, examples...).KnownBy(start.Add(400)), newCase(t, "b", 0))
+}
+
+func TestOrderOfExamplesDoesNotMatter(t *testing.T) {
+	late, err := model.NewSpan(start, start.Add(12), start.Add(14))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := model.NewExample(newCase(t, "a", 0), late, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := example(t, "b", 0, 12, 0, 1)
+	history(t, a, b)
+	history(t, b, a)
+}

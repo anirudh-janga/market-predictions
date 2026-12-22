@@ -3,9 +3,11 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
@@ -89,7 +91,9 @@ func NewHistory(examples []Example) (History, error) {
 		return History{}, fmt.Errorf("a history needs examples")
 	}
 	sorted := append([]Example(nil), examples...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].origin.Sub(sorted[j].origin) < 0 })
+	slices.SortStableFunc(sorted, func(a, b Example) int {
+		return cmp.Or(a.origin.Sub(b.origin), a.known.Sub(b.known))
+	})
 	for i := 1; i < len(sorted); i++ {
 		if sorted[i].known.Sub(sorted[i-1].known) < 0 {
 			return History{}, fmt.Errorf("the outcome from %s was known before the one from %s",
@@ -123,7 +127,8 @@ func (t Training) Len() int { return len(t.examples) }
 func (t Training) Months() int { return len(origins(t.examples)) }
 
 // holdBack splits off the last third of the months for scoring settings. The first part
-// keeps only outcomes that were known when the scored forecasts began.
+// keeps only outcomes that were known when the scored forecasts began. An asset that
+// entered later is not scored, because nothing could have been learned about it.
 func (t Training) holdBack() (fit, score Training) {
 	months := origins(t.examples)
 	if len(months) < 3 {
@@ -131,7 +136,17 @@ func (t Training) holdBack() (fit, score Training) {
 	}
 	start := months[len(months)-len(months)/3]
 	last := months[len(months)-1]
-	return History(t).KnownBy(start), Training{between(t.examples, start, last.Add(1))}
+	fit = History(t).KnownBy(start)
+	seen := map[string]bool{}
+	for _, e := range fit.examples {
+		seen[e.asset] = true
+	}
+	for _, e := range between(t.examples, start, last.Add(1)) {
+		if seen[e.asset] {
+			score.examples = append(score.examples, e)
+		}
+	}
+	return fit, score
 }
 
 func origins(examples []Example) []domain.Month {

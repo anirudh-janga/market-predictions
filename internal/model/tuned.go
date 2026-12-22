@@ -13,7 +13,8 @@ type Tuned struct {
 }
 
 // NewTuned returns a model that picks the candidate with the lowest error on the last third
-// of the training months, or uses fallback when history is too short to compare them.
+// of the training months. It uses fallback when history is too short to compare them, and
+// when no candidate does better than fallback.
 func NewTuned(fallback Model, candidates ...Model) (Tuned, error) {
 	if len(candidates) == 0 {
 		return Tuned{}, fmt.Errorf("tuning %s needs candidates", fallback.Name())
@@ -41,21 +42,29 @@ func (t Tuned) choose(training Training) (Model, error) {
 	if fit.Months() < minFitMonths {
 		return t.fallback, nil
 	}
-	best, lowest := t.fallback, 0.0
-	for i, c := range t.candidates {
-		p, err := c.Fit(fit)
+	best := t.fallback
+	lowest, err := trialError(best, fit, score)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range t.candidates {
+		mse, err := trialError(c, fit, score)
 		if err != nil {
 			return nil, err
 		}
-		mse, err := meanSquaredError(p, score)
-		if err != nil {
-			return nil, err
-		}
-		if i == 0 || mse < lowest {
+		if mse < lowest {
 			best, lowest = c, mse
 		}
 	}
 	return best, nil
+}
+
+func trialError(m Model, fit, score Training) (float64, error) {
+	p, err := m.Fit(fit)
+	if err != nil {
+		return 0, err
+	}
+	return meanSquaredError(p, score)
 }
 
 // TunedTilt tunes the shrinkage of a tilt over the registered settings.

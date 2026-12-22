@@ -1,6 +1,9 @@
 package model
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Direction is the sign of the effect a hypothesis claims.
 type Direction int
@@ -67,6 +70,10 @@ func (t Tilt) Fit(training Training) (Predictor, error) {
 			p.centre += x[i] / float64(training.Len())
 		}
 	}
+	// Compare values, not a computed variance, which rounding makes positive for a constant.
+	if len(x) == 0 || slices.Min(x) == slices.Max(x) {
+		return nil, fmt.Errorf("feature %s does not vary", t.feature)
+	}
 	xx, xy := 0.0, 0.0
 	for i, e := range training.examples {
 		expected, err := base.Predict(e.Case)
@@ -76,9 +83,6 @@ func (t Tilt) Fit(training Training) (Predictor, error) {
 		dx := x[i] - p.centre
 		xx += dx * dx
 		xy += dx * (e.outcome - expected)
-	}
-	if !(xx > 0) {
-		return nil, fmt.Errorf("feature %s does not vary", t.feature)
 	}
 	if effect := xy / xx; t.direction.allows(effect) {
 		p.effect = t.shrink * effect
