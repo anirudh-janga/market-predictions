@@ -115,12 +115,23 @@ func TestDegenerateInputIsRejected(t *testing.T) {
 	if _, err := stats.NewBootstrap(0, 10, 1); err == nil {
 		t.Error("a block of zero was accepted")
 	}
-	b, err := stats.NewBootstrap(5, 10, 1)
+	b, err := stats.NewBootstrap(2, 10, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.MeanAbovePValue([]float64{1, 1, 1}); err == nil {
-		t.Error("a p-value was given for a constant")
+	if _, err := b.MeanAbovePValue([]float64{1, 2, 3}); err == nil {
+		t.Error("a p-value was given for fewer than two blocks")
+	}
+	// The mean of these is not exactly 0.1, so their computed variance is not zero.
+	constant := []float64{0.1, 0.1, 0.1, 0.1, 0.1, 0.1}
+	if _, err := b.MeanAbovePValue(constant); err == nil {
+		t.Error("a bootstrap p-value was given for a constant")
+	}
+	if _, err := stats.MeanAbovePValue(constant, 0); err == nil {
+		t.Error("a Newey-West p-value was given for a constant")
+	}
+	if _, err := stats.FitLine(constant, []float64{1, 2, 3, 4, 5, 6}); err == nil {
+		t.Error("a slope was fitted to a constant")
 	}
 	if _, err := stats.MeanAbovePValue([]float64{1, 2, 3}, 12); err == nil {
 		t.Error("twelve lags were accepted for three values")

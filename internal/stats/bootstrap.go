@@ -23,8 +23,12 @@ func NewBootstrap(block, resamples int, seed uint64) (*Bootstrap, error) {
 // MeanAbovePValue returns the one-sided p-value of the null that the mean of x is at most
 // zero. Resampled means are recentred on the observed mean to impose the null.
 func (b *Bootstrap) MeanAbovePValue(x []float64) (float64, error) {
-	if len(x) < 2 || !(sumSquares(x) > 0) {
-		return 0, fmt.Errorf("a p-value needs values that vary, got %d values", len(x))
+	// With a single block every resample is the whole series, and any mean looks certain.
+	if len(x) < 2*b.block {
+		return 0, fmt.Errorf("%d values are too few for blocks of %d", len(x), b.block)
+	}
+	if !varies(x) {
+		return 0, fmt.Errorf("the values do not vary")
 	}
 	observed := Mean(x)
 	sums := circularBlockSums(x, b.block)

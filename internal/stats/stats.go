@@ -34,6 +34,10 @@ func sumSquares(x []float64) float64 {
 	return sum
 }
 
+// varies reports whether x holds different values. Comparing a computed variance with zero
+// would not do, because rounding makes it slightly positive for a constant.
+func varies(x []float64) bool { return len(x) > 0 && slices.Min(x) != slices.Max(x) }
+
 // Quantile returns the p-quantile of x by linear interpolation, or NaN when x is empty.
 func Quantile(x []float64, p float64) float64 {
 	if len(x) == 0 || !(p >= 0 && p <= 1) {
@@ -65,15 +69,14 @@ func FitLine(x, y []float64) (Line, error) {
 	if len(x) != len(y) || len(x) < 2 {
 		return Line{}, fmt.Errorf("cannot fit a line to %d x and %d y values", len(x), len(y))
 	}
-	sxx := sumSquares(x)
-	if !(sxx > 0) {
+	if !varies(x) {
 		return Line{}, fmt.Errorf("cannot fit a line: x does not vary")
 	}
 	mx, my, sxy := Mean(x), Mean(y), 0.0
 	for i := range x {
 		sxy += (x[i] - mx) * (y[i] - my)
 	}
-	slope := sxy / sxx
+	slope := sxy / sumSquares(x)
 	return Line{my - slope*mx, slope}, nil
 }
 
@@ -90,6 +93,9 @@ func MeanAbovePValue(x []float64, lags int) (float64, error) {
 	if lags < 0 || n < 2*(lags+1) {
 		return 0, fmt.Errorf("%d values are too few for %d lags", n, lags)
 	}
+	if !varies(x) {
+		return 0, fmt.Errorf("the values do not vary")
+	}
 	m := Mean(x)
 	variance := 0.0
 	for lag := 0; lag <= lags; lag++ {
@@ -104,7 +110,7 @@ func MeanAbovePValue(x []float64, lags int) (float64, error) {
 		variance += weight * cov / float64(n)
 	}
 	if !(variance > 0) {
-		return 0, fmt.Errorf("the values do not vary")
+		return 0, fmt.Errorf("the variance of the mean is not positive")
 	}
 	return 1 - NormalCDF(m/math.Sqrt(variance/float64(n))), nil
 }
