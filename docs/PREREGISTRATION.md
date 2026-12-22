@@ -1,104 +1,132 @@
 # Pre-registration
 
 Written on 2026-12-22, before any backtest code existed in this repository and before any
-result was computed. Hypotheses, data splits, metrics and thresholds below do not change
-after results are seen. Later ideas go under [Amendments](#amendments) with a date, and
-count towards multiple testing.
+result was computed. Nothing above [Amendments](#amendments) changes after results are
+seen.
 
 **What this cannot fix.** The author is a language model that has read the finance
 literature, and knows in outline which effects were published and how markets behaved after
-2007. The hypotheses are therefore not independent of the data. The holdout guards against
-tuning in this project, not against decades of prior research on the same series.
+2007. The hypotheses are not independent of the data. The holdout guards against tuning in
+this project, not against decades of earlier research on the same series.
 
-## What is forecast
+## Outcomes and baselines
 
-The outcome is always an average annual log return over the following H = 1, 3 or 5 years,
-starting the month after the forecast is made.
+A forecast is made at the end of month t. The outcome is an average annual log return over
+H = 1, 3 or 5 years.
 
 | Study | Outcome | Baseline to beat | Data |
 |---|---|---|---|
-| Market | Real total return of US stocks | Mean of past outcomes | Shiller, 1871 to 2023-09 |
-| Cross-section | Return of a US decile portfolio minus the US market | Zero: the market return | Ken French deciles, value-weighted |
-| Crowding | Return of a US factor (HML, RMW, CMA, WML) | That factor's mean past outcome | Ken French factors |
-| Risk | Log volatility of monthly US market returns over the next H years | Regression on log volatility of the past 36 months | Ken French market, from 1926-07 |
+| Market | Real total return of US stocks | Mean of the training outcomes | Shiller, 1871 to 2023-09 |
+| Cross-section | Each of ten US decile portfolios minus the US market | Zero: the market return | Ken French deciles, value-weighted |
+| Crowding | Each of four US factors: HML, RMW, CMA, WML | That factor's mean training outcome | Ken French factors |
+| Risk | Log of the standard deviation of monthly US market returns over the next H years | `a + b·v`, least squares, no shrinkage, where v is the log standard deviation of the past 36 months | Ken French market, from 1926-07 |
 
-## Hypotheses
+Timing:
 
-| ID | Model | Claim |
-|---|---|---|
-| M1 | `cape` | A regression on log CAPE beats the past mean |
-| M2 | `regime` | Expected return differs by volatility regime (past 12-month volatility above or below its training median) |
-| M3 | `neighbours` | Chaos theory: nearest neighbours in delay-embedded annual returns forecast better than the mean |
-| M4 | `equal-weight` | The average of M1 to M3 and the baseline beats the baseline |
-| M5 | `hedge` | Game theory: multiplicative weights over the same four beat the baseline |
-| M6 | `minimax-regret` | Game theory: the weights that minimise the largest past regret beat the baseline |
-| X1 | `value` | High book-to-market deciles beat the market |
-| X2 | `profitability` | High operating-profitability deciles beat the market |
-| X3 | `investment` | Low asset-growth deciles beat the market |
-| X4 | `momentum` | High 12-2 month momentum deciles beat the market |
-| X5 | `low-volatility` | Low-variance deciles beat the market |
-| X6 | `low-beta` | Low-beta deciles beat the market |
-| C1 | `crowding` | Game theory: replicator dynamics. A factor whose share of capital has grown, by the replicator equation on trailing 60-month returns, earns less afterwards |
-| R1 | `entropy` | Chaos theory: permutation entropy of the past 120 months improves the volatility forecast |
-| R2 | `hurst` | Chaos theory: the DFA exponent of absolute returns over the past 120 months improves it |
+- Ken French outcomes run from month t+1.
+- Shiller prices are monthly averages, so one month is skipped: his outcomes run from the
+  average of month t+1. CPI is treated as public one month after the month it describes and
+  earnings and dividends six months after. CAPE at t uses only what was then public.
+- A training outcome is used only once every figure in it is public.
 
-Each is tested at three horizons.
+## Models
 
-**D1, deterministic chaos.** Separately: monthly market returns, divided by trailing
-volatility, are more predictable by nearest neighbours one step ahead than 199 IAAFT
-surrogates with the same spectrum and distribution (rank p < 0.05). The largest Lyapunov
-exponent is reported beside its surrogate range, and is not by itself evidence of chaos.
+"Shrink" multiplies the estimated effect by a tuned factor s from {1, 0.75, 0.5, 0.25}. A
+model with a claimed direction has its effect set to zero when the estimate has the wrong
+sign.
+
+| ID | Model | Definition | Claim |
+|---|---|---|---|
+| M1 | `cape` | `mean + s·b·(x − mean x)`, x = log CAPE | b < 0 |
+| M2 | `regime` | Two states: past 12-month volatility above or below its training median. Forecast is the overall mean plus s times the state's deviation from it | States differ |
+| M3 | `neighbours` | Chaos theory. Embed past annual returns (this year, last year, …) in m dimensions; average the outcomes of the k nearest examples. k from {5, 10, 20, 40}, m from {2, 3, 4} | Near states have like futures |
+| M4 | `equal-weight` | Mean of M1, M2, M3 and the baseline | Averaging helps |
+| M5 | `hedge` | Game theory. Multiplicative weights over the same four: weight ∝ exp(−η·L), L the sum of known squared errors divided by the largest seen, η = √(8·ln 4 / n), n the number of known errors | Adapting helps |
+| M6 | `minimax-regret` | Game theory. Weights over the same four, on a grid of step 0.25, that minimise the largest regret over past ten-year blocks. Regret is the mix's mean squared error minus that of the best single model in the block | Robust weights help |
+| X1 | `value` | `s·b·z`, pooled least squares through the origin over all ten deciles, z evenly spaced from −1 to +1 by decile; +1 is high book-to-market | b > 0 |
+| X2 | `profitability` | Same; +1 is high operating profitability | b > 0 |
+| X3 | `investment` | Same; +1 is low asset growth | b > 0 |
+| X4 | `momentum` | Same; +1 is high 12-2 month return | b > 0 |
+| X5 | `low-volatility` | Same; +1 is low variance | b > 0 |
+| X6 | `low-beta` | Same; +1 is low beta | b > 0 |
+| C1 | `crowding` | Game theory. Replicator dynamics from equal shares over 60 months gives share ∝ exp(sum of log returns). Forecast is the factor's mean plus `s·b·(share − ¼)`, pooled | b < 0 |
+| R1 | `entropy` | Chaos theory. Baseline plus `s·c·(e − mean e)`, fitted to the baseline's residuals; e is normalised permutation entropy, order 4, delay 1, of the past 120 monthly returns | Error falls |
+| R2 | `hurst` | Chaos theory. Same with the DFA-1 exponent of absolute returns over the past 120 months, boxes 8, 10, 12, 15, 20, 24, 30 | Error falls |
+
+**D1, nonlinear structure.** Reported separately, with no grade and no weight. Series: log
+monthly US market returns from 1927-07 to 2006-12, each divided by the standard deviation
+of the 12 months before it. Statistic: mean squared one-step error of a 10-nearest-neighbour
+forecast in 3 dimensions, delay 1, leaving out neighbours within 12 months. It is compared
+with 199 IAAFT surrogates. A rank p < 0.05 is reported as "nonlinear or non-stationary
+structure", which a purely random process with changing volatility can also produce. It is
+not called chaos. The largest Lyapunov exponent is reported beside its surrogate range.
 
 Residual income, price-to-earnings fair value and consensus earnings have no
 survivorship-free data here. They are **untested**, not supported.
 
 ## Procedure
 
-- **Walk forward, monthly.** A forecast at month t trains only on examples whose outcome
-  window ended at or before t. This is the purge. The outcome starts at t+1.
-- **Publication lag.** Shiller earnings are used six months after the month they describe.
-- **First forecast** after 30 years of data (market, risk) or 15 (cross-section, crowding).
-- **Tuning** happens inside each fit: the last third of the training examples, purged,
-  scores the candidate settings. Nothing outside the training set is used.
-  Regressions shrink the slope towards zero by a factor from {1, 0.75, 0.5, 0.25}.
-  Neighbours choose k from {5, 10, 20, 40} and embedding dimension from {2, 3, 4}.
-- **Development window:** forecasts whose outcome ended by 2006-12.
-- **Holdout:** forecasts made from 2007-01. Run once, after the development results are
+- **Walk forward, monthly.** At month t a model trains only on examples whose outcome was
+  public by t. This is the purge.
+- **First forecast:** the first month with at least 120 training months.
+- **Tuning** happens inside each fit. The last third of the training months scores each
+  setting after fitting on earlier months, purged the same way. If fewer than 60 months
+  remain to fit on, the setting is s = 0.5, or k = 20 and m = 3.
+- **Combinations** M5 and M6 use only errors public by t. Until 120 are known they use equal
+  weights.
+- **Development window:** outcomes that ended by 2006-12.
+- **Holdout:** forecasts made from 2007-01. Run once, after development results are
   committed.
-- **Global replication (X1 to X4):** HML, RMW, CMA and WML in Europe, Japan,
-  Asia-Pacific excluding Japan and emerging markets, equally weighted, from their first
-  month. There is no regional low-volatility or low-beta factor, so X5 and X6 cannot
-  replicate.
 
 ## Metrics
 
-- Out-of-sample R² against the baseline: 1 − (squared error of model / of baseline).
-  Portfolios in the same month are averaged first, so a month counts once.
-- p-value: one-sided, that the mean squared-error difference is above zero, from a
-  circular block bootstrap with blocks of 12·H months and 4,999 resamples.
-- Holm correction in development across all models and horizons in the same study.
-- 80% intervals: the fitted spread times one factor per model and horizon, chosen on
-  development data so that 80% of outcomes fall inside. Coverage is judged on the holdout.
-- Brier score for "beats the baseline outcome", against the development base rate.
-- Economic test for X1 to X6: the best three deciles, equally weighted, minus the market,
-  after assumed yearly costs of 0.6% (value, low volatility, low beta), 0.4%
-  (profitability), 1.2% (investment) and 3.0% (momentum). Deflated Sharpe ratio across the
-  six strategies.
-- Probability of backtest overfitting across every candidate setting of each tuned model.
+- **Errors.** Squared errors of the model and of the baseline are each averaged over the
+  portfolios of a month, so a month counts once.
+- **Out-of-sample R²** = 1 − (sum of the model's errors / sum of the baseline's).
+- **p-value.** d = baseline error − model error, so d > 0 favours the model. The null is
+  mean(d) ≤ 0. From 4,999 circular block bootstrap resamples with blocks of 12·H months,
+  p = (1 + number of resamples with mean(d*) − mean(d) ≥ mean(d)) / 5,000.
+- **Holm correction** in development across all models and horizons of the same study.
+- **80% intervals.** Forecast ± the model's root-mean-square training error × 1.2816 × f. The factor f is the
+  one that makes development coverage 80%. Coverage is judged on the holdout.
+- **Brier score** of the probability that the outcome beats the baseline forecast, against
+  always forecasting the development frequency. Reported, not graded.
+- **Economic test (X1 to X6).** The three deciles nearest z = +1, fixed in advance, equally
+  weighted, minus the market, monthly over the holdout, less assumed yearly costs: 0.6%
+  (value, low volatility, low beta), 0.4% (profitability), 1.2% (investment), 3.0%
+  (momentum). The deflated Sharpe ratio counts six trials.
+- **Replication (X1 to X4).** HML, RMW, CMA and WML in Europe, Japan, Asia-Pacific excluding
+  Japan and emerging markets, equally weighted over the regions available each month, from
+  their first month. Mean monthly return above zero, one-sided, Newey-West with 12 lags.
+  This tests that the long-short premium exists elsewhere. It is not specific to a horizon
+  and does not show that the long side alone beats a foreign market.
+- **Probability of backtest overfitting** over the settings of each tuned model, in
+  development, by combinatorially symmetric cross-validation with 10 blocks. Reported.
 
 ## Grades, per model and horizon
 
-| Grade | Rule | Weight in a forecast |
+| Grade | Rule | Weight |
 |---|---|---|
-| **A** strong | B, and replication mean above zero with one-sided HAC p < 0.05, and deflated Sharpe ≥ 0.90 | 1 |
-| **B** moderate | Development R² > 0 with Holm p < 0.05; holdout R² > 0 with p < 0.10; holdout coverage of the 80% interval from 65% to 95% | 0.75 |
-| **C** weak | Development R² > 0 with unadjusted p < 0.10, and holdout R² > 0 | 0.25 |
+| **A** strong | B, and replication p < 0.05, and deflated Sharpe ≥ 0.90 | 1 |
+| **B** moderate | C, and holdout p < 0.10, and holdout interval coverage from 65% to 95% | 0.75 |
+| **C** weak | Development R² > 0 with Holm p < 0.05, and holdout R² > 0 | 0.25 |
 | **D** not supported | Anything else | 0 |
 | **Untested** | No suitable data | 0 |
 
-A holdout of about 20 years holds only four separate five-year outcomes. A pass there is
-weak support and a failure is weak evidence against. The report must say so.
+Caps:
+
+- A holdout shorter than five blocks of 12·H months cannot support the bootstrap. The grade
+  is then at most C. This applies to every five-year test, and to three-year market tests.
+- M, C1 and R models have no replication or Sharpe test, and X5 and X6 have no regional
+  factor. They reach B at most.
+
+**Use in a forecast.** For one outcome and horizon:
+`baseline + Σ wᵢ·(forecastᵢ − baseline) / max(1, Σ wᵢ)`. With no supported model this is the
+baseline. X1 to X6 are combined for a company. C1, R1 and R2 are reported and do not enter
+a company forecast.
 
 ## Amendments
 
-None.
+None. An amended or added model is graded at most C until five blocks of data dated after
+the amendment exist, because the holdout has been seen. Its p-value is corrected over the
+enlarged study. Grades already issued stay as they were.
