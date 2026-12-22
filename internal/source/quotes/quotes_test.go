@@ -14,7 +14,7 @@ import (
 func TestReadCSV(t *testing.T) {
 	for name, file := range map[string]string{
 		"plain":       "date,open,close\n2026-01-31,1,1234.5\n",
-		"from Nasdaq": "\ufeffDate,Close/Last,Volume\n01/31/2026,\"$1,234.50\",10\n",
+		"from Nasdaq": "\ufeff\"Date\",Close/Last,Volume\n01/31/2026,\"$1,234.50\",10\n",
 	} {
 		got, err := quotes.ReadCSV(strings.NewReader(file))
 		if err != nil || len(got) != 1 {

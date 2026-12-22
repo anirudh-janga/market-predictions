@@ -2,6 +2,7 @@
 package quotes
 
 import (
+	"bufio"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -18,7 +19,11 @@ import (
 // and "close", "close/last" or "price". That covers the files most sites offer. Prices
 // should be adjusted for splits but not for dividends.
 func ReadCSV(r io.Reader) ([]domain.Quote, error) {
-	table := csv.NewReader(r)
+	text := bufio.NewReader(r)
+	if mark, err := text.Peek(3); err == nil && string(mark) == "\ufeff" {
+		_, _ = text.Discard(3) // some programs begin files with this mark
+	}
+	table := csv.NewReader(text)
 	table.TrimLeadingSpace = true
 	header, err := table.Read()
 	if err != nil {
@@ -52,7 +57,6 @@ func ReadCSV(r io.Reader) ([]domain.Quote, error) {
 
 func findColumn(header []string, names ...string) int {
 	return slices.IndexFunc(header, func(cell string) bool {
-		cell = strings.TrimPrefix(cell, "\ufeff") // some programs begin files with this mark
 		return slices.Contains(names, strings.ToLower(strings.TrimSpace(cell)))
 	})
 }
