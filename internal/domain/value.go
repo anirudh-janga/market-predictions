@@ -3,6 +3,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -117,3 +118,25 @@ func (q Quote) Day() Date { return q.day }
 
 // Price returns the closing price.
 func (q Quote) Price() Price { return q.price }
+
+// ErrNotFound means that something asked for by name is not stored.
+var ErrNotFound = errors.New("not found")
+
+// Listing is a share of a company under its ticker.
+type Listing struct {
+	ticker Ticker
+	cik    CIK
+	name   string
+}
+
+// NewListing names the company behind a ticker.
+func NewListing(t Ticker, c CIK, name string) Listing { return Listing{t, c, name} }
+
+// Ticker returns the symbol of the share.
+func (l Listing) Ticker() Ticker { return l.ticker }
+
+// CIK returns the number the SEC gave the company.
+func (l Listing) CIK() CIK { return l.cik }
+
+// Name returns the name of the company.
+func (l Listing) Name() string { return l.name }

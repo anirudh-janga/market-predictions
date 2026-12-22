@@ -94,3 +94,19 @@ func TestParseHorizon(t *testing.T) {
 		t.Error("two years was accepted")
 	}
 }
+
+func TestAddMonthsKeepsToTheMonth(t *testing.T) {
+	for _, c := range []struct {
+		from   string
+		months int
+		want   string
+	}{{"2024-02-29", 12, "2025-02-28"}, {"2026-01-31", 1, "2026-02-28"}, {"2026-01-15", 36, "2029-01-15"}} {
+		d, err := domain.ParseDate(c.from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := d.AddMonths(c.months).String(); got != c.want {
+			t.Errorf("%s plus %d months is %s, want %s", c.from, c.months, got, c.want)
+		}
+	}
+}

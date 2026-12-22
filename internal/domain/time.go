@@ -35,6 +35,13 @@ func DateOf(t time.Time) Date {
 // AddDays returns the day n days later, or earlier when n is negative.
 func (d Date) AddDays(n int) Date { return Date{d.t.AddDate(0, 0, n)} }
 
+// AddMonths returns the same day n months later, or the last day of that month if it is
+// shorter.
+func (d Date) AddMonths(n int) Date {
+	last := d.Month().Add(n).End()
+	return last.AddDays(min(d.t.Day()-last.t.Day(), 0))
+}
+
 // DaysSince returns the number of days from e to d. It avoids time.Duration, which cannot
 // hold more than about 292 years.
 func (d Date) DaysSince(e Date) int { return int((d.t.Unix() - e.t.Unix()) / 86_400) }
