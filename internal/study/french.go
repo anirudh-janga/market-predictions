@@ -170,23 +170,15 @@ func Risk(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
 		first: first, last: last, horizon: h, library: lib,
 		cases: riskCases,
 		outcomes: func(r timeline.Reader, from domain.Month, months int) ([]float64, bool) {
-			returns, ok := logMarketReturns(r, from.Add(months), months)
+			returns, ok := MarketReturns(r, from.Add(months), months)
 			return []float64{math.Log(stats.StdDev(returns))}, ok
 		},
 	}, nil
 }
 
-func logMarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64, bool) {
-	returns, ok := MarketReturns(r, last, months)
-	for i, x := range returns {
-		returns[i] = math.Log1p(x)
-	}
-	return returns, ok
-}
-
 func riskCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
 	const memory = 120
-	returns, ok := logMarketReturns(r, t, memory)
+	returns, ok := MarketReturns(r, t, memory)
 	if !ok {
 		return nil, false, nil
 	}

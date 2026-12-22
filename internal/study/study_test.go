@@ -201,3 +201,18 @@ func TestDecileScorePointsAtTheExpectedWinner(t *testing.T) {
 	near(t, "low value", study.DecileScore("value", 1), -1)
 	near(t, "low investment", study.DecileScore("investment", 1), 1)
 }
+
+// Returns that alternate between +a and -b have a known spread, and one that differs from
+// the spread of their logs.
+func TestRiskIsTheSpreadOfSimpleReturns(t *testing.T) {
+	f := fake{}
+	f.add(t, french.FactorSeries("us", "mkt-rf"), 0, func(i int) float64 { return 0.35*float64(i%2) - 0.3 + 0.001*math.Sin(float64(i)) })
+	f.add(t, french.FactorSeries("us", "rf"), 0, func(int) float64 { return 0 })
+	s, err := study.Risk(context.Background(), f, domain.OneYear)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := settled(t, s, start.Add(300)), math.Log(0.175*math.Sqrt(12.0/11)); math.Abs(got-want) > 0.01 {
+		t.Errorf("log risk = %v, want about %v", got, want)
+	}
+}

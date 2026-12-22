@@ -2,6 +2,7 @@ package chaos
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 )
@@ -27,7 +28,8 @@ func PermutationEntropy(x []float64, order int) (float64, error) {
 	for n := 2; n <= order; n++ {
 		possible *= float64(n)
 	}
-	for _, c := range counts {
+	// Map order is random, and so would be the rounding of the sum.
+	for _, c := range slices.Sorted(maps.Values(counts)) {
 		p := float64(c) / float64(patterns)
 		entropy -= p * math.Log(p)
 	}
