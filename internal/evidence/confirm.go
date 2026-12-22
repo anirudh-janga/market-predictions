@@ -16,7 +16,9 @@ import (
 
 // Confirm scores the holdout: forecasts made after the development cut-off. It takes the
 // finished development report, whose interval factors and frequencies it must use, and
-// refuses one that already has a holdout, since looking twice would spoil it.
+// refuses one that already has a holdout. It cannot know about results that were thrown
+// away: the caller must save the confirmed report over the development one, so that a
+// second look is refused.
 func Confirm(ctx context.Context, src study.Source, development Report) (Report, error) {
 	out := development
 	out.Findings = slices.Clone(development.Findings)
@@ -152,7 +154,7 @@ func (p premium) netExcess(ctx context.Context, src study.Source) ([]float64, er
 	if err != nil {
 		return nil, err
 	}
-	first := developmentEnd().Add(1)
+	first := developmentEnd().Add(2) // the first holdout forecast is made at the end of the month before
 	reader, n := library.AsOf(last.End()), last.Sub(first)+1
 	market, ok := study.MarketReturns(reader, last, n)
 	if !ok {
