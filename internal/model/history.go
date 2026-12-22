@@ -62,6 +62,9 @@ func (s Span) Origin() domain.Month { return s.origin }
 // End returns the last month of the outcome.
 func (s Span) End() domain.Month { return s.end }
 
+// Known returns the month in which the whole outcome was public.
+func (s Span) Known() domain.Month { return s.known }
+
 // Example is a case whose outcome has since happened.
 type Example struct {
 	Case
