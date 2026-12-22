@@ -57,3 +57,12 @@ func (r Reader) Latest(name string) (domain.Month, float64, bool) {
 	}
 	return s.AsOf(r.day).Latest()
 }
+
+// Earlier returns a reader of what was public on a day before this reader's, or this reader
+// if the day is later: a reader can never be made to see more.
+func (r Reader) Earlier(day domain.Date) Reader {
+	if day.After(r.day) {
+		return r
+	}
+	return Reader{r.library, day}
+}
