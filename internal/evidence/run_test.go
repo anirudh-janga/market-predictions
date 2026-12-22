@@ -84,12 +84,14 @@ func world(t *testing.T, valuePremium float64) fake {
 	return f
 }
 
-// Development must find what is there and little that is not.
-func TestDevelopmentFindsOnlyThePlantedEffect(t *testing.T) {
+// The whole procedure, from raw series to grades, must find what is there and claim
+// nothing that is not.
+func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 	if testing.Short() {
-		t.Skip("takes most of a minute; CI runs it in a job of its own")
+		t.Skip("takes over a minute; CI runs it in a job of its own")
 	}
-	r, err := evidence.Develop(context.Background(), world(t, 0.004))
+	ctx, data := context.Background(), world(t, 0.004)
+	r, err := evidence.Develop(ctx, data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,5 +108,24 @@ func TestDevelopmentFindsOnlyThePlantedEffect(t *testing.T) {
 	}
 	if r.Nonlinear.Detected() {
 		t.Errorf("nonlinear structure was found in noise: %+v", *r.Nonlinear)
+	}
+
+	confirmed, err := evidence.Confirm(ctx, data, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range confirmed.Findings {
+		if f.Model != "value" && f.Grade() != evidence.NotSupported {
+			t.Errorf("%s at %d years was graded %s; there is nothing to find", f.Model, f.Years, f.Grade())
+		}
+	}
+	if f, _ := confirmed.Find("value", domain.OneYear); f.Grade() < evidence.Moderate {
+		t.Errorf("the planted value premium was graded %s", f.Grade())
+	}
+	if r.Findings[0].Holdout != nil {
+		t.Error("confirming changed the development report")
+	}
+	if _, err := evidence.Confirm(ctx, data, confirmed); err == nil {
+		t.Error("the holdout could be run twice")
 	}
 }
