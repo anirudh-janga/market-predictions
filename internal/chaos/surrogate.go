@@ -28,6 +28,9 @@ func NewSurrogates(x []float64, seed uint64) (*Surrogates, error) {
 	if len(x) < 8 {
 		return nil, fmt.Errorf("%d values are too few to imitate", len(x))
 	}
+	if err := checkFinite(x); err != nil {
+		return nil, err
+	}
 	s := &Surrogates{
 		original: slices.Clone(x),
 		sorted:   slices.Sorted(slices.Values(x)),
@@ -89,12 +92,18 @@ func rankOrder(x []float64) []int {
 
 // LowerRankPValue returns the chance of the observed statistic being this low if it were
 // one more surrogate.
-func LowerRankPValue(observed float64, surrogates []float64) float64 {
+func LowerRankPValue(observed float64, surrogates []float64) (float64, error) {
+	if len(surrogates) == 0 {
+		return 0, fmt.Errorf("there are no surrogates to compare with")
+	}
+	if err := checkFinite(append([]float64{observed}, surrogates...)); err != nil {
+		return 0, fmt.Errorf("compare with surrogates: %w", err)
+	}
 	low := 1
 	for _, s := range surrogates {
 		if s <= observed {
 			low++
 		}
 	}
-	return float64(low) / float64(len(surrogates)+1)
+	return float64(low) / float64(len(surrogates)+1), nil
 }

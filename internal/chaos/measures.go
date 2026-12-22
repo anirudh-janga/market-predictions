@@ -16,6 +16,9 @@ func PermutationEntropy(x []float64, order int) (float64, error) {
 	if patterns < 2 {
 		return 0, fmt.Errorf("%d values are too few for order %d", len(x), order)
 	}
+	if err := checkFinite(x); err != nil {
+		return 0, err
+	}
 	counts := map[int]int{}
 	for i := range patterns {
 		counts[ordinalPattern(x[i:i+order])]++
@@ -56,6 +59,9 @@ func DFAExponent(x []float64, boxes []int) (float64, error) {
 	}
 	if slices.Min(boxes) < 4 || slices.Max(boxes) > len(x)/2 {
 		return 0, fmt.Errorf("box sizes must be from 4 to half of the %d values", len(x))
+	}
+	if err := checkFinite(x); err != nil {
+		return 0, err
 	}
 	// A computed variance would be slightly above zero for a constant, because of rounding.
 	if slices.Min(x) == slices.Max(x) {

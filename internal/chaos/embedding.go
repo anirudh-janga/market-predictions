@@ -28,7 +28,21 @@ func Embed(series []float64, dim, theiler int) (Embedding, error) {
 	if len(series) < dim+2*theiler+1 {
 		return Embedding{}, fmt.Errorf("%d values are too few to embed in %d dimensions", len(series), dim)
 	}
+	if err := checkFinite(series); err != nil {
+		return Embedding{}, err
+	}
 	return Embedding{slices.Clone(series), dim, theiler}, nil
+}
+
+// checkFinite guards the estimators, all of which would turn a missing value into a
+// believable number: every comparison with NaN is false.
+func checkFinite(x []float64) error {
+	for i, v := range x {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("value %d is %v", i, v)
+		}
+	}
+	return nil
 }
 
 // size returns the number of points that have a following value.

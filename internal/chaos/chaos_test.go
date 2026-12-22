@@ -161,7 +161,11 @@ func surrogateTest(t *testing.T, x []float64) float64 {
 	for i := range fake {
 		fake[i] = predictionError(t, gen.Next())
 	}
-	return chaos.LowerRankPValue(predictionError(t, x), fake)
+	p, err := chaos.LowerRankPValue(predictionError(t, x), fake)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 func predictionError(t *testing.T, x []float64) float64 {
@@ -185,5 +189,25 @@ func TestUnusableInputIsRejected(t *testing.T) {
 	}
 	if _, err := chaos.PermutationEntropy(noise(3, 1), 4); err == nil {
 		t.Error("three values were enough for order four")
+	}
+}
+
+func TestMissingValuesAreNotTurnedIntoNumbers(t *testing.T) {
+	x := noise(100, 1)
+	x[50] = math.NaN()
+	if _, err := chaos.Embed(x, 2, 5); err == nil {
+		t.Error("Embed accepted NaN")
+	}
+	if _, err := chaos.NewSurrogates(x, 1); err == nil {
+		t.Error("NewSurrogates accepted NaN")
+	}
+	if _, err := chaos.PermutationEntropy(x, 3); err == nil {
+		t.Error("PermutationEntropy accepted NaN")
+	}
+	if _, err := chaos.DFAExponent(x, []int{8, 16}); err == nil {
+		t.Error("DFAExponent accepted NaN")
+	}
+	if _, err := chaos.LowerRankPValue(math.NaN(), []float64{1, 2}); err == nil {
+		t.Error("NaN was ranked against surrogates")
 	}
 }
