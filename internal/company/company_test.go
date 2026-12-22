@@ -17,6 +17,7 @@ type world struct {
 	accounts map[sec.Item]map[domain.Month]float64
 	prices   func(domain.Month) float64
 	day      domain.Date
+	market   map[string]map[domain.Month]float64
 	ranked   domain.Month // of the ranking of all companies
 }
 
@@ -71,6 +72,9 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 		if len(values) > 0 {
 			all = append(all, series(t, sec.SeriesName(cik(t), item), values, 2))
 		}
+	}
+	for name, values := range w.market {
+		all = append(all, series(t, name, values, 0))
 	}
 	// A tenth of companies lies below 10, two tenths below 20, and so on; for value the
 	// figures are a hundredth of that.
