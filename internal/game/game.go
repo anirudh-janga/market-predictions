@@ -125,10 +125,14 @@ func (MinimaxRegret) Weigh(past []Round) ([]float64, error) {
 	return best, nil
 }
 
+// decades cuts the past into blocks of ten years. The last block absorbs an unfinished
+// decade, whose few noisy months would otherwise count as much as a full one.
 func decades(past []Round) [][]Round {
 	var out [][]Round
+	span := past[len(past)-1].month.Sub(past[0].month) + 1
+	complete := max(1, span/regretBlockMonths)
 	for _, r := range past {
-		i := r.month.Sub(past[0].month) / regretBlockMonths
+		i := min(r.month.Sub(past[0].month)/regretBlockMonths, complete-1)
 		for len(out) <= i {
 			out = append(out, nil)
 		}

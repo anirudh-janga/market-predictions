@@ -131,6 +131,10 @@ a company forecast.
 Made while writing the code and before any result was computed.
 
 - 2026-12-22: ties between settings go to s = 0.5, or k = 20 and m = 3.
+- 2026-12-22: M6 has only complete ten-year blocks; the last one also takes the months
+  since it ended.
+- 2026-12-22: M2 and M3 use price returns before inflation and dividends, because Shiller's
+  dividends are public only after six months.
 
 ## Amendments
 

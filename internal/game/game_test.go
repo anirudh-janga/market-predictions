@@ -93,6 +93,20 @@ func TestMinimaxRegretPicksADominantForecaster(t *testing.T) {
 	near(t, "weight of the one always right", w[1], 1)
 }
 
+// One wild month after a full decade must not decide the weights by itself.
+func TestMinimaxRegretDoesNotTreatAMonthAsADecade(t *testing.T) {
+	var past []game.Round
+	for i := range 120 {
+		past = append(past, game.NewRound(start.Add(i), []float64{0, 1}, 0))
+	}
+	past = append(past, game.NewRound(start.Add(120), []float64{0, 1}, 1))
+	w, err := game.MinimaxRegret{}.Weigh(past)
+	if err != nil {
+		t.Fatal(err)
+	}
+	near(t, "weight of the first", w[0], 1)
+}
+
 func TestReplicatorShares(t *testing.T) {
 	got := game.ReplicatorShares([]float64{0, math.Log(3)})
 	near(t, "share of the slower", got[0], 0.25)
