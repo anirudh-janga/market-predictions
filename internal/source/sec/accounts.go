@@ -2,7 +2,9 @@ package sec
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
@@ -17,7 +19,6 @@ const (
 	Equity    Item = "equity"
 	Assets    Item = "assets"
 	NetIncome Item = "net-income"
-	Revenue   Item = "revenue"
 	Interest  Item = "interest"
 	Operating Item = "operating-income"
 	Shares    Item = "shares" // outstanding, from annual and quarterly reports
@@ -27,7 +28,7 @@ const (
 func SeriesName(c domain.CIK, i Item) string { return fmt.Sprintf("company/%s/%s", c, i) }
 
 // line says where an item is found. Companies use different tags, and change them, so
-// each month takes the first tag that has it.
+// each month takes whichever was filed first, and among those the first tag in the list.
 type line struct {
 	item     Item
 	taxonomy string
@@ -42,8 +43,6 @@ func lines() []line {
 		usd(Equity, false, "StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
 		usd(Assets, false, "Assets"),
 		usd(NetIncome, true, "NetIncomeLoss", "ProfitLoss"),
-		usd(Revenue, true, "RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
-			"RevenueFromContractWithCustomerIncludingAssessedTax"),
 		usd(Interest, true, "InterestExpense", "InterestExpenseNonoperating"),
 		usd(Operating, true, "OperatingIncomeLoss"),
 	}
@@ -59,6 +58,10 @@ type taxonomies map[string]map[string]struct {
 	Units map[string][]fact
 }
 
+// ErrForeignRules means the company does not report under US accounting rules, which are
+// the only ones this package reads.
+var ErrForeignRules = errors.New("the company does not report under US accounting rules")
+
 // Accounts returns every item as a series of observations. Each figure is the one first
 // filed, public from the day it was filed: later restatements are ignored, because nobody
 // could have acted on them.
@@ -66,6 +69,9 @@ func (c *Client) Accounts(ctx context.Context, cik domain.CIK) (map[Item][]timel
 	var body struct{ Facts taxonomies }
 	if err := c.get(ctx, fmt.Sprintf("%s/api/xbrl/companyfacts/CIK%s.json", c.dataURL, cik), &body); err != nil {
 		return nil, fmt.Errorf("accounts of %s: %w", cik, err)
+	}
+	if len(body.Facts["us-gaap"]) == 0 {
+		return nil, fmt.Errorf("accounts of %s: %w", cik, ErrForeignRules)
 	}
 	out := map[Item][]timeline.Observation{}
 	for _, l := range lines() {
@@ -82,22 +88,36 @@ func (c *Client) Accounts(ctx context.Context, cik domain.CIK) (map[Item][]timel
 	return out, nil
 }
 
-// shares prefers the count on the cover of each report. Companies with several classes of
-// shares often leave it out, and then the average count behind earnings per share is used.
+// maxCoverGap is how many months may pass after the last count on a cover before the
+// average count takes over. Counts normally come every three months.
+const maxCoverGap = 12
+
+// shares prefers the count on the cover of each report. Companies that add a second class
+// of shares often stop giving it; from then on the average count behind earnings per share
+// is used.
 func (t taxonomies) shares() ([]timeline.Observation, error) {
-	anyReport := func(fact, bool) bool { return true }
-	cover, err := t.collect(line{Shares, "dei", "shares", false, []string{"EntityCommonStockSharesOutstanding"}}, anyReport)
-	if err != nil || len(cover) > 0 {
-		return cover, err
+	some := func(f fact, _ bool) bool { return f.Val > 0 } // some covers say 0 by mistake
+	out, err := t.collect(line{Shares, "dei", "shares", false, []string{"EntityCommonStockSharesOutstanding"}}, some)
+	if err != nil {
+		return nil, err
 	}
-	return t.collect(line{Shares, "us-gaap", "shares", true,
-		[]string{"WeightedAverageNumberOfDilutedSharesOutstanding"}}, anyReport)
+	average, err := t.collect(line{Shares, "us-gaap", "shares", true,
+		[]string{"WeightedAverageNumberOfDilutedSharesOutstanding"}}, some)
+	if err != nil || len(out) == 0 {
+		return average, err
+	}
+	last := out[len(out)-1].Month()
+	for _, o := range average {
+		if o.Month().Sub(last) > maxCoverGap {
+			out = append(out, o)
+		}
+	}
+	return out, nil
 }
 
 func (t taxonomies) collect(l line, wanted func(fact, bool) bool) ([]timeline.Observation, error) {
-	byMonth := map[domain.Month]timeline.Observation{}
+	first := map[domain.Month]timeline.Observation{}
 	for _, tag := range l.tags {
-		found := map[domain.Month]timeline.Observation{}
 		for _, f := range t[l.taxonomy][tag].Units[l.unit] {
 			if !wanted(f, l.duration) {
 				continue
@@ -106,22 +126,14 @@ func (t taxonomies) collect(l line, wanted func(fact, bool) bool) ([]timeline.Ob
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", tag, err)
 			}
-			if old, exists := found[o.Month()]; !exists || o.Public().Before(old.Public()) {
-				found[o.Month()] = o
-			}
-		}
-		for m, o := range found {
-			if _, exists := byMonth[m]; !exists {
-				byMonth[m] = o
+			if old, exists := first[o.Month()]; !exists || o.Public().Before(old.Public()) {
+				first[o.Month()] = o
 			}
 		}
 	}
-	out := make([]timeline.Observation, 0, len(byMonth))
-	for _, o := range byMonth {
-		out = append(out, o)
-	}
-	slices.SortFunc(out, func(a, b timeline.Observation) int { return a.Month().Sub(b.Month()) })
-	return out, nil
+	return slices.SortedFunc(maps.Values(first), func(a, b timeline.Observation) int {
+		return a.Month().Sub(b.Month())
+	}), nil
 }
 
 // annual reports whether the figure comes from annual accounts and, for a flow, covers

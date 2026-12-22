@@ -14,7 +14,8 @@ import (
 // The figures are invented; the layout is the SEC's.
 const facts = `{"facts": {
  "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [
-  {"end": "2024-10-18", "val": 1000, "form": "10-K", "filed": "2024-11-01"}]}}},
+  {"end": "2022-07-18", "val": 0, "form": "10-Q", "filed": "2022-08-01"},
+  {"end": "2022-10-18", "val": 1000, "form": "10-K", "filed": "2022-11-01"}]}}},
  "us-gaap": {
   "StockholdersEquity": {"units": {"USD": [
    {"end": "2023-09-30", "val": 50, "form": "10-K", "filed": "2023-11-03"},
@@ -24,15 +25,21 @@ const facts = `{"facts": {
   "NetIncomeLoss": {"units": {"USD": [
    {"start": "2024-07-01", "end": "2024-09-28", "val": 3, "form": "10-K", "filed": "2024-11-01"},
    {"start": "2023-10-01", "end": "2024-09-28", "val": 12, "form": "10-K", "filed": "2024-11-01"}]}},
-  "SalesRevenueNet": {"units": {"USD": [
-   {"start": "2016-10-01", "end": "2017-09-30", "val": 70, "form": "10-K", "filed": "2017-11-03"}]}},
-  "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [
-   {"start": "2023-10-01", "end": "2024-09-28", "val": 90, "form": "10-K", "filed": "2024-11-01"}]}}
+  "InterestExpense": {"units": {"USD": [
+   {"start": "2022-10-01", "end": "2023-09-30", "val": 8, "form": "10-K", "filed": "2024-11-01"}]}},
+  "InterestExpenseNonoperating": {"units": {"USD": [
+   {"start": "2022-10-01", "end": "2023-09-30", "val": 7, "form": "10-K", "filed": "2023-11-03"},
+   {"start": "2023-10-01", "end": "2024-09-28", "val": 9, "form": "10-K", "filed": "2024-11-01"}]}},
+  "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [
+   {"start": "2022-10-01", "end": "2023-09-30", "val": 1010, "form": "10-K", "filed": "2023-11-03"},
+   {"start": "2023-10-01", "end": "2024-09-28", "val": 1020, "form": "10-K", "filed": "2024-11-01"}]}}
  }}}`
 
-func number(t *testing.T) domain.CIK {
+func number(t *testing.T) domain.CIK { return cik(t, "42") }
+
+func cik(t *testing.T, s string) domain.CIK {
 	t.Helper()
-	c, err := domain.ParseCIK("42")
+	c, err := domain.ParseCIK(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +59,7 @@ func publisher(t *testing.T, contact string) (client *sec.Client, agent *string)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/xbrl/companyfacts/CIK0000000042.json", serve(facts))
 	mux.HandleFunc("/submissions/CIK0000000042.json", serve(`{"name": "Example Corp", "tickers": ["EXM", "EXM-PA?"]}`))
+	mux.HandleFunc("/api/xbrl/companyfacts/CIK0000000043.json", serve(`{"facts": {"ifrs-full": {}}}`))
 	mux.HandleFunc("/list", serve(`{"0": {"cik_str": 42, "ticker": "EXM", "title": "Example Corp"}}`))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -69,10 +77,10 @@ func TestAccountsAreAsFirstFiled(t *testing.T) {
 		value         float64
 	}
 	for item, want := range map[sec.Item][]figure{
-		sec.Equity:    {{"2023-09", "2023-11-03", 50}, {"2024-09", "2024-11-01", 60}}, // not the restated 55, nor a quarter
-		sec.NetIncome: {{"2024-09", "2024-11-01", 12}},                                // not the last quarter
-		sec.Revenue:   {{"2017-09", "2017-11-03", 70}, {"2024-09", "2024-11-01", 90}}, // across a change of tag
-		sec.Shares:    {{"2024-10", "2024-11-01", 1000}},
+		sec.Equity:    {{"2023-09", "2023-11-03", 50}, {"2024-09", "2024-11-01", 60}},     // not the restated 55, nor a quarter
+		sec.NetIncome: {{"2024-09", "2024-11-01", 12}},                                    // not the last quarter
+		sec.Interest:  {{"2023-09", "2023-11-03", 7}, {"2024-09", "2024-11-01", 9}},       // first filed, whatever the tag
+		sec.Shares:    {{"2022-10", "2022-11-01", 1000}, {"2024-09", "2024-11-01", 1020}}, // the average, once covers stop
 		sec.Assets:    nil,
 	} {
 		var got []figure
@@ -91,6 +99,13 @@ func TestAccountsAreAsFirstFiled(t *testing.T) {
 	}
 }
 
+func TestForeignAccountsAreRefused(t *testing.T) {
+	client, _ := publisher(t, "")
+	if _, err := client.Accounts(context.Background(), cik(t, "43")); !errors.Is(err, sec.ErrForeignRules) {
+		t.Errorf("accounts under other rules gave %v", err)
+	}
+}
+
 func TestCompany(t *testing.T) {
 	client, _ := publisher(t, "")
 	c, err := client.Company(context.Background(), number(t))
@@ -100,11 +115,7 @@ func TestCompany(t *testing.T) {
 	if c.Name() != "Example Corp" || len(c.Tickers()) != 1 || c.Tickers()[0].String() != "EXM" {
 		t.Errorf("got %q with tickers %v", c.Name(), c.Tickers())
 	}
-	other, err := domain.ParseCIK("7")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.Company(context.Background(), other); !errors.Is(err, sec.ErrUnknownCompany) {
+	if _, err := client.Company(context.Background(), cik(t, "7")); !errors.Is(err, sec.ErrUnknownCompany) {
 		t.Errorf("an unknown company gave %v", err)
 	}
 }
