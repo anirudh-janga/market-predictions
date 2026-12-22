@@ -73,10 +73,36 @@ func TestSplitDoesNotChangeFairValue(t *testing.T) {
 			w.accounts[sec.Shares][m] = 40
 		}
 	}
+	equity := map[domain.Month]float64{}
+	for m := range w.accounts[sec.NetIncome] {
+		equity[m] = 500
+	}
+	w.accounts[sec.Equity] = equity
 	before := w.prices
 	w.prices = func(m domain.Month) float64 { return before(m) / 4 }
 	got, _ := values(t, w, risky(t, 1, 0.3))
 	near(t, "own past P/E", got["own past P/E"], 30)
+}
+
+// Twice the shares and twice the book value is a merger paid in shares, not a split.
+func TestMergerIsNotTakenForASplit(t *testing.T) {
+	w := steady()
+	equity := map[domain.Month]float64{}
+	for m := range w.accounts[sec.NetIncome] {
+		equity[m] = 500
+		if m.Sub(lastYear.Add(-24)) >= 0 {
+			equity[m] = 1000
+		}
+	}
+	for m := range w.accounts[sec.Shares] {
+		if m.Sub(lastYear.Add(-24)) >= 0 {
+			w.accounts[sec.Shares][m] = 20
+		}
+	}
+	w.accounts[sec.Equity] = equity
+	if _, missing := values(t, w, risky(t, 1, 0.3)); missing[company.PastMultiple] == nil {
+		t.Error("past ratios were restated for a merger as if it were a split")
+	}
 }
 
 func TestModelsThatDoNotFitAreLeftOut(t *testing.T) {

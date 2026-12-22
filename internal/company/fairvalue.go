@@ -49,6 +49,9 @@ func (s Snapshot) CostOfEquity(r Risk) (float64, error) {
 	if !ok || !okWindow {
 		return 0, fmt.Errorf("bill rates have not been downloaded")
 	}
+	if s.day.Month().Sub(last) > monthlyRanking {
+		return 0, fmt.Errorf("the stored bill rates end in %s, too old to use", last)
+	}
 	return 12*stats.Mean(bills) + r.beta*marketPremium, nil
 }
 
@@ -103,7 +106,10 @@ func (s Snapshot) pastMultiple(Risk) (float64, error) {
 	if !ok || income <= 0 {
 		return 0, fmt.Errorf("the company made no profit last year")
 	}
-	multiples := s.pastMultiples()
+	multiples, err := s.pastMultiples()
+	if err != nil {
+		return 0, err
+	}
 	if len(multiples) < minPEMonths {
 		return 0, fmt.Errorf("%d months with a price and a profit are needed, there are %d", minPEMonths, len(multiples))
 	}
@@ -112,10 +118,13 @@ func (s Snapshot) pastMultiple(Risk) (float64, error) {
 
 // pastMultiples returns the price-to-earnings ratio at each month end, oldest first, on the
 // profit that had been filed by then. It stops at the latest gap.
-func (s Snapshot) pastMultiples() []float64 {
+func (s Snapshot) pastMultiples() ([]float64, error) {
 	var out []float64
 	last := lastFullMonth(s.day)
-	adjustment := s.splitAdjustments()
+	adjustment, err := s.splitAdjustments()
+	if err != nil {
+		return nil, err
+	}
 	for m := last; last.Sub(m) < maxPEMonths; m = m.Add(-1) {
 		price, ok := s.monthly[m]
 		income, shares, okFiled := s.filedBy(m, adjustment)
@@ -125,7 +134,7 @@ func (s Snapshot) pastMultiples() []float64 {
 		out = append(out, price*shares/income)
 	}
 	slices.Reverse(out)
-	return out
+	return out, nil
 }
 
 // filedBy returns the yearly profit and the share count, in today's shares, that were
@@ -141,8 +150,9 @@ func (s Snapshot) filedBy(m domain.Month, adjustment map[domain.Month]float64) (
 }
 
 // splitAdjustments returns the number of today's shares that one share of each month has
-// become. Prices are already restated for splits, but share counts are as filed.
-func (s Snapshot) splitAdjustments() map[domain.Month]float64 {
+// become. Prices are already restated for splits, but share counts are as filed. It fails
+// when a jump in the count may be shares issued to buy another company.
+func (s Snapshot) splitAdjustments() (map[domain.Month]float64, error) {
 	name := sec.SeriesName(s.cik, sec.Shares)
 	out := map[domain.Month]float64{}
 	factor, later := 1.0, s.shares
@@ -152,11 +162,36 @@ func (s Snapshot) splitAdjustments() map[domain.Month]float64 {
 		if !ok {
 			continue
 		}
-		factor *= splitRatio(later / count)
+		ratio := splitRatio(later / count)
+		if ratio != 1 && !s.equitySteady(m) {
+			return nil, fmt.Errorf("the share count jumped after %s, and it is unclear whether shares were split or issued", m)
+		}
+		factor *= ratio
 		out[m] = factor
 		later = count
 	}
-	return out
+	return out, nil
+}
+
+// equitySteady reports whether book value changed little between the business years around
+// month m. A split leaves it as it was; shares issued to buy a company add to it.
+func (s Snapshot) equitySteady(m domain.Month) bool {
+	const most = 1.4
+	name := sec.SeriesName(s.cik, sec.Equity)
+	find := func(from domain.Month, step int) (float64, bool) {
+		for i := range 12 {
+			if x, ok := s.reader.At(name, from.Add(i*step)); ok {
+				return x, true
+			}
+		}
+		return 0, false
+	}
+	before, okBefore := find(m, -1)
+	after, okAfter := find(m.Add(1), 1)
+	if !okAfter {
+		return true // the jump is after the last business year; only a count filed since shows it
+	}
+	return okBefore && before > 0 && after/before < most
 }
 
 // splitRatio recognises a split in the change of a share count: about a whole number of
@@ -184,7 +219,10 @@ func splitRatioUp(change, tolerance float64) float64 {
 // half of a gap to its average. It reports false when the ratio cannot be told from one
 // that wanders without returning, which is the usual case.
 func (s Snapshot) TimeToFairValue() (months float64, ok bool) {
-	multiples := s.pastMultiples()
+	multiples, err := s.pastMultiples()
+	if err != nil {
+		return 0, false
+	}
 	for i, x := range multiples {
 		multiples[i] = math.Log(x)
 	}
