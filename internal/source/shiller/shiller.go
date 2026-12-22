@@ -85,6 +85,9 @@ func readSheet(b []byte) (rows [][]string, err error) {
 	if err != nil {
 		return nil, err
 	}
+	// Cells are read as they would be displayed. Without number formats that is the stored
+	// value in full; with them, an 1880 dividend of 0.205 would read as 0.21.
+	book.Xfs, book.Formats = nil, nil
 	for i := range book.NumSheets() {
 		if sheet := book.GetSheet(i); sheet != nil && sheet.Name == "Data" {
 			return sheetRows(sheet), nil
@@ -156,8 +159,8 @@ func addRow(out map[string][]timeline.Observation, m domain.Month, row []string)
 	return nil
 }
 
-// parseMonth reads dates such as 1871.01. October may appear as 1871.1 because the cells
-// hold numbers.
+// parseMonth reads dates such as 1871.01. October appears as 1871.1 because the cells hold
+// numbers.
 func parseMonth(s string) (domain.Month, bool) {
 	year, month, found := strings.Cut(strings.TrimSpace(s), ".")
 	if !found || len(year) != 4 {
