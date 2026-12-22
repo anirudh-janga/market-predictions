@@ -1,0 +1,180 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
+	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
+)
+
+// Notice comes before every result.
+const Notice = "An experiment, for fun. Not financial advice; do not use it for financial benefit."
+
+// Store keeps everything the service knows.
+type Store interface {
+	SeriesStore
+	SaveQuotes(ctx context.Context, t domain.Ticker, quotes []domain.Quote) (int, error)
+	Quotes(ctx context.Context, t domain.Ticker, until domain.Date) ([]domain.Quote, error)
+	SaveCompany(ctx context.Context, l domain.Listing) error
+	Company(ctx context.Context, t domain.Ticker) (domain.Listing, error)
+	Companies(ctx context.Context) ([]domain.Listing, error)
+	SaveForecasts(ctx context.Context, forecasts []domain.Forecast) (int, error)
+	Forecasts(ctx context.Context) ([]domain.Forecast, error)
+}
+
+// Registry publishes company accounts.
+type Registry interface {
+	Find(ctx context.Context, t domain.Ticker) (domain.CIK, error)
+	Company(ctx context.Context, cik domain.CIK) (sec.Company, error)
+	Accounts(ctx context.Context, cik domain.CIK) (map[sec.Item][]timeline.Observation, error)
+}
+
+// Exchange publishes share prices.
+type Exchange interface {
+	Fetch(ctx context.Context, t domain.Ticker, first, last domain.Date) ([]domain.Quote, error)
+}
+
+// Service offers every use case. It is safe for concurrent use.
+type Service struct {
+	store    Store
+	registry Registry
+	exchange Exchange
+	research []Dataset
+	evidence evidence.Report
+	now      func() time.Time
+}
+
+// NewService connects the service to where data is kept and where it comes from.
+func NewService(s Store, r Registry, e Exchange, research []Dataset, found evidence.Report, now func() time.Time) *Service {
+	return &Service{s, r, e, research, found, now}
+}
+
+func (s *Service) today() domain.Date { return domain.DateOf(s.now()) }
+
+// Company identifies a followed company.
+type Company struct {
+	Ticker string `json:"ticker"`
+	Name   string `json:"name"`
+	CIK    string `json:"cik"`
+}
+
+func describe(l domain.Listing) Company {
+	return Company{l.Ticker().String(), l.Name(), l.CIK().String()}
+}
+
+// Follow adds a company. The number the SEC gave it may be left empty if the user has
+// given the SEC a contact address, because then it can be looked up.
+func (s *Service) Follow(ctx context.Context, ticker, cik string) (Company, error) {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return Company{}, err
+	}
+	number, err := s.number(ctx, t, cik)
+	if err != nil {
+		return Company{}, fmt.Errorf("follow %s: %w", t, err)
+	}
+	found, err := s.registry.Company(ctx, number)
+	if err != nil {
+		return Company{}, fmt.Errorf("follow %s: %w", t, err)
+	}
+	if !slices.Contains(found.Tickers(), t) {
+		return Company{}, fmt.Errorf("follow %s: number %s belongs to %s, with tickers %v", t, number, found.Name(), found.Tickers())
+	}
+	l := domain.NewListing(t, number, found.Name())
+	if err := s.store.SaveCompany(ctx, l); err != nil {
+		return Company{}, err
+	}
+	return describe(l), nil
+}
+
+func (s *Service) number(ctx context.Context, t domain.Ticker, cik string) (domain.CIK, error) {
+	if cik != "" {
+		return domain.ParseCIK(cik)
+	}
+	number, err := s.registry.Find(ctx, t)
+	if errors.Is(err, sec.ErrNeedsContact) {
+		return number, fmt.Errorf("%w; give the company's SEC number (CIK) instead, from https://www.sec.gov/search-filings", err)
+	}
+	return number, err
+}
+
+// Companies lists those followed.
+func (s *Service) Companies(ctx context.Context) ([]Company, error) {
+	listings, err := s.store.Companies(ctx)
+	out := make([]Company, len(listings))
+	for i, l := range listings {
+		out[i] = describe(l)
+	}
+	return out, err
+}
+
+// ImportPrices stores the prices in a CSV file and returns how many were new or changed.
+func (s *Service) ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error) {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return 0, err
+	}
+	prices, err := quotes.ReadCSV(csv)
+	if err != nil {
+		return 0, err
+	}
+	return s.store.SaveQuotes(ctx, t, prices)
+}
+
+// priceHistory is how far back prices are fetched: enough for ten years of past ratios.
+const priceHistoryMonths = 126
+
+// Refresh downloads the research data and, for every followed company, accounts and
+// prices. Each source that fails is named in the result and does not stop the others.
+func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
+	listings, err := s.store.Companies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	datasets := slices.Clone(s.research)
+	for _, l := range listings {
+		datasets = append(datasets, Dataset{l.Ticker().String() + " accounts", func(ctx context.Context) (map[string][]timeline.Observation, error) {
+			return s.accounts(ctx, l.CIK())
+		}})
+	}
+	out, err := RefreshSeries(ctx, s.store, s.today(), datasets)
+	for _, l := range listings {
+		out = append(out, s.refreshPrices(ctx, l.Ticker()))
+	}
+	return out, err
+}
+
+func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]timeline.Observation, error) {
+	items, err := s.registry.Accounts(ctx, cik)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]timeline.Observation{}
+	for _, i := range slices.Sorted(maps.Keys(items)) {
+		if len(items[i]) > 0 {
+			out[sec.SeriesName(cik, i)] = items[i]
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) refreshPrices(ctx context.Context, t domain.Ticker) Refreshed {
+	out := Refreshed{Dataset: t.String() + " prices"}
+	prices, err := s.exchange.Fetch(ctx, t, s.today().AddMonths(-priceHistoryMonths), s.today())
+	if err == nil {
+		out.Added, err = s.store.SaveQuotes(ctx, t, prices)
+	}
+	if err != nil {
+		out.Error = err.Error()
+	}
+	return out
+}
