@@ -35,7 +35,7 @@ func TestHedgeHoldsItsGuaranteeAgainstAnOpponent(t *testing.T) {
 		forecasts := []float64{0, 1}
 		mixed += math.Pow(game.Mix(w, forecasts)-outcome, 2)
 		for j, f := range forecasts {
-			single[j] += math.Pow(f-outcome, 2)
+			single[j] += math.Abs(f - outcome) // the square is the same for 0 and 1
 		}
 		past = append(past, game.NewRound(start.Add(i), forecasts, outcome))
 		var err error
