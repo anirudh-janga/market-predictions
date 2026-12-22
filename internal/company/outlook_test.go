@@ -58,45 +58,50 @@ func TestRiskIsRecovered(t *testing.T) {
 // If a company's outcomes follow the assumptions, the stated chances and range must come
 // true as often as stated, and on average it must earn just what the market does.
 func TestForecastMatchesSimulation(t *testing.T) {
-	r := risky(t, 1, 0.4)
+	for _, beta := range []float64{0.25, 1, 2.2} { // about 0.5, 1 and 1.8 once drawn towards 1
+		r := risky(t, beta, 0.4)
+		for _, h := range domain.Horizons() {
+			simulate(t, r, h)
+		}
+	}
+}
+
+func simulate(t *testing.T, r company.Risk, h domain.Horizon) {
+	t.Helper()
 	level, err := domain.NewProbability(0.8)
 	if err != nil {
 		t.Fatal(err)
 	}
+	o, err := company.Forecast(market(t, h), r, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	interval, err := o.Range(level)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const trials = 200_000
 	rng := rand.New(rand.NewPCG(2, 2))
-	for _, h := range domain.Horizons() {
-		o, err := company.Forecast(market(t, h), r, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		interval, err := o.Range(level)
-		if err != nil {
-			t.Fatal(err)
-		}
-		const trials = 200_000
-		years := float64(h.Years())
-		var gains, beats, inside, growth float64
-		for range trials {
-			marketLog := 0.06 + 0.10*rng.NormFloat64()
-			own := -r.Own()*r.Own()/2 + r.Own()/math.Sqrt(years)*rng.NormFloat64()
-			total := marketLog + own
-			gains += count(total > 0)
-			beats += count(own > 0)
-			inside += count(interval.Contains(math.Expm1(total)))
-			growth += math.Exp(own * years)
-		}
-		for name, c := range map[string][2]float64{
-			"chance of a gain":               {o.Gains().Float(), gains / trials},
-			"chance of beating the market":   {o.BeatsMarket().Float(), beats / trials},
-			"80% range":                      {0.8, inside / trials},
-			"average growth beyond market's": {1, growth / trials},
-		} {
-			if math.Abs(c[0]-c[1]) > 0.02 {
-				t.Errorf("%s: %s is %.3f, simulated %.3f", h, name, c[0], c[1])
-			}
-		}
-		if o.BeatsMarket().Float() >= 0.5 {
-			t.Errorf("%s: a typical share is said to beat the market more often than not", h)
+	years := float64(h.Years())
+	middle := math.Log1p(o.Return())
+	var gains, beats, inside, growth, marketGrowth float64
+	for range trials {
+		shock := 0.10 * rng.NormFloat64()
+		total := middle + r.Beta()*shock + r.Own()/math.Sqrt(years)*rng.NormFloat64()
+		gains += count(total > 0)
+		beats += count(total > 0.06+shock)
+		inside += count(interval.Contains(math.Expm1(total)))
+		growth += math.Exp(total * years)
+		marketGrowth += math.Exp((0.06 + shock) * years)
+	}
+	for name, c := range map[string]struct{ stated, simulated, tolerance float64 }{
+		"chance of a gain":             {o.Gains().Float(), gains / trials, 0.01},
+		"chance of beating the market": {o.BeatsMarket().Float(), beats / trials, 0.01},
+		"80% range":                    {0.8, inside / trials, 0.01},
+		"average growth beside market": {1, growth / marketGrowth, 0.05},
+	} {
+		if math.Abs(c.stated-c.simulated) > c.tolerance {
+			t.Errorf("beta %.1f, %s: %s is %.3f, simulated %.3f", r.Beta(), h, name, c.stated, c.simulated)
 		}
 	}
 }

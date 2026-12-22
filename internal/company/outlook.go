@@ -137,10 +137,10 @@ type Outlook struct {
 // Forecast combines the market's past with the company's own risk and with those views
 // that evidence supports, each weighted by its grade as the registration sets out.
 //
-// Half the variance of the company's own risk is taken off its average log return. If a
-// company is to earn the market's return on average over all that could happen, its middling
-// result must be lower, since a few great winners raise the average. This is why most
-// single shares have done worse than the market.
+// The company is assumed to earn the market's return on average over all that could happen.
+// High risk is not assumed to pay more: the study of beta found no such reward. A few great
+// winners raise an average, so the middling result of a risky share must then be lower, by
+// half its extra variance. This is why most single shares have done worse than the market.
 func Forecast(m Market, r Risk, views []View) (Outlook, error) {
 	var weights, premium, supported, suggested float64
 	for _, v := range views {
@@ -152,13 +152,14 @@ func Forecast(m Market, r Risk, views []View) (Outlook, error) {
 	}
 	premium /= max(1, weights)
 	years := float64(m.horizon.Years())
-	drag, own := r.own*r.own/2, r.own/math.Sqrt(years)
+	own := r.own / math.Sqrt(years)
+	drag := (r.own*r.own + (r.beta*r.beta-1)*m.spread*m.spread*years) / 2
 	o := Outlook{
 		horizon: m.horizon, premium: premium, mean: m.mean + premium - drag,
-		spread: math.Hypot(m.spread, own), supported: supported / max(1, weights), suggested: suggested,
+		spread: math.Hypot(r.beta*m.spread, own), supported: supported / max(1, weights), suggested: suggested,
 	}
 	var err error
-	if o.beatsMarket, err = domain.NewProbability(stats.NormalCDF((premium - drag) / own)); err != nil {
+	if o.beatsMarket, err = domain.NewProbability(stats.NormalCDF((premium - drag) / math.Hypot((r.beta-1)*m.spread, own))); err != nil {
 		return Outlook{}, fmt.Errorf("forecast: %w", err)
 	}
 	if o.gains, err = domain.NewProbability(stats.NormalCDF(o.mean / o.spread)); err != nil {
