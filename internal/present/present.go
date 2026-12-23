@@ -138,7 +138,11 @@ func Comparison(c app.Comparison) string {
 	}
 	p.table(rows)
 	p.line("\nOrdered by %s.", c.Basis)
-	p.list("Could not analyse", c.Failed)
+	var failed []string
+	for _, f := range c.Failed {
+		failed = append(failed, f.Ticker+": "+f.Reason)
+	}
+	p.list("Could not analyse", failed)
 	return p.String()
 }
 

@@ -36,8 +36,8 @@ func (service) Analyse(_ context.Context, ticker string) (app.Analysis, error) {
 	}
 	return app.Analysis{Notice: app.Notice, Price: 5}, nil
 }
-func (service) Compare(_ context.Context, tickers ...string) (app.Comparison, error) {
-	return app.Comparison{Notice: app.Notice, Failed: tickers}, nil
+func (service) Compare(context.Context, ...string) (app.Comparison, error) {
+	return app.Comparison{Notice: app.Notice, Failed: []app.Failure{{Ticker: "A", Reason: "no prices"}}}, nil
 }
 func (service) Evidence() app.Evidence {
 	failed := evidence.Finding{Model: "minimax-regret", Years: 5, Holdout: &evidence.Holdout{RSquared: -0.25}}

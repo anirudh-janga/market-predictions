@@ -44,11 +44,19 @@ func (service) Analyse(_ context.Context, ticker string) (app.Analysis, error) {
 }
 func (s service) Compare(ctx context.Context, tickers ...string) (app.Comparison, error) {
 	if len(tickers) == 1 && tickers[0] == "NONE" {
-		return app.Comparison{Failed: tickers}, nil
+		return app.Comparison{Failed: failures(tickers)}, nil
 	}
 	a, err := s.Analyse(ctx, "EXM")
-	return app.Comparison{Notice: app.Notice, Basis: "chance", Companies: []app.Analysis{a}, Failed: tickers}, err
+	return app.Comparison{Notice: app.Notice, Basis: "chance", Companies: []app.Analysis{a}, Failed: failures(tickers)}, err
 }
+func failures(tickers []string) []app.Failure {
+	var out []app.Failure
+	for _, t := range tickers {
+		out = append(out, app.Failure{Ticker: t, Reason: "no prices"})
+	}
+	return out
+}
+
 func (service) Evidence() app.Evidence {
 	return app.Evidence{Notice: app.Notice, Summary: "0 of 45 tests support a model."}
 }
