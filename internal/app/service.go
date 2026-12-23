@@ -32,6 +32,7 @@ type Store interface {
 	SaveCalculation(ctx context.Context, c domain.Calculation) error
 	Calculation(ctx context.Context, key string) (domain.Calculation, error)
 	Calculations(ctx context.Context, subject string) ([]domain.Calculation, error)
+	Changes(ctx context.Context) (domain.Changes, error)
 	SaveNote(ctx context.Context, n domain.Note) (bool, error)
 	Notes(ctx context.Context, subject string) ([]domain.Note, error)
 }
@@ -119,6 +120,9 @@ func (s *Service) number(ctx context.Context, t domain.Ticker, cik string) (doma
 	}
 	return number, err
 }
+
+// Changes returns marks that differ once stored data has changed, also by another program.
+func (s *Service) Changes(ctx context.Context) (domain.Changes, error) { return s.store.Changes(ctx) }
 
 // Companies lists those followed.
 func (s *Service) Companies(ctx context.Context) ([]Company, error) {

@@ -28,8 +28,17 @@ type Failure struct {
 }
 
 // Compare analyses the given companies, or all that are followed, and orders them by the
-// chance of a gain over five years.
+// chance of a gain over five years. It keeps the forecasts for review.
 func (s *Service) Compare(ctx context.Context, tickers ...string) (Comparison, error) {
+	return s.compare(ctx, true, tickers)
+}
+
+// Preview is Compare without keeping the forecasts.
+func (s *Service) Preview(ctx context.Context, tickers ...string) (Comparison, error) {
+	return s.compare(ctx, false, tickers)
+}
+
+func (s *Service) compare(ctx context.Context, keep bool, tickers []string) (Comparison, error) {
 	out := Comparison{Notice: Notice, Basis: s.basis()}
 	if len(tickers) == 0 {
 		followed, err := s.Companies(ctx)
@@ -45,7 +54,7 @@ func (s *Service) Compare(ctx context.Context, tickers ...string) (Comparison, e
 		return Comparison{}, err
 	}
 	for _, name := range tickers {
-		a, err := s.analyseNamed(ctx, name, b)
+		a, err := s.analyseNamed(ctx, name, b, keep)
 		if err != nil {
 			out.Failed = append(out.Failed, Failure{name, err.Error()})
 			continue
@@ -59,12 +68,12 @@ func (s *Service) Compare(ctx context.Context, tickers ...string) (Comparison, e
 	return out, nil
 }
 
-func (s *Service) analyseNamed(ctx context.Context, name string, b background) (Analysis, error) {
+func (s *Service) analyseNamed(ctx context.Context, name string, b background, keep bool) (Analysis, error) {
 	t, err := domain.NewTicker(name)
 	if err != nil {
 		return Analysis{}, err
 	}
-	return s.analyse(ctx, t, b)
+	return s.analyse(ctx, t, b, keep)
 }
 
 func (s *Service) basis() string {
@@ -164,12 +173,15 @@ func (s *Service) Review(ctx context.Context) (Review, error) {
 		Notice: Notice,
 		Note:   "Judged on the share price alone. Forecasts include dividends and take off inflation, which often roughly cancel but need not. Forecasts due without a price are often of companies that failed: leaving them out would flatter the record.",
 	}
+	prices := map[domain.Ticker][]domain.Quote{} // there can be thousands of forecasts for a company
 	for _, f := range forecasts {
-		r, err := s.judge(ctx, f)
-		if err != nil {
-			return Review{}, err
+		t := f.Ticker()
+		if _, loaded := prices[t]; !loaded && !s.today().Before(f.Due()) {
+			if prices[t], err = s.store.Quotes(ctx, t, s.today()); err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return Review{}, err
+			}
 		}
-		out.add(r)
+		out.add(s.judge(f, prices[t]))
 	}
 	return out, nil
 }
@@ -192,28 +204,27 @@ func (r *Review) add(item Result) {
 // judge settles a forecast with the last price up to its due day, once a later price shows
 // that none is missing, so that a verdict does not change afterwards. The price at the
 // start is read again from the store, because a split since then restates it.
-func (s *Service) judge(ctx context.Context, f domain.Forecast) (Result, error) {
+func (s *Service) judge(f domain.Forecast, prices []domain.Quote) Result {
 	out := Result{
 		Ticker: f.Ticker().String(), Made: f.Made().String(), Due: f.Due().String(), Outlook: outlook(f), Status: statusWaiting,
 	}
-	prices, err := s.store.Quotes(ctx, f.Ticker(), s.today())
-	if err != nil && !errors.Is(err, domain.ErrNotFound) {
-		return out, err
+	if s.today().Before(f.Due()) {
+		return out
 	}
 	complete := len(prices) > 0 && !prices[len(prices)-1].Day().Before(f.Due())
 	if !complete && s.today().DaysSince(f.Due()) <= settleDays {
-		return out, nil
+		return out
 	}
 	first, okFirst := priceOn(prices, f.Quote().Day())
 	last, okLast := priceOn(prices, f.Due())
 	if !okFirst || !okLast {
 		out.Status = statusNoPrice
-		return out, nil
+		return out
 	}
 	growth := math.Pow(last/first, 1/float64(f.Horizon().Years())) - 1
 	inside := f.Range().Contains(growth)
 	out.Status, out.Growth, out.Inside = statusJudged, &growth, &inside
-	return out, nil
+	return out
 }
 
 // priceOn returns the last price up to a day, if there is one from the month before it.
