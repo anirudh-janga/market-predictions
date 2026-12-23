@@ -61,7 +61,7 @@ companies are added. For ad-hoc analysis DuckDB can attach the SQLite file direc
 
 ## Stories
 
-Each is one pull request. "Done" always includes the checks in AGENTS.md.
+All are done. Each is one pull request, or a few where it grew. "Done" always includes the checks in AGENTS.md.
 
 | # | Story | Accepted when |
 |---|---|---|

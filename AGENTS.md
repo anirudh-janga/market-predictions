@@ -8,6 +8,7 @@ trust.
     gofmt -l .                 # prints nothing
     go vet ./...
     golangci-lint run
+    claude plugin validate --strict plugin   # if the plugin changed
     go test -race -short ./...
     go test ./internal/evidence   # the full procedure, over a minute
 
@@ -30,6 +31,8 @@ trust.
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
 | `internal/app` | The service. All use cases live here |
 | `internal/cli`, `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
+| `internal/present` | Plain-text layout shared by the front ends |
+| `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory |
 
 Dependencies point one way: front ends → app → everything else → domain.
 

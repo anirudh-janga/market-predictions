@@ -1,0 +1,12 @@
+{
+  "name": "market-predictions",
+  "description": "Long-term forecasts for listed companies, with their evidence. An experiment, not financial advice.",
+  "owner": { "name": "market-predictions" },
+  "plugins": [
+    {
+      "name": "marketpred",
+      "source": "./plugin",
+      "description": "Skills and an MCP server for the marketpred program. An experiment, not financial advice."
+    }
+  ]
+}
