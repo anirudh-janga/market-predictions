@@ -130,6 +130,19 @@ func TestNewDataIsCalculatedAgain(t *testing.T) {
 	}
 }
 
+func TestAPartlyCoveredMonthIsLeftOut(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _, clock := calculating(t)
+	if _, err := s.ImportPrices(ctx, "EXM", strings.NewReader("date,close\n2026-07-10,100\n")); err != nil {
+		t.Fatal(err)
+	}
+	clock.now = clock.now.AddDate(0, 2, 0)
+	if got, err := s.Calculate(ctx, "returns", "EXM"); err != nil || got.To != "2026-06" {
+		t.Errorf("used months up to %s, %v; July ended without prices after the 10th", got.To, err)
+	}
+}
+
 func TestGradesAreShown(t *testing.T) {
 	t.Parallel()
 	s, _, _ := calculating(t)

@@ -115,6 +115,9 @@ func (s *Service) Calculate(ctx context.Context, name, subject string) (Calculat
 	if errors.Is(err, domain.ErrNotFound) {
 		kept, err = s.calculate(ctx, k, subject, key, data)
 	}
+	if err == nil {
+		err = s.store.SaveCalculation(ctx, kept) // also makes an older result current again
+	}
 	if err != nil {
 		return Calculation{}, fmt.Errorf("calculate %s for %s: %w", name, subject, err)
 	}
@@ -135,14 +138,10 @@ func (s *Service) calculate(ctx context.Context, k kind, subject, key string, da
 	if err != nil {
 		return domain.Calculation{}, err
 	}
-	out, err := domain.NewCalculation(k.Name, subject, key, s.today(), text)
-	if err != nil {
-		return domain.Calculation{}, err
-	}
-	return out, s.store.SaveCalculation(ctx, out)
+	return domain.NewCalculation(k.Name, subject, key, s.today(), text)
 }
 
-// Calculations returns the newest kept result of each kind about a company or the market.
+// Calculations returns the current result of each kind about a company or the market.
 func (s *Service) Calculations(ctx context.Context, subject string) ([]Calculation, error) {
 	subject, _, err := parseSubject(subject)
 	if err != nil {
@@ -240,7 +239,7 @@ func (s *Service) sample(ctx context.Context, subject string) (string, sample, e
 	if err != nil {
 		return "", sample{}, err
 	}
-	own, last := latestRun(company.MonthEnds(prices, s.today()))
+	own, last := latestRun(company.MonthEnds(prices, lastEnd(prices)))
 	if len(own) == 0 {
 		return "", sample{}, fmt.Errorf("%s has no two months of prices in a row; refresh, or import prices", ticker)
 	}
@@ -278,6 +277,16 @@ func (s *Service) marketReturns(ctx context.Context) ([]float64, domain.Month, e
 		out[i] = math.Log1p(out[i])
 	}
 	return out, last, nil
+}
+
+// lastEnd returns the end of the last month that the prices cover. A month whose last price
+// is long before its end is only partly covered, as after a refresh in the middle of it.
+func lastEnd(prices []domain.Quote) domain.Date {
+	if len(prices) == 0 {
+		return domain.Date{}
+	}
+	const longestBreak = 5 // days without trading, with a holiday beside a weekend
+	return prices[len(prices)-1].Day().AddDays(longestBreak)
 }
 
 // latestRun returns the log returns up to the newest month, back to the first gap.

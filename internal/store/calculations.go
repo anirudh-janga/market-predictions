@@ -9,10 +9,13 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
 
-// SaveCalculation keeps a result. One with the same key stands.
+// SaveCalculation keeps a result and makes it the current one of its kind and subject. A
+// result with the same key stands.
 func (s *Store) SaveCalculation(ctx context.Context, c domain.Calculation) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO calculation (key, kind, subject, made, result) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+		`INSERT INTO calculation (key, kind, subject, made, result, used)
+		 VALUES (?, ?, ?, ?, ?, (SELECT coalesce(max(used), 0) + 1 FROM calculation))
+		 ON CONFLICT (key) DO UPDATE SET used = excluded.used`,
 		c.Key(), c.Kind(), c.Subject(), c.Made().String(), string(c.Result()))
 	if err != nil {
 		return fmt.Errorf("save the calculation %s for %s: %w", c.Kind(), c.Subject(), err)
@@ -30,11 +33,11 @@ func (s *Store) Calculation(ctx context.Context, key string) (domain.Calculation
 	return c, err
 }
 
-// Calculations returns the newest result of each kind about a subject, by kind.
+// Calculations returns the current result of each kind about a subject, by kind.
 func (s *Store) Calculations(ctx context.Context, subject string) ([]domain.Calculation, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT kind, subject, key, made, result FROM calculation
-		 WHERE id IN (SELECT max(id) FROM calculation WHERE subject = ? GROUP BY kind) ORDER BY kind`, subject)
+		 WHERE used IN (SELECT max(used) FROM calculation WHERE subject = ? GROUP BY kind) ORDER BY kind`, subject)
 	if err != nil {
 		return nil, fmt.Errorf("load calculations for %s: %w", subject, err)
 	}

@@ -115,7 +115,7 @@ func TestCalculations(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	day := domain.MonthOf(2026, time.June).End()
 	for _, row := range [][4]string{
-		{"chaos", "EXM", "k1", "1"}, {"chaos", "EXM", "k2", "2"}, {"chaos", "EXM", "k2", "3"},
+		{"chaos", "EXM", "k2", "2"}, {"chaos", "EXM", "k1", "1"}, {"chaos", "EXM", "k2", "3"},
 		{"returns", "EXM", "k3", "4"}, {"returns", "OTHER", "k4", "5"},
 	} {
 		c, err := domain.NewCalculation(row[0], row[1], row[2], day, []byte(row[3]))
@@ -128,7 +128,7 @@ func TestCalculations(t *testing.T) {
 	}
 	got, err := s.Calculations(ctx, "EXM")
 	if err != nil || len(got) != 2 {
-		t.Fatalf("got %d results, %v; want the newest of two kinds", len(got), err)
+		t.Fatalf("got %d results, %v; want the current one of two kinds", len(got), err)
 	}
 	if string(got[0].Result()) != "2" || string(got[1].Result()) != "4" || got[0].Made() != day {
 		t.Errorf("got %s and %s, want 2 and 4: a kept result was replaced", got[0].Result(), got[1].Result())
