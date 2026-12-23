@@ -16,7 +16,9 @@ Make sure that the `bin` directory of `go env GOPATH` is in your `PATH`.
 
 The command used to be called `marketpred`. If you have that one, install `market` and delete the
 old file. The plugin, the settings and the data directory keep the old name, so your data stays.
-If you installed the plugin, update it, because it starts the program by name.
+If you installed the plugin, update it, because it starts the program by name. If you wrote the
+server into an agent's settings yourself, such as `opencode.json`, change the command there to
+`market`.
 
 ## First forecast
 
