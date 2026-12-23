@@ -152,7 +152,8 @@ def _nearest(distance: Vector, k: int) -> Vector:
     furthest = np.partition(distance, k - 1, axis=1)[:, k - 1 : k]
     closer, tied = distance < furthest, distance == furthest
     wanted = k - closer.sum(axis=1, keepdims=True)
-    return (closer | tied & (np.cumsum(tied, axis=1) <= wanted)).astype(float)
+    chosen: Vector = (closer | tied & (np.cumsum(tied, axis=1) <= wanted)).astype(float)
+    return chosen
 
 
 def _separation(distance: Vector, partner: np.ndarray[tuple[int], np.dtype[np.intp]], steps: int) -> float:
