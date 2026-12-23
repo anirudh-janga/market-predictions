@@ -2,6 +2,6 @@
   "name": "marketpred",
   "displayName": "Market predictions",
   "version": "0.1.0",
-  "description": "Skills and an MCP server for the marketpred program. An experiment, not financial advice.",
+  "description": "Skills and an MCP server for the market program. An experiment, not financial advice.",
   "repository": "https://github.com/anirudh-janga/market-predictions"
 }

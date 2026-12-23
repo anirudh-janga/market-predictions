@@ -66,7 +66,7 @@ func (m Model) View() tea.View {
 	}
 	v := tea.NewView(m.top() + "\n" + body + "\n" + m.bottom())
 	v.AltScreen = true
-	v.WindowTitle = "marketpred"
+	v.WindowTitle = "market"
 	return v
 }
 

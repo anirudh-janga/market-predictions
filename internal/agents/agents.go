@@ -127,7 +127,7 @@ func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 		name:     t.skill,
 		settings: append(settings, s.settings...),
 		words:    append([]string{program}, words...),
-		// The plugin starts marketpred by name. The window must find the link to this one first.
+		// The plugin starts market by name. The window must find the link to this one first.
 		path:  s.bin + string(filepath.ListSeparator) + searchPath,
 		needs: a.Needs(s),
 	}, nil

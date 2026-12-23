@@ -21,7 +21,7 @@ trust.
 
 | Path | Holds |
 |---|---|
-| `cmd/marketpred` | `main` only: build dependencies, run the CLI |
+| `cmd/market` | `main` only: build dependencies, run the CLI |
 | `cmd/study` | Developer tool that runs the registered studies |
 | `internal/domain` | Validated value types. Imports nothing from this module |
 | `internal/timeline` | Series that can only be read as of a date |

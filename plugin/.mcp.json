@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "marketpred": {
-      "command": "marketpred",
+      "command": "market",
       "args": ["mcp"]
     }
   }

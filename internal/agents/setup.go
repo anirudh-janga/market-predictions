@@ -17,11 +17,11 @@ type Setup struct {
 	program  string
 	settings []string // NAME=value, for the program when the agent starts it
 	plugin   string   // directory of the unpacked plugin
-	bin      string   // directory that holds a link called marketpred to the program
+	bin      string   // directory that holds a link called market to the program
 }
 
 // NewSetup unpacks the plugin inside dir. The plugin starts the program by the name
-// marketpred, so a link of that name is made, whatever the file is called. The settings are
+// market, so a link of that name is made, whatever the file is called. The settings are
 // environment variables for it. They show in the list of processes, so none may be private.
 func NewSetup(dir, program string, settings ...string) (Setup, error) {
 	unpacked, err := unpack.To(dir, "plugin", plugin.Files)
@@ -39,7 +39,7 @@ func link(program, bin string) error {
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		return err
 	}
-	err := os.Symlink(program, filepath.Join(bin, "marketpred"))
+	err := os.Symlink(program, filepath.Join(bin, "market"))
 	if errors.Is(err, os.ErrExist) {
 		return nil // the directory's name depends on the program, so it is the same link
 	}

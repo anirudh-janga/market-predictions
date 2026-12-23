@@ -10,7 +10,7 @@ import (
 )
 
 // ErrNoTmux means that the program does not run inside tmux.
-var ErrNoTmux = errors.New("agents need tmux: start tmux, and marketpred inside it")
+var ErrNoTmux = errors.New("agents need tmux: start tmux, and market inside it")
 
 // Tmux opens windows in the session that the program runs in.
 type Tmux struct {
