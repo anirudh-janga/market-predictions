@@ -89,7 +89,7 @@ func outlook(a app.Analysis) item {
 func reasons(a app.Analysis) item {
 	out := item{id: "reasons", title: fmt.Sprintf("Reasons · %d", len(a.Reasons))}
 	for _, r := range a.Reasons {
-		letters, status := make([]string, len(r.Grades)), tree.Failed
+		letters, status := make([]string, len(r.Grades)), tree.Empty
 		detail := []string{
 			r.Finding, "",
 			"The model claims · " + r.Side,

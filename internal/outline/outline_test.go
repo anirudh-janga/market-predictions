@@ -33,7 +33,7 @@ func state() outline.State {
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 1}, Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 3}, Grade: "D", GradeText: "not supported"},
 		}},
-		Review:  app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
+		Review:  app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Years: 1}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
 		Sources: []app.Refreshed{{Dataset: "Shiller", Added: 3}, {Dataset: "EXM prices", Error: "no answer"}},
 		Busy:    map[string]bool{"NEW": true},
 	}
@@ -80,7 +80,7 @@ func TestDetails(t *testing.T) {
 		"companies/EXM/calculations/chaos":   "press r",
 		"us-market/notes/1":                  "Again.\n\nSource · https://example.com",
 		"evidence/garch/3":                   "Not run on the held-back data",
-		"past/EXM/0":                         "Price growth · +3.0% a year",
+		"past/EXM/2024-01-01 1":              "Price growth · +3.0% a year",
 		"data/EXM prices":                    "no answer",
 	} {
 		if title, text := o.Detail(strings.Split(path, "/")); title == "" || !strings.Contains(text, want) {
@@ -124,6 +124,37 @@ func TestWhatAPathIsAbout(t *testing.T) {
 		kind, _ := outline.Kind(p)
 		if got := [2]string{subject, kind}; got != want {
 			t.Errorf("%s is about %q, want %q", path, got, want)
+		}
+	}
+}
+
+func TestAForecastKeepsItsPlace(t *testing.T) {
+	forecast := func(ticker, made string) app.Result {
+		return app.Result{Ticker: ticker, Made: made, Due: made + " later", Outlook: app.Outlook{Years: 1}}
+	}
+	path := tree.Path{"past", "EXM", "2026-06-30 1"}
+	for _, items := range [][]app.Result{
+		{forecast("EXM", "2026-06-30")},
+		{forecast("EXM", "2026-06-01"), forecast("AAA", "2026-06-30"), forecast("EXM", "2026-06-30"), forecast("EXM", "2026-06-30")},
+	} {
+		if _, text := outline.Build(outline.State{Review: app.Review{Items: items}}).Detail(path); !strings.Contains(text, "Due · 2026-06-30 later") {
+			t.Errorf("with %d forecasts the item shows %q", len(items), text)
+		}
+	}
+}
+
+func TestSignOfAModel(t *testing.T) {
+	for grades, want := range map[string]string{"D-D": "✗", "DD-": "✗", "---": "○", "D-C": "●"} {
+		r := app.Reason{Model: "value"}
+		for _, g := range grades {
+			r.Grades = append(r.Grades, app.Grade{Grade: string(g)})
+		}
+		s := state()
+		a := s.Analyses["EXM"]
+		a.Reasons = []app.Reason{r}
+		s.Analyses["EXM"] = a
+		if got := screen(outline.Build(s), tree.Path{"companies", "EXM", "reasons"}); !strings.Contains(got, want+" value") {
+			t.Errorf("grades %s: want the sign %s in\n%s", grades, want, got)
 		}
 	}
 }

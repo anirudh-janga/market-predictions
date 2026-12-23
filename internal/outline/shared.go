@@ -66,7 +66,7 @@ func (s State) evidence() item {
 		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Model })
 		if i < 0 {
 			i = len(out.children)
-			out.children = append(out.children, item{id: f.Model, title: f.Model + " · " + f.Study, status: tree.Failed})
+			out.children = append(out.children, item{id: f.Model, title: f.Model + " · " + f.Study, status: tree.Empty})
 		}
 		one := finding(f)
 		out.children[i].status = better(out.children[i].status, one.status)
@@ -76,7 +76,10 @@ func (s State) evidence() item {
 }
 
 func finding(f app.Finding) item {
-	since := []string{"Not run on the held-back data, because it failed before"}
+	since := []string{"Not run on the held-back data yet"}
+	if gradeStatus(f.Grade) == tree.Failed {
+		since = []string{"Not run on the held-back data, because it failed before"}
+	}
 	if h := f.Holdout; h != nil {
 		since = []string{
 			fmt.Sprintf("Since 2007 · R² %s · p %.3f", present.Percent(h.RSquared), h.PValue),
@@ -84,11 +87,14 @@ func finding(f app.Finding) item {
 			"In the 80% range · " + present.Chance(h.Coverage),
 		}
 	}
-	d := f.Development
+	before := "Not tested"
+	if d := f.Development; d.Months > 0 {
+		before = fmt.Sprintf("To 2006 · R² %s · corrected p %.3f", present.Percent(d.RSquared), d.HolmPValue)
+	}
 	return item{
 		id: fmt.Sprint(f.Years), title: fmt.Sprintf("%s · %s · %s", years(f.Years), f.Grade, f.GradeText), status: gradeStatus(f.Grade),
 		detail: slices.Concat(
-			[]string{fmt.Sprintf("To 2006 · R² %s · corrected p %.3f", present.Percent(d.RSquared), d.HolmPValue)},
+			[]string{before},
 			since,
 			[]string{"", "R² is the share of the baseline's squared error that the model removed. Below zero is worse than the baseline."},
 		),
@@ -104,14 +110,19 @@ func (s State) past() item {
 	if r.NoPrice > 0 {
 		out.notes = append(out.notes, fmt.Sprintf("%d due without a price", r.NoPrice))
 	}
-	for n, f := range r.Items {
+	for _, f := range r.Items {
 		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Ticker })
 		if i < 0 {
 			i = len(out.children)
 			out.children = append(out.children, item{id: f.Ticker, title: f.Ticker})
 		}
 		one := forecast(f, r.Note)
-		one.id = fmt.Sprint(n)
+		// Forecasts of the same day and years differ only in the version of the models, whose
+		// newest comes last. Another day's forecast must not change this one's id.
+		one.id = fmt.Sprintf("%s %d", f.Made, f.Outlook.Years)
+		for slices.ContainsFunc(out.children[i].children, func(i item) bool { return i.id == one.id }) {
+			one.id += "+"
+		}
 		out.children[i].children = append(out.children[i].children, one)
 	}
 	return out
@@ -168,10 +179,13 @@ func gradeStatus(letter string) tree.Status {
 	}
 }
 
-// better returns the status of a model given those of two of its tests.
+// better returns the status of a model given those of two of its tests: supported if
+// either is, and otherwise failed if either is.
 func better(a, b tree.Status) tree.Status {
-	if a == tree.Ready || b == tree.Ready {
-		return tree.Ready
+	for _, s := range []tree.Status{tree.Ready, tree.Failed} {
+		if a == s || b == s {
+			return s
+		}
 	}
-	return b
+	return tree.Empty
 }
