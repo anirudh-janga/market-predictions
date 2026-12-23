@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 )
@@ -41,6 +42,7 @@ type Model struct {
 	before    mode // the mode to go back to from working or typing
 	companies []app.Company
 	selected  int
+	text      string // the page before it is fitted to the width
 	page      viewport.Model
 	input     textinput.Model
 	busy      spinner.Model
@@ -56,7 +58,6 @@ func New(ctx context.Context, s Service) Model {
 	input.Prompt = "Ticker and SEC number: "
 	input.Placeholder = "AAPL 320193"
 	page := viewport.New()
-	page.SoftWrap = true
 	m := Model{
 		jobs: newJobs(ctx, s), mode: working, doing: "Opening",
 		page: page, input: input, busy: spinner.New(spinner.WithSpinner(spinner.Dot)),
@@ -101,6 +102,7 @@ func (m Model) resize(width, height int) Model {
 	m.width, m.height = width, height
 	m.page.SetWidth(width)
 	m.page.SetHeight(max(height-headerLines-footerLines, 1))
+	m.page.SetContent(ansi.Wrap(m.text, max(width, 1), ""))
 	m.input.SetWidth(max(width-len(m.input.Prompt)-1, 1))
 	return m
 }
@@ -123,9 +125,9 @@ func (m Model) showCompanies(msg companiesLoaded) Model {
 
 func (m Model) showPage(msg pageLoaded) Model {
 	m.mode, m.status = reading, ""
-	m.page.SetContent(paint(strings.TrimPrefix(msg.text, app.Notice+"\n\n"), msg.lean))
+	m.text = paint(strings.TrimPrefix(msg.text, app.Notice+"\n\n"), msg.lean)
 	m.page.GotoTop()
-	return m
+	return m.resize(m.width, m.height)
 }
 
 func (m Model) press(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {

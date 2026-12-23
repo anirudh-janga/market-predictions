@@ -68,10 +68,7 @@ func (m Model) statusLine() string {
 	case working:
 		return m.busy.View() + " " + m.doing + "..."
 	case typing:
-		if m.status == "" {
-			return m.input.View()
-		}
-		return m.input.View() + "  " + m.status
+		return m.input.View()
 	default:
 		return m.status
 	}
@@ -83,6 +80,9 @@ func (m Model) help() string {
 	case working:
 		return "q quit"
 	case typing:
+		if m.status != "" {
+			return m.status
+		}
 		return "enter follow · esc back"
 	case reading:
 		return "↑/↓ scroll · esc companies · " + pages
