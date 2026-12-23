@@ -5,6 +5,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -27,9 +28,13 @@ type Service interface {
 	Review(ctx context.Context) (app.Review, error)
 }
 
+// Opener returns the service. It is called only by commands that need it, so that asking
+// for help neither needs nor creates a database.
+type Opener func(context.Context) (Service, error)
+
 // New returns the root command with every use case. Extra commands, which start the other
 // front ends, are added beside them.
-func New(s Service, extra ...*cobra.Command) *cobra.Command {
+func New(open Opener, extra ...*cobra.Command) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "marketpred",
 		Short:         "Long-term forecasts for listed companies, with their evidence",
@@ -37,7 +42,7 @@ func New(s Service, extra ...*cobra.Command) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	c := commands{service: s}
+	c := commands{open: open}
 	root.PersistentFlags().BoolVar(&c.json, "json", false, "print JSON")
 	root.AddCommand(c.follow(), c.companies(), c.refresh(), c.importPrices(), c.analyse(), c.compare(), c.evidence(), c.review())
 	root.AddCommand(extra...)
@@ -45,8 +50,26 @@ func New(s Service, extra ...*cobra.Command) *cobra.Command {
 }
 
 type commands struct {
-	service Service
-	json    bool
+	open Opener
+	json bool
+}
+
+// action is a command's work, given the service.
+type action func(cmd *cobra.Command, s Service, args []string) error
+
+// run opens the service for an action. An interrupted command fails even if the action
+// has something to show.
+func (c *commands) run(do action) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		s, err := c.open(cmd.Context())
+		if err != nil {
+			return err
+		}
+		if err := do(cmd, s, args); err != nil {
+			return err
+		}
+		return cmd.Context().Err()
+	}
 }
 
 // print writes a result as text or JSON.
@@ -67,13 +90,13 @@ func (c *commands) follow() *cobra.Command {
 		Short:   "Follow a company",
 		Example: "  marketpred follow AAPL --cik 320193",
 		Args:    cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			company, err := c.service.Follow(cmd.Context(), args[0], cik)
+		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
+			company, err := s.Follow(cmd.Context(), args[0], cik)
 			if err != nil {
 				return err
 			}
 			return c.print(cmd, company, fmt.Sprintf("Following %s (%s).\n", company.Name, company.Ticker))
-		},
+		}),
 	}
 	cmd.Flags().StringVar(&cik, "cik", "", "the number the SEC gave the company; may be left out if MARKETPRED_SEC_CONTACT is set")
 	return cmd
@@ -82,26 +105,26 @@ func (c *commands) follow() *cobra.Command {
 func (c *commands) companies() *cobra.Command {
 	return &cobra.Command{
 		Use: "companies", Short: "List the companies followed", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			all, err := c.service.Companies(cmd.Context())
+		RunE: c.run(func(cmd *cobra.Command, s Service, _ []string) error {
+			all, err := s.Companies(cmd.Context())
 			if err != nil {
 				return err
 			}
 			return c.print(cmd, all, present.Companies(all))
-		},
+		}),
 	}
 }
 
 func (c *commands) refresh() *cobra.Command {
 	return &cobra.Command{
 		Use: "refresh", Short: "Download new research data, accounts and prices", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			done, err := c.service.Refresh(cmd.Context())
+		RunE: c.run(func(cmd *cobra.Command, s Service, _ []string) error {
+			done, err := s.Refresh(cmd.Context())
 			if printErr := c.print(cmd, done, present.Refreshed(done)); printErr != nil {
 				return printErr
 			}
 			return err
-		},
+		}),
 	}
 }
 
@@ -111,66 +134,72 @@ func (c *commands) importPrices() *cobra.Command {
 		Short: "Read daily closing prices from a CSV file",
 		Long:  "Read daily closing prices from a CSV file with the columns date and close.\nPrices should be adjusted for splits but not for dividends.",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
 			f, err := os.Open(args[1])
 			if err != nil {
 				return err
 			}
 			defer func() { _ = f.Close() }()
-			n, err := c.service.ImportPrices(cmd.Context(), args[0], f)
+			n, err := s.ImportPrices(cmd.Context(), args[0], f)
 			if err != nil {
 				return err
 			}
 			return c.print(cmd, map[string]int{"changed": n}, fmt.Sprintf("%d prices are new or changed.\n", n))
-		},
+		}),
 	}
 }
 
 func (c *commands) analyse() *cobra.Command {
 	return &cobra.Command{
 		Use: "analyse TICKER", Aliases: []string{"analyze"}, Short: "Forecast a followed company", Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := c.service.Analyse(cmd.Context(), args[0])
+		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
+			a, err := s.Analyse(cmd.Context(), args[0])
 			if err != nil {
 				return err
 			}
 			return c.print(cmd, a, present.Analysis(a))
-		},
+		}),
 	}
 }
 
 func (c *commands) compare() *cobra.Command {
 	return &cobra.Command{
 		Use: "compare [TICKER...]", Short: "Set companies side by side; all that are followed if none is named",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			all, err := c.service.Compare(cmd.Context(), args...)
+		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
+			all, err := s.Compare(cmd.Context(), args...)
 			if err != nil {
 				return err
 			}
-			return c.print(cmd, all, present.Comparison(all))
-		},
+			if err := c.print(cmd, all, present.Comparison(all)); err != nil {
+				return err
+			}
+			if len(all.Companies) == 0 && len(all.Failed) > 0 {
+				return errors.New("no company could be analysed")
+			}
+			return nil
+		}),
 	}
 }
 
 func (c *commands) evidence() *cobra.Command {
 	return &cobra.Command{
 		Use: "evidence", Short: "Show how every model did in testing, failures included", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			e := c.service.Evidence()
+		RunE: c.run(func(cmd *cobra.Command, s Service, _ []string) error {
+			e := s.Evidence()
 			return c.print(cmd, e, present.Evidence(e))
-		},
+		}),
 	}
 }
 
 func (c *commands) review() *cobra.Command {
 	return &cobra.Command{
 		Use: "review", Short: "Compare past forecasts with what happened", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			r, err := c.service.Review(cmd.Context())
+		RunE: c.run(func(cmd *cobra.Command, s Service, _ []string) error {
+			r, err := s.Review(cmd.Context())
 			if err != nil {
 				return err
 			}
 			return c.print(cmd, r, present.Review(r))
-		},
+		}),
 	}
 }

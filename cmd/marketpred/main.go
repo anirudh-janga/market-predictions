@@ -30,20 +30,32 @@ func main() {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	context.AfterFunc(ctx, stop) // a second interrupt ends the program at once
+
+	var p program
+	defer p.close()
+	return cli.New(func(ctx context.Context) (cli.Service, error) { return p.open(ctx) }).ExecuteContext(ctx)
+}
+
+// program opens the database when a command first needs it.
+type program struct{ db *store.Store }
+
+func (p *program) open(ctx context.Context) (*app.Service, error) {
 	path, err := databasePath()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	db, err := store.Open(ctx, path)
+	p.db, err = store.Open(ctx, path)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer func() { _ = db.Close() }()
-	service, err := newService(db)
-	if err != nil {
-		return err
+	return newService(p.db)
+}
+
+func (p *program) close() {
+	if p.db != nil {
+		_ = p.db.Close()
 	}
-	return cli.New(service).ExecuteContext(ctx)
 }
 
 // databasePath is MARKETPRED_DB, or a file in the user's configuration directory.

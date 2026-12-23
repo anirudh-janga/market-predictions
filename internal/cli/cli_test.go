@@ -43,6 +43,9 @@ func (service) Analyse(_ context.Context, ticker string) (app.Analysis, error) {
 	}, nil
 }
 func (s service) Compare(ctx context.Context, tickers ...string) (app.Comparison, error) {
+	if len(tickers) == 1 && tickers[0] == "NONE" {
+		return app.Comparison{Failed: tickers}, nil
+	}
 	a, err := s.Analyse(ctx, "EXM")
 	return app.Comparison{Notice: app.Notice, Basis: "chance", Companies: []app.Analysis{a}, Failed: tickers}, err
 }
@@ -56,7 +59,7 @@ func (service) Review(context.Context) (app.Review, error) {
 func run(t *testing.T, s service, args ...string) (string, error) {
 	t.Helper()
 	var out strings.Builder
-	root := cli.New(s)
+	root := cli.New(func(context.Context) (cli.Service, error) { return s, nil })
 	root.SetOut(&out)
 	root.SetArgs(args)
 	err := root.ExecuteContext(context.Background())
@@ -113,5 +116,33 @@ func TestImportPrices(t *testing.T) {
 	}
 	if _, err := run(t, service{}, "import-prices", "EXM", file+".missing"); err == nil {
 		t.Error("a missing file was accepted")
+	}
+}
+
+func TestHelpNeedsNoDatabase(t *testing.T) {
+	root := cli.New(func(context.Context) (cli.Service, error) { return nil, errors.New("no database") })
+	var out strings.Builder
+	root.SetOut(&out)
+	root.SetArgs([]string{"--help"})
+	if err := root.Execute(); err != nil || !strings.HasPrefix(out.String(), app.Notice) {
+		t.Errorf("%v, %.80q", err, out.String())
+	}
+	root.SetArgs([]string{"companies"})
+	if err := root.Execute(); err == nil {
+		t.Error("a command ran without its database")
+	}
+}
+
+func TestTotalFailureIsAnError(t *testing.T) {
+	if out, err := run(t, service{}, "compare", "NONE"); err == nil || !strings.Contains(out, "NONE") {
+		t.Errorf("comparing nothing: %v, %q", err, out)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	root := cli.New(func(context.Context) (cli.Service, error) { return service{}, nil })
+	root.SetOut(io.Discard)
+	root.SetArgs([]string{"refresh"})
+	if err := root.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("an interrupted refresh returned %v", err)
 	}
 }
