@@ -35,9 +35,13 @@ func FindTmux(getenv func(string) string) (Tmux, error) {
 // Open starts the command in a new window after the current one, and switches to it. The
 // window stays if the command fails, so that its message can be read.
 func (t Tmux) Open(ctx context.Context, r Run) error {
-	here, err := t.run(ctx, "display-message", "-p", "-t", t.pane, "#{window_id}")
+	found, err := t.run(ctx, "display-message", "-p", "-t", t.pane, "#{window_id} #{version}")
 	if err != nil {
 		return fmt.Errorf("find the tmux window: %w", err)
+	}
+	here, version, _ := strings.Cut(found, " ")
+	if tooOld(version) { // it would start the agent, and then fail on an option
+		return fmt.Errorf("tmux %s is too old: 3.2 or later is needed", version)
 	}
 	args := []string{"new-window", "-a", "-t", here, "-n", r.name}
 	for _, s := range r.settings {
@@ -59,6 +63,16 @@ func (t Tmux) Open(ctx context.Context, r Run) error {
 		return fmt.Errorf("open a tmux window: %w", err)
 	}
 	return nil
+}
+
+// tooOld reports whether a version such as 3.1c is before 3.2. Unusual ones, such as those
+// of development builds, are taken to be new.
+func tooOld(version string) bool {
+	var major, minor int
+	if n, _ := fmt.Sscanf(version, "%d.%d", &major, &minor); n < 2 {
+		return false
+	}
+	return major < 3 || major == 3 && minor < 2
 }
 
 // literal keeps tmux from taking a semicolon at the end of a word as the end of a command.

@@ -43,7 +43,7 @@ func All() []Agent {
 		{name: "Claude Code", program: "claude", start: claude},
 		{name: "OpenCode", program: "opencode", start: openCode},
 		{name: "Antigravity", program: "agy", start: antigravity, needs: func(s Setup) string {
-			return "Install the plugin once: agy plugin install " + s.plugin
+			return "Install the plugin once: agy plugin install " + quoted(s.plugin)
 		}},
 	}
 }
@@ -109,10 +109,11 @@ type Run struct {
 	settings []string // NAME=value
 	words    []string // the program and its arguments
 	path     string   // where the window looks for programs
+	needs    string
 }
 
-// Prepare returns the command that starts a task. The search path is the user's own. No option that skips the agent's own
-// questions for permission is ever part of it.
+// Prepare returns the command that starts a task. The search path is the user's own. No
+// option that skips the agent's own questions for permission is ever part of it.
 func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 	program, err := exec.LookPath(a.program)
 	if err != nil {
@@ -124,21 +125,32 @@ func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 	}
 	return Run{
 		name:     t.skill,
-		settings: append(settings, "MARKETPRED_DB="+s.database),
+		settings: append(settings, s.settings...),
 		words:    append([]string{program}, words...),
 		// The plugin starts marketpred by name. The window must find the link to this one first.
-		path: s.bin + string(filepath.ListSeparator) + searchPath,
+		path:  s.bin + string(filepath.ListSeparator) + searchPath,
+		needs: a.Needs(s),
 	}, nil
 }
 
+// Needs says what the user must do once before the first run. It is empty if nothing.
+func (r Run) Needs() string { return r.needs }
+
+// Window returns the name of the window that the command runs in.
+func (r Run) Window() string { return r.name }
+
 // String returns the command as the user would type it, without the settings.
 func (r Run) String() string {
-	quoted := make([]string, len(r.words))
+	words := make([]string, len(r.words))
 	for i, w := range r.words {
-		quoted[i] = w
-		if strings.ContainsAny(w, " \"'$\\;&|<>*?()") {
-			quoted[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
-		}
+		words[i] = quoted(w)
 	}
-	return strings.Join(quoted, " ")
+	return strings.Join(words, " ")
+}
+
+func quoted(word string) string {
+	if !strings.ContainsAny(word, " \"'$\\;&|<>*?()") {
+		return word
+	}
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }

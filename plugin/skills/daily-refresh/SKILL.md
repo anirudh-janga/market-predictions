@@ -9,12 +9,13 @@ description: Bring the marketpred data up to date and report what changed for th
 2. Read each source's `error`. Report failures by name; the others are still good.
    - If prices failed, ask the user for a CSV file of closing prices: columns `date` and
      `close`, adjusted for splits but not dividends. A first file needs at least two years up
-     to now, better five or more. If you have a shell, run
-     `marketpred import-prices TICKER FILE`. Do not copy a long file into `import_prices`:
-     that tool is for a few new rows. Never estimate or invent a price.
+     to now, better five or more. Pass its path to `import_prices_file`. `import_prices` is for
+     a few new rows. Never estimate or invent a price.
 3. Call `compare_companies` without tickers. This also keeps the day's forecasts for review.
-   Read `failed`: it names each company without a forecast, and why.
-4. Call `review_forecasts`. It lists the forecasts that are due and only counts the others.
+   Each entry of `failed` has a `ticker` and the `reason` why it has no forecast.
+4. Call `run_calculations` for `us-market` and for each company. This takes a few seconds each.
+   If Python is missing, say so and go on.
+5. Call `review_forecasts`. It lists the forecasts that are due and only counts the others.
 
 ## Report
 

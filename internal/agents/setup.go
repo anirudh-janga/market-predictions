@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/unpack"
 	"github.com/anirudh-janga/market-predictions/plugin"
@@ -14,14 +15,15 @@ import (
 // Setup says where an agent finds the program, its data and the plugin.
 type Setup struct {
 	program  string
-	database string
-	plugin   string // directory of the unpacked plugin
-	bin      string // directory that holds a link called marketpred to the program
+	settings []string // NAME=value, for the program when the agent starts it
+	plugin   string   // directory of the unpacked plugin
+	bin      string   // directory that holds a link called marketpred to the program
 }
 
 // NewSetup unpacks the plugin inside dir. The plugin starts the program by the name
-// marketpred, so a link of that name is made, whatever the file is called.
-func NewSetup(dir, program, database string) (Setup, error) {
+// marketpred, so a link of that name is made, whatever the file is called. The settings are
+// environment variables for it. They show in the list of processes, so none may be private.
+func NewSetup(dir, program string, settings ...string) (Setup, error) {
 	unpacked, err := unpack.To(dir, "plugin", plugin.Files)
 	if err != nil {
 		return Setup{}, fmt.Errorf("unpack the plugin: %w", err)
@@ -30,7 +32,7 @@ func NewSetup(dir, program, database string) (Setup, error) {
 	if err := link(program, bin); err != nil {
 		return Setup{}, fmt.Errorf("link to the program: %w", err)
 	}
-	return Setup{program, database, unpacked, bin}, nil
+	return Setup{program, slices.Clone(settings), unpacked, bin}, nil
 }
 
 func link(program, bin string) error {

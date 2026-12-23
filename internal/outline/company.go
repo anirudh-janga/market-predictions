@@ -47,7 +47,7 @@ func (s State) company(c app.Company) item {
 	} else {
 		out.detail = []string{"SEC number · " + c.CIK, "", "Not analysed yet."}
 	}
-	out.children = append(out.children, s.calculations(c.Ticker), s.notes(c.Ticker))
+	out.children = append(out.children, s.calculations(c.Ticker), s.notes(c.Ticker), s.agents(companySkills()))
 	return out
 }
 
