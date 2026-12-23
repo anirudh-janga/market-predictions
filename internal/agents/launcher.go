@@ -62,7 +62,11 @@ func (l *Launcher) Prepare(agent, skill, ticker string) (Run, error) {
 	if err != nil {
 		return Run{}, err
 	}
-	setup, err := NewSetup(l.dir, l.program, l.database)
+	settings := []string{"MARKETPRED_DB=" + l.database}
+	if python := l.getenv("MARKETPRED_PYTHON"); python != "" { // a new window does not inherit it
+		settings = append(settings, "MARKETPRED_PYTHON="+python)
+	}
+	setup, err := NewSetup(l.dir, l.program, settings...)
 	if err != nil {
 		return Run{}, err
 	}

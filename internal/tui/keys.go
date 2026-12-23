@@ -156,6 +156,10 @@ func (m Model) run() (Model, tea.Cmd) {
 	if job, ok := outline.AgentJob(path); ok {
 		return m.offerAgent(job), nil
 	}
+	if outline.AmongAgents(path) { // r must not run the company's calculations instead
+		m.hint = "Choose an agent and one of its jobs first"
+		return m, nil
+	}
 	subject, ok := outline.Subject(path)
 	if !ok {
 		m.hint = "Choose a company, the US market or one of their calculations first"

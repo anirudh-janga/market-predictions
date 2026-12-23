@@ -65,6 +65,11 @@ func AgentJob(p tree.Path) (Job, bool) {
 	return job, true
 }
 
+// AmongAgents reports whether a path is that of the agents, or of something below them.
+func AmongAgents(p tree.Path) bool {
+	return len(p) > 0 && p[0] == Agents || len(p) > 2 && p[2] == Agents
+}
+
 // AgentsFor returns the path of the agents for the company that a path is about, or for
 // everything.
 func AgentsFor(p tree.Path) tree.Path {

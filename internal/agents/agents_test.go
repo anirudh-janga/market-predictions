@@ -25,7 +25,7 @@ func setup(t *testing.T) (s agents.Setup, plugin string) {
 	if err := os.WriteFile(program, []byte("#!/bin/sh\necho this one\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s, err := agents.NewSetup(dir, program, "/data/m.db;")
+	s, err := agents.NewSetup(dir, program, "MARKETPRED_DB=/data/m.db;")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,9 +208,15 @@ func TestOutsideTmux(t *testing.T) {
 }
 
 func TestLauncher(t *testing.T) {
-	fakes(t, "sleep 60")
-	getenv, tmux := server(t)
-	dir := t.TempDir()
+	fakes(t, `echo "python is $MARKETPRED_PYTHON"; sleep 60`)
+	tmuxOnly, tmux := server(t)
+	getenv := func(name string) string {
+		if name == "MARKETPRED_PYTHON" {
+			return "/venv/python"
+		}
+		return tmuxOnly(name)
+	}
+	dir := filepath.Join(t.TempDir(), "with space")
 	l := agents.NewLauncher(dir, "/opt/marketpred", "/data/m.db", getenv)
 	for _, o := range l.Options() {
 		if o.Missing != "" {
@@ -221,7 +227,7 @@ func TestLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(run.Needs(), "agy plugin install "+dir) {
+	if !strings.Contains(run.Needs(), "agy plugin install '"+dir) {
 		t.Errorf("the user is told %q", run.Needs())
 	}
 	if err := l.Start(context.Background(), run); err != nil {
@@ -230,6 +236,10 @@ func TestLauncher(t *testing.T) {
 	if names := tmux("list-windows", "-t", "mine", "-F", "#{window_name}"); !strings.Contains(names, "daily-refresh") {
 		t.Errorf("the session's windows are %q", names)
 	}
+	eventually(t, func() (string, bool) {
+		text := tmux("capture-pane", "-p", "-t", "mine")
+		return text, strings.Contains(text, "python is /venv/python")
+	})
 	for _, bad := range [][3]string{{"Nobody", "daily-refresh", ""}, {"Claude Code", "x", ""}, {"Claude Code", "analyse-company", "?"}} {
 		if _, err := l.Prepare(bad[0], bad[1], bad[2]); err == nil {
 			t.Errorf("%q was prepared", bad)
@@ -238,5 +248,26 @@ func TestLauncher(t *testing.T) {
 	outside := agents.NewLauncher(dir, "/opt/marketpred", "/data/m.db", func(string) string { return "" })
 	if o := outside.Options()[0]; !strings.Contains(o.Missing, "start tmux") {
 		t.Errorf("outside tmux: %+v", o)
+	}
+}
+
+func TestAnOldTmuxStartsNothing(t *testing.T) {
+	dir := fakes(t, "sleep 60")
+	calls := filepath.Join(dir, "calls")
+	old := "#!/bin/sh\necho \"$1\" >> '" + calls + "'\necho '@1 3.1c'\n"
+	if err := os.WriteFile(filepath.Join(dir, "tmux"), []byte(old), 0o700); err != nil { //nolint:gosec // it must run
+		t.Fatal(err)
+	}
+	inside := func(string) string { return "%1" }
+	l := agents.NewLauncher(t.TempDir(), "/opt/marketpred", "/data/m.db", inside)
+	run, err := l.Prepare("Claude Code", "daily-refresh", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Start(context.Background(), run); err == nil || !strings.Contains(err.Error(), "too old") {
+		t.Errorf("got %v", err)
+	}
+	if got, err := os.ReadFile(calls); err != nil || string(got) != "display-message\n" {
+		t.Errorf("tmux was asked to %q, %v", got, err)
 	}
 }

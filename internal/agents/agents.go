@@ -43,7 +43,7 @@ func All() []Agent {
 		{name: "Claude Code", program: "claude", start: claude},
 		{name: "OpenCode", program: "opencode", start: openCode},
 		{name: "Antigravity", program: "agy", start: antigravity, needs: func(s Setup) string {
-			return "Install the plugin once: agy plugin install " + s.plugin
+			return "Install the plugin once: agy plugin install " + quoted(s.plugin)
 		}},
 	}
 }
@@ -125,7 +125,7 @@ func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 	}
 	return Run{
 		name:     t.skill,
-		settings: append(settings, "MARKETPRED_DB="+s.database),
+		settings: append(settings, s.settings...),
 		words:    append([]string{program}, words...),
 		// The plugin starts marketpred by name. The window must find the link to this one first.
 		path:  s.bin + string(filepath.ListSeparator) + searchPath,
@@ -141,12 +141,16 @@ func (r Run) Window() string { return r.name }
 
 // String returns the command as the user would type it, without the settings.
 func (r Run) String() string {
-	quoted := make([]string, len(r.words))
+	words := make([]string, len(r.words))
 	for i, w := range r.words {
-		quoted[i] = w
-		if strings.ContainsAny(w, " \"'$\\;&|<>*?()") {
-			quoted[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
-		}
+		words[i] = quoted(w)
 	}
-	return strings.Join(quoted, " ")
+	return strings.Join(words, " ")
+}
+
+func quoted(word string) string {
+	if !strings.ContainsAny(word, " \"'$\\;&|<>*?()") {
+		return word
+	}
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }

@@ -393,7 +393,14 @@ func TestStartAnAgent(t *testing.T) {
 	if s.service.asked != "Claude Code/daily-refresh/" || s.service.started != 1 {
 		t.Errorf("%d started, for %q", s.service.started, s.service.asked)
 	}
-	s.press("/EXM", "enter", "g", "enter", "down", "enter", "down", "r", "enter")
+	s.press("/EXM", "enter", "g", "r")
+	s.shows("Choose an agent and one of its jobs")
+	s.press("enter", "down", "r")
+	s.shows("Choose an agent and one of its jobs")
+	if len(s.service.kept) != 0 {
+		t.Error("r on an agent kept a forecast")
+	}
+	s.press("enter", "down", "r", "enter")
 	s.shows("Problem: no more windows")
 	if want := "Claude Code/analyse-company/EXM"; s.service.asked != want {
 		t.Errorf("prepared %q, want %q", s.service.asked, want)
