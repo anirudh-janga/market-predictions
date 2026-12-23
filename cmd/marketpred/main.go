@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"runtime/debug"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/term"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
@@ -23,6 +26,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
 	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/store"
+	"github.com/anirudh-janga/market-predictions/internal/tui"
 )
 
 func main() {
@@ -40,7 +44,12 @@ func run() error {
 	var p program
 	defer p.close()
 	open := func(ctx context.Context) (cli.Service, error) { return p.open(ctx) }
-	return cli.New(open, p.serveAgents()).ExecuteContext(ctx)
+	screen := p.interactive()
+	root := cli.New(open, screen, p.serveAgents())
+	if atTerminal() { // elsewhere, such as in a script, no command gives help
+		root.RunE = screen.RunE
+	}
+	return root.ExecuteContext(ctx)
 }
 
 // program opens the database when a command first needs it.
@@ -56,6 +65,30 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 		return nil, err
 	}
 	return newService(p.db)
+}
+
+// interactive is the command that opens the terminal interface.
+func (p *program) interactive() *cobra.Command {
+	return &cobra.Command{
+		Use: "tui", Short: "Open the terminal interface; the same as giving no command at a terminal", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !atTerminal() {
+				return errors.New("the interface needs a terminal; see marketpred --help for commands that do not")
+			}
+			service, err := p.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			ctx, cancel := context.WithCancel(cmd.Context())
+			defer cancel() // stops a use case that is still running when the user quits
+			_, err = tea.NewProgram(tui.New(ctx, service), tea.WithContext(ctx)).Run()
+			return err
+		},
+	}
+}
+
+func atTerminal() bool {
+	return term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 }
 
 // serveAgents is the command that AI agents start.
