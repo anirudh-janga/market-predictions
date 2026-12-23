@@ -1,0 +1,27 @@
+name: python
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: internal/compute/worker
+    steps:
+      - uses: actions/checkout@v4
+      - name: install uv
+        run: pipx install uv==0.11.32
+      - name: lock file is current
+        run: uv lock --check --script worker.py
+      - name: format
+        run: uvx ruff@0.16.9 format --check .
+      - name: lint
+        run: uvx ruff@0.16.9 check .
+      - name: types
+        run: uvx --with-requirements worker.py mypy@2.5.0 --strict marketmath
+      - name: test
+        run: uv run --no-project --with pytest==9.1.1 --with-requirements worker.py python -m pytest -q

@@ -32,6 +32,8 @@ trust.
 | `internal/app` | The service. All use cases live here |
 | `internal/cli`, `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
 | `internal/present` | Plain-text layout shared by the front ends |
+| `internal/compute` | Go client of the Python worker |
+| `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
 | `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory |
 
 Dependencies point one way: front ends → app → everything else → domain.
@@ -54,6 +56,15 @@ Dependencies point one way: front ends → app → everything else → domain.
 - Comments say why, not what. Every exported name has a doc comment.
 - Prefer the standard library. A new dependency needs a sentence in the pull request.
 - No cgo.
+
+## Python rules
+
+- Python 3.12 or later, checked with `ruff` and `mypy --strict`. The commands are in
+  `.github/workflows/python.yml`. Go tests start the real worker, so they need `uv`.
+- Each calculation is a function from one frozen dataclass to another, registered with
+  `@operation`, with a Go method that has the same fields.
+- No files, network, clock or hidden randomness. Seeds are part of the input.
+- Refuse bad input with `InputError`, in words a user understands.
 
 ## Tests
 
