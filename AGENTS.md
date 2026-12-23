@@ -32,6 +32,8 @@ trust.
 | `internal/app` | The service. All use cases live here |
 | `internal/cli`, `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
 | `internal/present` | Plain-text layout shared by the front ends |
+| `internal/tree` | Component that draws nested items. Knows nothing about the domain |
+| `internal/outline` | Arranges all results as nested items for the terminal interface |
 | `internal/compute` | Go client of the Python worker |
 | `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
 | `internal/agents` | Starts AI agents in tmux windows. No other terminal is supported |

@@ -1,0 +1,177 @@
+package outline
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/present"
+	"github.com/anirudh-janga/market-predictions/internal/tree"
+)
+
+func (s State) market() item {
+	out := item{id: Market, title: "US market", children: []item{s.calculations(Market), s.notes(Market)}}
+	if s.Busy[Market] {
+		out.status = tree.Working
+	}
+	return out
+}
+
+func (s State) calculations(subject string) item {
+	kept := s.Calculations[subject]
+	out := item{id: Calculations, title: fmt.Sprintf("Calculations · %d of %d", len(kept), len(s.Kinds))}
+	for _, k := range s.Kinds {
+		one := item{id: k.Name, title: k.Title, status: tree.Empty, detail: []string{k.About, "", "Not run yet · press r"}}
+		if i := slices.IndexFunc(kept, func(c app.Calculation) bool { return c.Kind == k.Name }); i >= 0 {
+			one.status, one.detail = tree.Ready, calculation(k, kept[i])
+		}
+		out.children = append(out.children, one)
+	}
+	return out
+}
+
+func calculation(k app.Kind, c app.Calculation) []string {
+	var lines []string
+	for _, l := range c.Lines {
+		lines = append(lines, l.Label+" · "+l.Text)
+	}
+	return append(lines, "", "Trust · "+c.Evidence, "", k.About,
+		fmt.Sprintf("%d months · %s to %s · %s", c.Months, c.From, c.To, c.Data), "Calculated · "+c.Made)
+}
+
+func (s State) notes(subject string) item {
+	kept := s.Notes[subject]
+	out := item{id: Notes, title: fmt.Sprintf("Notes · %d", len(kept))}
+	if len(kept) == 0 {
+		out.detail = []string{"What agents find in filings and news appears here, with its source."}
+	}
+	for i, n := range kept {
+		first, _, _ := strings.Cut(n.Text, "\n")
+		out.children = append(out.children, item{
+			id: fmt.Sprint(len(kept) - i), title: first, notes: []string{n.Made}, // the newest is first, so the count from the end stays
+			detail: []string{n.Text, "", "Source · " + n.Source, "Noted · " + n.Made, "", "Not checked by this program. No forecast uses it."},
+		})
+	}
+	return out
+}
+
+func (s State) evidence() item {
+	e := s.Evidence
+	out := item{
+		id: Evidence, title: fmt.Sprintf("Evidence · %d of %d supported", e.Supported, e.Tested),
+		detail: []string{e.Summary, "", "Nonlinear structure in market returns · " + e.Structure, "", "Data through · " + e.DataThrough},
+	}
+	for _, f := range e.Findings {
+		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Model })
+		if i < 0 {
+			i = len(out.children)
+			out.children = append(out.children, item{id: f.Model, title: f.Model + " · " + f.Study, status: tree.Failed})
+		}
+		one := finding(f)
+		out.children[i].status = better(out.children[i].status, one.status)
+		out.children[i].children = append(out.children[i].children, one)
+	}
+	return out
+}
+
+func finding(f app.Finding) item {
+	since := []string{"Not run on the held-back data, because it failed before"}
+	if h := f.Holdout; h != nil {
+		since = []string{
+			fmt.Sprintf("Since 2007 · R² %s · p %.3f", present.Percent(h.RSquared), h.PValue),
+			fmt.Sprintf("Separate outcomes · %d", h.Blocks),
+			"In the 80% range · " + present.Chance(h.Coverage),
+		}
+	}
+	d := f.Development
+	return item{
+		id: fmt.Sprint(f.Years), title: fmt.Sprintf("%s · %s · %s", years(f.Years), f.Grade, f.GradeText), status: gradeStatus(f.Grade),
+		detail: slices.Concat(
+			[]string{fmt.Sprintf("To 2006 · R² %s · corrected p %.3f", present.Percent(d.RSquared), d.HolmPValue)},
+			since,
+			[]string{"", "R² is the share of the baseline's squared error that the model removed. Below zero is worse than the baseline."},
+		),
+	}
+}
+
+func (s State) past() item {
+	r := s.Review
+	out := item{
+		id: Past, title: fmt.Sprintf("Past forecasts · %d waiting", r.Waiting),
+		notes: []string{fmt.Sprintf("%d judged · %d inside their range", r.Judged, r.Inside)},
+	}
+	if r.NoPrice > 0 {
+		out.notes = append(out.notes, fmt.Sprintf("%d due without a price", r.NoPrice))
+	}
+	for n, f := range r.Items {
+		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Ticker })
+		if i < 0 {
+			i = len(out.children)
+			out.children = append(out.children, item{id: f.Ticker, title: f.Ticker})
+		}
+		one := forecast(f, r.Note)
+		one.id = fmt.Sprint(n)
+		out.children[i].children = append(out.children[i].children, one)
+	}
+	return out
+}
+
+func forecast(f app.Result, note string) item {
+	out := item{
+		title: fmt.Sprintf("%s · due %s", years(f.Outlook.Years), f.Due), status: tree.Empty, notes: []string{"made " + f.Made + " · " + f.Status},
+		detail: []string{
+			"Made · " + f.Made, "Due · " + f.Due,
+			"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High) + " a year", "Status · " + f.Status,
+		},
+	}
+	if f.Growth != nil && f.Inside != nil {
+		out.status = map[bool]tree.Status{true: tree.Ready, false: tree.Failed}[*f.Inside]
+		out.detail = append(out.detail, "Price growth · "+present.Percent(*f.Growth)+" a year", "", note)
+	}
+	return out
+}
+
+func (s State) data() item {
+	out := item{id: Data, title: "Data", detail: []string{"Press u to update research data, accounts and prices."}}
+	failed := 0
+	for _, r := range s.Sources {
+		one := item{id: r.Dataset, title: fmt.Sprintf("%s · %d new", r.Dataset, r.Added), status: tree.Ready, detail: []string{fmt.Sprintf("%d figures are new or were revised.", r.Added)}}
+		if r.Error != "" {
+			failed++
+			one.title, one.status, one.detail = r.Dataset, tree.Failed, []string{"Could not be updated", r.Error}
+		}
+		out.children = append(out.children, one)
+	}
+	if n := len(s.Sources); n > 0 {
+		out.status, out.detail = tree.Ready, nil
+		out.notes = []string{fmt.Sprintf("%d of %d sources updated", n-failed, n)}
+	}
+	if failed > 0 {
+		out.status = tree.Failed
+	}
+	if s.Busy[Data] {
+		out.status = tree.Working
+	}
+	return out
+}
+
+// gradeStatus shows a supported model as ready and an unsupported one as failed.
+func gradeStatus(letter string) tree.Status {
+	switch letter {
+	case "A", "B", "C":
+		return tree.Ready
+	case "D":
+		return tree.Failed
+	default:
+		return tree.Empty
+	}
+}
+
+// better returns the status of a model given those of two of its tests.
+func better(a, b tree.Status) tree.Status {
+	if a == tree.Ready || b == tree.Ready {
+		return tree.Ready
+	}
+	return b
+}

@@ -18,7 +18,13 @@ type Comparison struct {
 	Notice    string     `json:"notice"`
 	Basis     string     `json:"ordered_by"`
 	Companies []Analysis `json:"companies"`
-	Failed    []string   `json:"failed"`
+	Failed    []Failure  `json:"failed"`
+}
+
+// Failure says why a company could not be analysed.
+type Failure struct {
+	Ticker string `json:"ticker"`
+	Reason string `json:"reason"`
 }
 
 // Compare analyses the given companies, or all that are followed, and orders them by the
@@ -41,7 +47,7 @@ func (s *Service) Compare(ctx context.Context, tickers ...string) (Comparison, e
 	for _, name := range tickers {
 		a, err := s.analyseNamed(ctx, name, b)
 		if err != nil {
-			out.Failed = append(out.Failed, err.Error())
+			out.Failed = append(out.Failed, Failure{name, err.Error()})
 			continue
 		}
 		out.Companies = append(out.Companies, a)
