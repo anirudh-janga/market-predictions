@@ -151,4 +151,22 @@ func TestChangesByAnotherProgramAreNoticed(t *testing.T) {
 	if got := mark(); got.Any == noted.Any || got.Inputs == noted.Inputs {
 		t.Errorf("after new figures: %v, was %v", got, noted)
 	}
+	figures := mark()
+	save(t, there, observations(t, 1, 3), domain.MonthOf(2026, time.June).End(), 1)
+	if got := mark(); got.Inputs == figures.Inputs {
+		t.Error("a figure revised twice in a day was not noticed")
+	}
+	before, cancelled := mark(), cancelled()
+	if _, err := here.Changes(cancelled); err == nil {
+		t.Fatal("a cancelled look succeeded")
+	}
+	if got := mark(); got.Any <= before.Any {
+		t.Errorf("the mark went from %v to %v; a change during the failure would be missed", before, got)
+	}
+}
+
+func cancelled() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
 }

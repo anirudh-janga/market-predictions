@@ -33,6 +33,8 @@ type Store struct {
 
 	watching sync.Mutex
 	watcher  *sql.Conn // opened when changes are first asked for
+	seen     int64     // SQLite's mark, which can only be compared within a connection
+	changed  int64     // how often the mark has differed
 }
 
 // Open opens the database file at path, creating it or bringing it up to date as needed.

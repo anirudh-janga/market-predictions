@@ -14,7 +14,7 @@ func (s *Store) Changes(ctx context.Context) (domain.Changes, error) {
 	defer s.watching.Unlock()
 	out, err := s.changes(ctx)
 	if err != nil {
-		s.stopWatching() // a new connection may work, and its mark counts as a change
+		s.stopWatching() // a new connection may work
 		return domain.Changes{}, fmt.Errorf("watch for changes: %w", err)
 	}
 	return out, nil
@@ -34,15 +34,20 @@ func (s *Store) changes(ctx context.Context) (domain.Changes, error) {
 		if err != nil {
 			return domain.Changes{}, err
 		}
-		s.watcher = conn
+		s.watcher, s.seen = conn, 0 // so that a new connection counts as a change: one may have been missed
 	}
-	var out domain.Changes
-	if err := s.watcher.QueryRowContext(ctx, "PRAGMA data_version").Scan(&out.Any); err != nil {
+	var mark int64
+	if err := s.watcher.QueryRowContext(ctx, "PRAGMA data_version").Scan(&mark); err != nil {
 		return domain.Changes{}, err
 	}
+	if mark != s.seen {
+		s.seen = mark
+		s.changed++
+	}
+	out := domain.Changes{Any: s.changed}
 	err := s.watcher.QueryRowContext(ctx, `SELECT
 		(SELECT count(*) || ' ' || coalesce(group_concat(ticker || cik), '') FROM company) || ' ' ||
 		(SELECT count(*) || ' ' || total(usd) FROM quote) || ' ' ||
-		(SELECT count(*) FROM observation)`).Scan(&out.Inputs)
+		(SELECT count(*) || ' ' || total(value) FROM observation)`).Scan(&out.Inputs)
 	return out, err
 }
