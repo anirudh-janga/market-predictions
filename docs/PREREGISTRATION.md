@@ -158,6 +158,32 @@ keeps a premium. The program must say so where it shows a company forecast.
 
 ## Amendments
 
-None. An amended or added model is graded at most C until five blocks of data dated after
+An amended or added model is graded at most C until five blocks of data dated after
 the amendment exist, because the holdout has been seen. Its p-value is corrected over the
 enlarged study. Grades already issued stay as they were.
+
+### 2026-12-23: volatility model R3
+
+Written before its code and before any result. It joins the risk study, so its p-values are
+corrected over the nine tests of R1, R2 and R3. The three tests in the published report keep
+their figures.
+
+| ID | Model | Definition | Claim |
+|---|---|---|---|
+| R3 | `garch` | Baseline plus `s·c·(g − mean g)`, fitted to the baseline's residuals, as for R1 and R2 | c > 0; error falls |
+
+- **g** is the log of the standard deviation that a volatility model expects for the monthly
+  returns over the next H years: the square root of the average of its 12·H expected monthly
+  variances.
+- **The volatility model** is that of Glosten, Jagannathan and Runkle (1993) with one lag of
+  each term, a constant mean and Student-t errors. It is fitted by maximum likelihood to all
+  monthly US market returns known at t, at least 120. The mean is estimated with the rest.
+- **Failures.** If the fit does not converge, or its persistence is 1 or more, g is the log
+  standard deviation of all returns known at t. The number of such months is reported.
+- **Everything else** is as registered: data, baseline, windows, tuning, metrics and grades.
+- **Holdout.** Run once, and only for horizons that pass development. The holdout period has
+  been seen by its author, so the grade is at most C.
+
+**Simulation of prices.** The program can also simulate paths of a company's price from its own
+past. That is a picture of assumptions and not a tested forecast. It is always marked as
+untested, is not kept as a forecast, and never changes one.
