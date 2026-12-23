@@ -104,6 +104,32 @@ func TestScrollingShowsTheWholeItem(t *testing.T) {
 	}
 }
 
+func TestTheScreenFillsWhenThereIsRoom(t *testing.T) {
+	m := open(t, build()).Move(9).SetSize(40, 2).SetSize(40, 20)
+	if got := lines(m); len(got) != 7 {
+		t.Errorf("a taller screen still hides items: %q", got)
+	}
+	m = open(t, build()).SetSize(40, 3).Move(9).SetNodes(tree.Leaf("a", "A"), tree.Leaf("b", "B"))
+	if got := lines(m); len(got) != 2 {
+		t.Errorf("a shorter list still hides items: %q", got)
+	}
+}
+
+func TestLineBreaksInText(t *testing.T) {
+	m := tree.Model{}.SetSize(40, 9).SetNodes(tree.Leaf("a", "two\nlines").With(tree.Failed, "first\nsecond\tpart"))
+	if got, want := lines(m), []string{"  ✗ two lines", "    first", "    second part"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestOutOfABranchThatLostItsChildren(t *testing.T) {
+	m := open(t, open(t, build()).Move(1))
+	m = m.SetNodes(tree.Branch("fruit", "Fruit", tree.Leaf("citrus", "Citrus"))).Out()
+	if got := m.Selected(); !slices.Equal(got, tree.Path{"fruit"}) {
+		t.Errorf("Out selected %v, want the parent", got)
+	}
+}
+
 func TestLongLinesAreCut(t *testing.T) {
 	m := build().SetSize(6, 5)
 	for _, line := range lines(m) {

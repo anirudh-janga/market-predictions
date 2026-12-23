@@ -5,6 +5,7 @@ package tree
 import (
 	"slices"
 	"strings"
+	"unicode"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -47,17 +48,25 @@ type Node struct {
 }
 
 // Leaf returns an item without children. The id must be unique among its siblings.
-func Leaf(id, title string) Node { return Node{id: id, title: title} }
+func Leaf(id, title string) Node { return Node{id: id, title: oneLine(title)} }
 
 // Branch returns an item with children.
 func Branch(id, title string, children ...Node) Node {
-	return Node{id: id, title: title, children: slices.Clone(children)}
+	return Node{id: id, title: oneLine(title), children: slices.Clone(children)}
 }
 
 // With returns the item with a status, and with notes on lines of their own.
 func (n Node) With(s Status, notes ...string) Node {
-	n.status, n.notes = s, slices.Clone(notes)
+	n.status, n.notes = s, nil
+	for line := range strings.Lines(strings.Join(notes, "\n")) {
+		n.notes = append(n.notes, oneLine(line))
+	}
 	return n
+}
+
+// oneLine replaces line breaks, tabs and the like, so that text takes the space it seems to.
+func oneLine(text string) string {
+	return strings.Join(strings.FieldsFunc(text, unicode.IsControl), " ")
 }
 
 // Path is the ids that lead to an item, from the top.
@@ -116,8 +125,7 @@ func (m Model) Toggle() (Model, bool) {
 	if len(m.rows) == 0 || len(m.rows[m.selected].node.children) == 0 {
 		return m, false
 	}
-	path := m.Selected()
-	return m.setOpen(path, !m.open[path.key()]), true
+	return m.setOpen(m.Selected(), !m.isOpen(m.rows[m.selected])), true
 }
 
 // Reveal opens the parents of an item and selects it.
@@ -131,7 +139,7 @@ func (m Model) Reveal(path Path) Model {
 // Out closes the selected branch, or selects the parent if there is nothing to close.
 func (m Model) Out() Model {
 	path := m.Selected()
-	if m.open[path.key()] {
+	if len(path) > 0 && m.isOpen(m.rows[m.selected]) {
 		return m.setOpen(path, false)
 	}
 	if len(path) < 2 {
@@ -139,6 +147,9 @@ func (m Model) Out() Model {
 	}
 	return m.arrange(path[:len(path)-1])
 }
+
+// isOpen reports whether a row's children show. An item can lose its children while open.
+func (m Model) isOpen(r row) bool { return len(r.node.children) > 0 && m.open[r.path.key()] }
 
 // setOpen copies the set, because earlier values of the model share it.
 func (m Model) setOpen(path Path, open bool) Model {
@@ -184,14 +195,14 @@ func (m Model) visible(rows []row, nodes []Node, parent Path) []row {
 // scroll moves the screen as little as needed to show the selected item in full, or its
 // start if it is taller than the screen.
 func (m Model) scroll() Model {
-	first := 0
-	for _, r := range m.rows[:min(m.selected, len(m.rows))] {
-		first += r.height()
+	first, last, total := 0, 0, 0
+	for i, r := range m.rows {
+		if i == m.selected {
+			first, last = total, total+r.height()
+		}
+		total += r.height()
 	}
-	last := first
-	if len(m.rows) > 0 {
-		last += m.rows[m.selected].height()
-	}
+	m.top = min(m.top, max(total-m.height, 0)) // no blank lines while items are hidden above
 	m.top = min(max(m.top, last-m.height), first)
 	return m
 }
@@ -214,7 +225,7 @@ func (m Model) draw(r row, selected bool) []string {
 	marker := "  "
 	if len(r.node.children) > 0 {
 		marker = "▸ "
-		if m.open[r.path.key()] {
+		if m.isOpen(r) {
 			marker = "▾ "
 		}
 	}
