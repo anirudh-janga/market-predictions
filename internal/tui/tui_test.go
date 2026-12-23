@@ -26,10 +26,11 @@ type service struct {
 	marks      domain.Changes
 	kept       []string // what forecasts were kept of
 	failure    string
+	sources    []app.Refreshed
 }
 
 func newService() *service {
-	return &service{companies: []app.Company{{Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "EXM", Name: "Example Corp"}}}
+	return &service{marks: domain.Changes{Any: 1, Inputs: "first"}, companies: []app.Company{{Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "EXM", Name: "Example Corp"}}}
 }
 
 func (s *service) Follow(_ context.Context, ticker, cik string) (app.Company, error) {
@@ -38,8 +39,8 @@ func (s *service) Follow(_ context.Context, ticker, cik string) (app.Company, er
 	return c, nil
 }
 func (s *service) Companies(context.Context) ([]app.Company, error) { return s.companies, nil }
-func (*service) Refresh(context.Context) ([]app.Refreshed, error) {
-	return []app.Refreshed{{Dataset: "EXM prices", Added: 7}}, nil
+func (s *service) Refresh(context.Context) ([]app.Refreshed, error) {
+	return s.sources, nil
 }
 func (s *service) ImportPrices(_ context.Context, ticker string, csv io.Reader) (int, error) {
 	text, err := io.ReadAll(csv)
@@ -210,13 +211,35 @@ func TestFollow(t *testing.T) {
 	}
 }
 
-func TestUpdate(t *testing.T) {
+func TestUpdateKeepsForecastsOnlyFromNewData(t *testing.T) {
 	s := open(t)
-	s.press("u")
-	s.shows("Updated", "1 of 1 sources updated")
-	if len(s.service.kept) != 1 {
-		t.Errorf("forecasts were kept %d times, want once: after the update and not on opening", len(s.service.kept))
+	s.service.sources = []app.Refreshed{
+		{Dataset: "Shiller", Added: 1}, {Dataset: "BAD accounts", Ticker: "BAD"}, {Dataset: "EXM accounts", Ticker: "EXM"},
+		{Dataset: "BAD prices", Ticker: "BAD", Error: "no answer"}, {Dataset: "EXM prices", Ticker: "EXM"},
 	}
+	s.press("u")
+	s.shows("Updated", "4 of 5 sources updated")
+	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
+		t.Errorf("forecasts were kept of %q, want EXM only, and not on opening", s.service.kept)
+	}
+}
+
+func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
+	s := open(t)
+	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
+	s.service.marks.Inputs = "more" // by an agent, while the user's calculation runs
+	s.press("/average", "enter", "r", "/late", "enter")
+	s.shows("bearish")
+	if len(s.service.kept) != 0 {
+		t.Errorf("forecasts were kept of %q", s.service.kept)
+	}
+}
+
+func TestTheEndOfALongAnswerShows(t *testing.T) {
+	s := open(t)
+	s.send(tea.WindowSizeMsg{Width: 60, Height: 20})
+	s.press("/EXM", "enter", "i", "~/"+strings.Repeat("folder/", 12)+"p.csv")
+	s.shows("p.csv")
 }
 
 func TestImport(t *testing.T) {
@@ -280,7 +303,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.shows("Source · https://example.com")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
-	s.service.marks = domain.Changes{Any: 2, Inputs: "more"}
+	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}
 	look()
 	s.press("/late", "enter")
 	s.shows("bearish") // it was analysed

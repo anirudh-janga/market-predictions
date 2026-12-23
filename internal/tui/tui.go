@@ -110,31 +110,17 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 		m.status = "Problem: " + msg.err.Error()
 		m.state.Problem = msg.err.Error()
 	}
+	before := m.marks.Inputs
 	m = m.show(msg.news)
-	if msg.then == nil {
+	var preview []string
+	if m.marks.Inputs != before { // by this work, or by an agent meanwhile
+		preview = slices.DeleteFunc(tickers(m.state.Companies), func(t string) bool { return slices.Contains(msg.keep, t) })
+	}
+	about := slices.Concat(msg.keep, preview)
+	if len(about) == 0 {
 		return m, nil
 	}
-	return msg.then(m)
-}
-
-// preview shows forecasts without keeping them. The first forecast of a day is final, and
-// the data may be about to be updated.
-func (m Model) preview() (Model, tea.Cmd) { return m.analyse(m.jobs.service.Preview) }
-
-// keep works out forecasts of the companies, or of all, and keeps them for review.
-func (m Model) keep(only ...string) (Model, tea.Cmd) {
-	return m.analyse(m.jobs.service.Compare, only...)
-}
-
-func (m Model) analyse(run forecaster, only ...string) (Model, tea.Cmd) {
-	if len(m.state.Companies) == 0 {
-		return m, nil
-	}
-	busy := only
-	if len(busy) == 0 {
-		busy = tickers(m.state.Companies)
-	}
-	return m.start("Analysing", m.jobs.analyse(run, only...), busy...)
+	return m.start("Analysing", m.jobs.analyse(msg.keep, preview), about...)
 }
 
 // show applies what was read to what is known.

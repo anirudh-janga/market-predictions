@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -42,7 +43,7 @@ type finished struct {
 	news
 	status string
 	err    error
-	then   func(Model) (Model, tea.Cmd) // more work, or nil
+	keep   []string // the companies to make and keep a forecast of
 }
 
 // looked is the outcome of looking for new results in the background.
@@ -53,8 +54,9 @@ type looked struct {
 
 // news is what was read from the store, and its marks at the time.
 type news struct {
-	change change
-	marks  domain.Changes
+	change    change
+	marks     domain.Changes
+	companies []app.Company
 }
 
 // jobs turns use cases into commands.
@@ -90,7 +92,7 @@ func (j jobs) read() (news, error) {
 		s.Companies, s.Review, s.Calculations, s.Notes = companies, review, calculations, notes
 		s.Kinds, s.Evidence = j.service.Kinds(), j.service.Evidence()
 		return s
-	}, marks}, nil
+	}, marks, companies}, nil
 }
 
 func tickers(companies []app.Company) []string {
@@ -102,21 +104,21 @@ func tickers(companies []app.Company) []string {
 }
 
 // done reads the store after work, and adds the work's own change and outcome.
-func (j jobs) done(own change, status string, err error, then func(Model) (Model, tea.Cmd)) finished {
+func (j jobs) done(own change, status string, err error, keep ...string) finished {
 	n, readErr := j.read()
 	n.change = both(own, n.change)
-	return finished{n, status, errors.Join(err, readErr), then}
+	return finished{n, status, errors.Join(err, readErr), keep}
 }
 
 func (j jobs) open() tea.Cmd {
-	return func() tea.Msg { return j.done(nil, "", nil, Model.preview) }
+	return func() tea.Msg { return j.done(nil, "", nil) }
 }
 
 // look reads the store if it changed since the marks were made. Forecasts are worked out
 // again only if something they use has changed.
 func (j jobs) look(since domain.Changes, after int) tea.Cmd {
 	return func() tea.Msg {
-		nothing := looked{news{nil, since}, after}
+		nothing := looked{news{marks: since}, after}
 		now, err := j.service.Changes(j.ctx)
 		if err != nil || now == since {
 			return nothing // a problem would show when the user next does something
@@ -126,7 +128,7 @@ func (j jobs) look(since domain.Changes, after int) tea.Cmd {
 			return nothing
 		}
 		if n.marks.Inputs != since.Inputs {
-			n.change = both(n.change, j.forecasts(j.service.Preview))
+			n.change = both(n.change, j.forecasts(j.service.Preview, tickers(n.companies)))
 		}
 		return looked{n, after}
 	}
@@ -134,14 +136,13 @@ func (j jobs) look(since domain.Changes, after int) tea.Cmd {
 
 type forecaster func(ctx context.Context, tickers ...string) (app.Comparison, error)
 
-// forecasts returns the change that sets the analyses of the companies, or of all.
-func (j jobs) forecasts(run forecaster, only ...string) change {
-	c, err := run(j.ctx, only...)
+// forecasts returns the change that sets the analyses of the companies.
+func (j jobs) forecasts(run forecaster, about []string) change {
+	if len(about) == 0 {
+		return nil
+	}
+	c, err := run(j.ctx, about...)
 	return func(s outline.State) outline.State {
-		about := only
-		if len(about) == 0 {
-			about = tickers(s.Companies)
-		}
 		s.Analyses, s.Problems = copied(s.Analyses), copied(s.Problems)
 		for _, t := range about {
 			delete(s.Analyses, t)
@@ -160,9 +161,11 @@ func (j jobs) forecasts(run forecaster, only ...string) change {
 	}
 }
 
-// analyse works out forecasts of the companies, or of all if none is named.
-func (j jobs) analyse(run forecaster, only ...string) tea.Cmd {
-	return func() tea.Msg { return j.done(j.forecasts(run, only...), "", nil, nil) }
+// analyse makes forecasts of the companies, and keeps some of them for review.
+func (j jobs) analyse(keep, preview []string) tea.Cmd {
+	return func() tea.Msg {
+		return j.done(both(j.forecasts(j.service.Compare, keep), j.forecasts(j.service.Preview, preview)), "", nil)
+	}
 }
 
 func both(a, b change) change {
@@ -185,9 +188,9 @@ func (j jobs) follow(ticker, cik string) tea.Cmd {
 	return func() tea.Msg {
 		c, err := j.service.Follow(j.ctx, ticker, cik)
 		if err != nil {
-			return j.done(nil, "", err, nil)
+			return j.done(nil, "", err)
 		}
-		return j.done(nil, "Following "+c.Name+" · press u to fetch its data", nil, nil)
+		return j.done(nil, "Following "+c.Name+" · press u to fetch its data", nil)
 	}
 }
 
@@ -198,21 +201,31 @@ func (j jobs) refresh() tea.Cmd {
 			s.Sources = sources
 			return s
 		}
-		return j.done(update, "Updated · see Data for each source", err, func(m Model) (Model, tea.Cmd) {
-			return m.keep()
-		})
+		return j.done(update, "Updated · see Data for each source", err, updated(sources)...)
 	}
+}
+
+// updated returns the companies of which every source could be updated. The first forecast
+// of a day is final, so one from old data must not be kept.
+func updated(sources []app.Refreshed) []string {
+	var all []string
+	failed := map[string]bool{}
+	for _, s := range sources {
+		if s.Ticker != "" && !slices.Contains(all, s.Ticker) {
+			all = append(all, s.Ticker)
+		}
+		failed[s.Ticker] = failed[s.Ticker] || s.Error != ""
+	}
+	return slices.DeleteFunc(all, func(t string) bool { return failed[t] })
 }
 
 func (j jobs) importPrices(ticker, path string) tea.Cmd {
 	return func() tea.Msg {
 		n, err := j.importFile(ticker, path)
 		if err != nil {
-			return j.done(nil, "", err, nil)
+			return j.done(nil, "", err)
 		}
-		return j.done(nil, fmt.Sprintf("%s · %d prices are new or changed", ticker, n), nil, func(m Model) (Model, tea.Cmd) {
-			return m.keep(ticker)
-		})
+		return j.done(nil, fmt.Sprintf("%s · %d prices are new or changed", ticker, n), nil, ticker)
 	}
 }
 
@@ -240,10 +253,10 @@ func (j jobs) calculate(subject string, forecast bool, kinds ...string) tea.Cmd 
 		if len(failed) > 0 {
 			err = errors.New(strings.Join(failed, "\n"))
 		}
-		var then func(Model) (Model, tea.Cmd)
+		var keep []string
 		if forecast {
-			then = func(m Model) (Model, tea.Cmd) { return m.keep(subject) }
+			keep = []string{subject}
 		}
-		return j.done(nil, fmt.Sprintf("%s · %d calculations done", subject, len(done)), err, then)
+		return j.done(nil, fmt.Sprintf("%s · %d calculations done", subject, len(done)), err, keep...)
 	}
 }

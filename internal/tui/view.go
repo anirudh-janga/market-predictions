@@ -41,6 +41,7 @@ func (m Model) layout() layout {
 
 // fit gives the tree and the details their space, and the details their text.
 func (m Model) fit() Model {
+	m.input.SetWidth(max(m.width-ansi.StringWidth(m.input.Prompt)-1, 1)) // the last column is for the cursor
 	l := m.layout()
 	m.tree = m.tree.SetSize(l.treeWidth, l.treeHeight)
 	_, text := m.outline.Detail(m.tree.Selected())

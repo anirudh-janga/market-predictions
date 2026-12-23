@@ -178,6 +178,9 @@ func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 		}})
 	}
 	out := refreshAll(ctx, s.store, s.today(), datasets)
+	for i, l := range listings {
+		out[len(s.research)+i].Ticker = l.Ticker().String()
+	}
 	for _, l := range listings {
 		out = append(out, s.refreshPrices(ctx, l.Ticker()))
 	}
@@ -199,7 +202,7 @@ func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]ti
 }
 
 func (s *Service) refreshPrices(ctx context.Context, t domain.Ticker) Refreshed {
-	out := Refreshed{Dataset: t.String() + " prices"}
+	out := Refreshed{Dataset: t.String() + " prices", Ticker: t.String()}
 	prices, err := s.exchange.Fetch(ctx, t, s.today().AddMonths(-priceHistoryMonths), s.today())
 	if err == nil {
 		out.Added, err = s.store.SaveQuotes(ctx, t, prices)

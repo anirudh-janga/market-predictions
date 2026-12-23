@@ -47,8 +47,9 @@ func ResearchData(h *http.Client, frenchURL, shillerURL string) []Dataset {
 // Refreshed says what a refresh of one dataset did.
 type Refreshed struct {
 	Dataset string `json:"dataset"`
-	Added   int    `json:"added"`           // figures that are new or were revised
-	Error   string `json:"error,omitempty"` // why it could not be refreshed
+	Added   int    `json:"added"`            // figures that are new or were revised
+	Error   string `json:"error,omitempty"`  // why it could not be refreshed
+	Ticker  string `json:"ticker,omitempty"` // the company it is about, if any
 }
 
 // parallelDownloads is kept low out of courtesy to the publishers.
