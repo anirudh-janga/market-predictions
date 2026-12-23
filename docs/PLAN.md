@@ -92,6 +92,121 @@ Each is one pull request. "Done" always includes the checks in AGENTS.md.
 | 25 | Claude Code and Antigravity plugins | Claude plugin validates; Antigravity format cited |
 | 26 | User guide and daily routine | A new user can go from clone to forecast |
 
+## Part two: Python calculations, agent tools, one-screen interface
+
+Asked for by the owner on 2026-12-23.
+
+### Calculations in Python
+
+Go has `gonum` for linear algebra and distributions, and that was enough for the study. It has
+no match for `scipy`, `statsmodels` and `arch`: volatility models, robust regressions and unit
+root tests would have to be written by hand. So the mathematics moves to Python, and Go keeps
+data, rules and front ends.
+
+```
+front ends → app → compute (Go) ──one JSON object per line──→ worker (Python)
+                     │                stdin / stdout            numpy, scipy,
+                   store                                        statsmodels, arch
+```
+
+- **One process, one format.** Go starts the worker when first needed and stops it at the end.
+  Each request and each response is one line of JSON.
+
+  | Request | |
+  |---|---|
+  | `protocol` | Version, 1. The worker refuses others |
+  | `id` | Repeated in the response |
+  | `op` | Name of the calculation |
+  | `input` | Object, different for each calculation |
+
+  | Response | |
+  |---|---|
+  | `id` | Of the request |
+  | `output` | Object, on success |
+  | `error` | `{kind, message}` instead. `kind` is `input` or `internal` |
+
+- **Typed on both sides.** Each calculation has a Go struct and a Python dataclass for its input
+  and its output. Both reject unknown fields, missing fields and numbers that are not finite.
+  A test compares the two sides field by field.
+- **The worker sees only what it is given.** It has no database and no network code. Go cuts
+  the data as of a date first, so the rule against looking ahead stays in one place.
+- **Repeatable.** Seeds are part of the input. Results are stored with the input's hash and the
+  worker's version.
+- **Installing.** The scripts are inside the Go program. `uv` fetches the exact packages on
+  first use, or `MARKETPRED_PYTHON` names a Python that has them. Without either, everything
+  that needs no calculation still works, and the program says what is missing.
+
+### The published evidence stays as it is
+
+The Go models that produced [the evidence](EVIDENCE.md) stay in the code, unchanged. The Python
+version of a calculation is used for forecasts only after it gives the same numbers on the
+development data. The holdout is not run again for this. New models get a new dated entry in
+the registration before they are run, and count towards multiple testing.
+
+### One-screen interface
+
+```
+An experiment, for fun. Not financial advice; ...
+● 3 companies · ● worker ready · ◐ refreshing 12/22 · 0 of 45 tests support a model
+┌─ tree ──────────────────────┬─ details ─────────────────────────────┐
+│ ▾ Companies                 │ the chosen leaf, in full              │
+│   ▾ ● AAPL · Apple Inc.     │                                       │
+│       $428.10 · neutral     │                                       │
+│       ▸ Outlook             │                                       │
+│       ▸ Reasons             │                                       │
+│ ▸ Calculations              │                                       │
+│ ▸ Evidence · 45 tests       │                                       │
+│ ▸ Past forecasts · 6 waiting│                                       │
+└─────────────────────────────┴───────────────────────────────────────┘
+enter open · a follow · u update · i import · r run · / find · q quit
+```
+
+- Everything is on one screen. Enter opens a branch, or shows a leaf in the details.
+- An item can take several lines. Facts are separated by ` · `.
+- Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
+- The tree is a component of its own that knows nothing about companies.
+
+### Agent runs in tmux
+
+The interface can start an AI agent in a new window of the tmux session it runs in. The agent
+follows one of the plugin's skills and stores what it finds through the MCP tools, so the
+interface shows it as soon as it is in the database.
+
+- **Agents:** Claude Code, OpenCode and Antigravity CLI. Only those installed are offered.
+- **Jobs:** each skill of the plugin, for one company or all. The user picks the agent, then
+  the job, and sees the exact command before it starts.
+- **Safe by default.** The command is passed as separate words, never through a shell. No
+  option that skips the agent's own permission questions is ever added.
+- **Same data.** The window gets the path of the database in use. The contact address for the
+  SEC is not put on a command line, where other programs could read it.
+- **tmux only.** No other terminal is supported. Outside tmux the option is shown as not
+  available, with the reason.
+- **Origin.** Data that an agent stores is marked with where it came from. It never replaces
+  figures from the SEC or the research publishers.
+
+### Stories
+
+| # | Story | Accepted when |
+|---|---|---|
+| 27 | This plan | Protocol, screen and evidence rules are concrete |
+| 28 | Worker and Go client | Calls, errors, a crash, a timeout and an interrupt are tested against the real worker |
+| 29 | Python checks in CI | Format, lint, types and tests run; package versions are locked |
+| 30 | Statistics in Python | Same results as Go: regression with robust errors, reversion, unit root |
+| 31 | Chaos measures in Python | Same results as Go: entropy, long memory, neighbours, surrogates |
+| 32 | Registration of new models | Volatility model and simulation entered with thresholds before any run |
+| 33 | Volatility model and simulation | Recover the known parameters of simulated data |
+| 34 | Development run of the new models | Every result published, failures included |
+| 35 | Calculations in the service | List, run and store; input hash and worker version kept |
+| 36 | Agent tools: ingest | Prices from a file or rows, accounts and research data, each with its origin |
+| 37 | Agent tools: calculate | List and run calculations, follow their progress, read results |
+| 38 | Tree component | Opening, closing, moving, scrolling and tall items tested alone |
+| 39 | One-screen interface | Tree, details, status line and shortcuts; works at 80 by 24 |
+| 40 | Forecasts through Python | Same forecasts as Go to a stated tolerance; model version raised |
+| 41 | Plugin for OpenCode as well | One set of skills for the three agents; each format checked with its own program where available |
+| 42 | tmux launcher | Builds the right command for each agent; tested against a real tmux server |
+| 43 | Starting agents from the interface | Pick agent, job and company; new results appear without a restart |
+| 44 | Command line and guide | Cover calculations, ingestion and agent runs |
+
 ## Not planned
 
 Releases, hosting, paid data, intraday data, options, portfolio advice.
