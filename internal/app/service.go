@@ -134,7 +134,8 @@ func (s *Service) ImportPrices(ctx context.Context, ticker string, csv io.Reader
 const priceHistoryMonths = 126
 
 // Refresh downloads the research data and, for every followed company, accounts and
-// prices. Each source that fails is named in the result and does not stop the others.
+// prices. Each source that fails is named in the result and does not stop the others; there
+// is an error only if every one failed.
 func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 	listings, err := s.store.Companies(ctx)
 	if err != nil {
@@ -146,11 +147,11 @@ func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 			return s.accounts(ctx, l.CIK())
 		}})
 	}
-	out, err := RefreshSeries(ctx, s.store, s.today(), datasets)
+	out := refreshAll(ctx, s.store, s.today(), datasets)
 	for _, l := range listings {
 		out = append(out, s.refreshPrices(ctx, l.Ticker()))
 	}
-	return out, err
+	return out, allFailed(out)
 }
 
 func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]timeline.Observation, error) {
