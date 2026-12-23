@@ -94,7 +94,8 @@ All are done. Each is one pull request, or a few where it grew. "Done" always in
 
 ## Part two: Python calculations, agent tools, one-screen interface
 
-Asked for by the owner on 2026-12-23.
+Asked for by the owner on 2026-12-23. All stories are done except 40, which was dropped for the
+reason given below.
 
 ### Calculations in Python
 
@@ -143,11 +144,18 @@ version of a calculation is used for forecasts only after it gives the same numb
 development data. The holdout is not run again for this. New models get a new dated entry in
 the registration before they are run, and count towards multiple testing.
 
+**Outcome.** Volatility models, simulations, chaos measures and return statistics run in Python.
+The volatility model failed its registered tests like the others, so no forecast uses it. The
+forecasts themselves stay in Go. What they calculate is light: averages, ranges and two small
+regressions. Their Python versions give the same numbers, so moving them would change no result,
+and every forecast would then need Python. If a Python model ever passes its tests, forecasts
+will call the worker for it.
+
 ### One-screen interface
 
 ```
 An experiment, for fun. Not financial advice; ...
-● 3 companies · ● worker ready · ◐ refreshing 12/22 · 0 of 45 tests support a model
+● 3 companies · ● worker ready · ◐ refreshing 12/22 · 0 of 48 tests support a model
 ┌─ tree ──────────────────────┬─ details ─────────────────────────────┐
 │ ▾ Companies                 │ the chosen leaf, in full              │
 │   ▾ ● AAPL · Apple Inc.     │                                       │
@@ -155,7 +163,7 @@ An experiment, for fun. Not financial advice; ...
 │       ▸ Outlook             │                                       │
 │       ▸ Reasons             │                                       │
 │ ▸ Calculations              │                                       │
-│ ▸ Evidence · 45 tests       │                                       │
+│ ▸ Evidence · 48 tests       │                                       │
 │ ▸ Past forecasts · 6 waiting│                                       │
 └─────────────────────────────┴───────────────────────────────────────┘
 enter open · a follow · u update · i import · r run · / find · q quit
@@ -172,7 +180,8 @@ The interface can start an AI agent in a new window of the tmux session it runs 
 follows one of the plugin's skills and stores what it finds through the MCP tools, so the
 interface shows it as soon as it is in the database.
 
-- **Agents:** Claude Code, OpenCode and Antigravity CLI. Only those installed are offered.
+- **Agents:** Claude Code, OpenCode and Antigravity CLI. Those that are not installed are
+  shown with the reason.
 - **Jobs:** each skill of the plugin, for one company or all. The user picks the agent, then
   the job, and sees the exact command before it starts.
 - **Safe by default.** The command is passed as separate words, never through a shell. No
@@ -201,7 +210,7 @@ interface shows it as soon as it is in the database.
 | 37 | Agent tools: calculate | List and run calculations, read results |
 | 38 | Tree component | Opening, closing, moving, scrolling and tall items tested alone |
 | 39 | One-screen interface | Tree, details, status line and shortcuts; works at 80 by 24 |
-| 40 | Forecasts through Python | Same forecasts as Go to a stated tolerance; model version raised |
+| 40 | Forecasts through Python (dropped) | Same forecasts as Go to a stated tolerance; model version raised |
 | 41 | Plugin for OpenCode as well | One set of skills for the three agents; each format checked with its own program where available |
 | 42 | tmux launcher | Builds the right command for each agent; tested against a real tmux server |
 | 43 | Starting agents from the interface | Pick agent, job and company; new results appear without a restart |

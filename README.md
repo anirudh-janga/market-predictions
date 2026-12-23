@@ -21,10 +21,12 @@ and game theory, could be shown to predict long-term returns or risk. See
     marketpred refresh
     marketpred
 
-The [user guide](docs/GUIDE.md) covers prices, the daily routine and the limits. For AI agents
-there is a plugin with skills and an MCP server:
+The last command opens one screen with everything in a tree. Volatility, chaos measures and
+simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
 
-    /plugin install marketpred --marketplace anirudh-janga/market-predictions
+AI agents can update the data, run calculations and keep notes through a plugin with skills and
+an MCP server. Inside tmux, press `g` to start Claude Code, OpenCode or Antigravity on a job in
+a new window. See the [user guide](docs/GUIDE.md).
 
 [The plan](docs/PLAN.md) lists how it was built, and [AGENTS.md](AGENTS.md) how to change it.
 

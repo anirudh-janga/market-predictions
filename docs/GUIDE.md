@@ -5,7 +5,10 @@
 
 ## Install
 
-You need Go 1.27 or later. No other software is required.
+You need Go 1.27 or later. Calculations also need [uv](https://docs.astral.sh/uv/), which
+fetches Python and its packages on first use. If you prefer your own Python 3.12 or later with
+numpy, scipy, statsmodels and arch, set `MARKETPRED_PYTHON` to its path. Forecasts work without
+either.
 
     go install github.com/anirudh-janga/market-predictions/cmd/marketpred@latest
 
@@ -28,7 +31,36 @@ Make sure that the `bin` directory of `go env GOPATH` is in your `PATH`.
 
       marketpred import-prices AAPL prices.csv
 
-`marketpred` without a command opens the terminal interface. The keys are shown at the bottom.
+## The interface
+
+`marketpred` without a command opens it. Everything is in one tree. Details of the selected item
+are beside it, or below it in a narrow window.
+
+| Key | Does |
+|---|---|
+| ↑ ↓ | Move |
+| enter | Open or close a branch; on a leaf, read its details |
+| esc | Back |
+| `a` | Follow a company |
+| `u` | Update all data, and keep a forecast of each company that was updated |
+| `i` | Import a file of prices for the selected company |
+| `r` | Run the selected item: a calculation, everything for a company, or an agent's job |
+| `g` | Go to the agents |
+| `/` | Find; `n` goes to the next match |
+| `q` | Quit |
+
+`●` ready, `◐` working, `○` no data, `✗` failed. Opening the interface keeps no forecast. What
+an agent or another terminal stores appears within a few seconds.
+
+## Calculations
+
+    marketpred calculate AAPL             # or us-market
+    marketpred calculate AAPL volatility  # one kind
+    marketpred notes AAPL                 # what agents noted, with sources
+
+The kinds are returns, volatility, chaos and simulation. Volatility needs ten years of
+prices. They describe risk and past behaviour; **no forecast uses them**, because none could be
+shown to predict.
 
 ## Every day
 
@@ -41,22 +73,45 @@ year after the first forecast. Add `--json` to any command for use in scripts.
 
 ## With an AI agent
 
-The `plugin` directory works with two agents. It holds three skills (daily refresh, analyse a
-company, explain the evidence) and starts `marketpred mcp`, which offers the same use cases as
-tools. Install `marketpred` first.
+The plugin holds three skills: daily refresh, analyse a company, and explain the evidence. It
+starts `marketpred mcp`, whose tools fetch and import data, run calculations, and keep notes
+with their source. Everything lands in the same database.
+
+### From the interface
+
+Start tmux, and `marketpred` inside it. Press `g`, open an agent, choose a job and press `r`. You
+see the exact command, and enter starts it in a new window of the same session. The agent asks
+for permission as it always does: no option to skip that is ever added.
+
+- tmux 3.2 or later is needed. No other terminal is supported.
+- Set `MARKETPRED_SEC_CONTACT` before you start tmux if agents should see it. It is not passed
+  on, because other programs could read it from the command.
+- Agents use your own account with their maker, which may cost money.
+
+### By hand
 
 **Claude Code**
 
     /plugin install marketpred --marketplace anirudh-janga/market-predictions
 
-**Antigravity CLI**, from a clone of this repository
+**OpenCode**, from a clone of this repository, in `opencode.json`
 
-    agy plugin validate ./plugin
+    {
+      "mcp": {"marketpred": {"type": "local", "command": ["marketpred", "mcp"]}},
+      "skills": {"paths": ["/path/to/market-predictions/plugin/skills"]}
+    }
+
+**Antigravity CLI**, from a clone
+
     agy plugin install ./plugin
 
-The Claude Code plugin passes `claude plugin validate --strict`. The Antigravity plugin
-follows the [published format](https://antigravity.google/docs/build-plugins/) but **has not
-been tried**, because its command line was not available during development.
+### What was checked
+
+| Agent | Checked | Not checked |
+|---|---|---|
+| Claude Code | The plugin passes `claude plugin validate --strict` | A whole job |
+| OpenCode | It lists the three skills and connects to the server | A whole job |
+| Antigravity | Nothing: written from its [documentation](https://antigravity.google/docs/build-plugins/) | Everything |
 
 Any other agent that speaks the Model Context Protocol can start `marketpred mcp`.
 
@@ -89,5 +144,7 @@ Any other agent that speaks the Model Context Protocol can start `marketpred mcp
 |---|---|
 | `MARKETPRED_DB` | Where the database is. Otherwise in your configuration directory |
 | `MARKETPRED_SEC_CONTACT` | Contact address for the SEC, optional |
+| `MARKETPRED_PYTHON` | A Python with the packages, instead of uv |
 
-To remove everything the program stored, delete the database file.
+To remove everything the program stored, delete the database file and the directories beside it
+that start with `worker-`, `plugin-` and `bin-`.
