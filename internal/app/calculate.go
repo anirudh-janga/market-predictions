@@ -99,7 +99,7 @@ const recipe = 1
 func (s *Service) Calculate(ctx context.Context, name, subject string) (Calculation, error) {
 	i := slices.IndexFunc(kinds(), func(k kind) bool { return k.Name == name })
 	if i < 0 {
-		return Calculation{}, fmt.Errorf("there is no calculation %q; choose from %s", name, kindNames())
+		return Calculation{}, fmt.Errorf("there is no calculation %q; choose from %s", name, strings.Join(kindNames(), ", "))
 	}
 	k := kinds()[i]
 	subject, data, err := s.sample(ctx, subject)
@@ -124,6 +124,23 @@ func (s *Service) Calculate(ctx context.Context, name, subject string) (Calculat
 	return s.show(kept)
 }
 
+// CalculateAll runs every kind, or only those named. Those that fail are named with the
+// reason, and do not stop the others.
+func (s *Service) CalculateAll(ctx context.Context, subject string, names ...string) (done []Calculation, failed []string) {
+	if len(names) == 0 {
+		names = kindNames()
+	}
+	for _, name := range names {
+		c, err := s.Calculate(ctx, name, subject)
+		if err != nil {
+			failed = append(failed, err.Error())
+			continue
+		}
+		done = append(done, c)
+	}
+	return done, failed
+}
+
 func (s *Service) calculate(ctx context.Context, k kind, subject, key string, data sample) (domain.Calculation, error) {
 	lines, figures, err := k.run(ctx, s.worker, data)
 	if err != nil {
@@ -143,7 +160,7 @@ func (s *Service) calculate(ctx context.Context, k kind, subject, key string, da
 
 // Calculations returns the current result of each kind about a company or the market.
 func (s *Service) Calculations(ctx context.Context, subject string) ([]Calculation, error) {
-	subject, _, err := parseSubject(subject)
+	subject, _, err := s.subject(ctx, subject)
 	if err != nil {
 		return nil, err
 	}
@@ -199,12 +216,12 @@ func (s *Service) grades(model string) string {
 	return strings.Join(out, "/") + " over 1/3/5 years"
 }
 
-func kindNames() string {
+func kindNames() []string {
 	var names []string
 	for _, k := range kinds() {
 		names = append(names, k.Name)
 	}
-	return strings.Join(names, ", ")
+	return names
 }
 
 // parseSubject returns the subject in its usual form, and the ticker if it is a company.
@@ -219,8 +236,18 @@ func parseSubject(subject string) (string, *domain.Ticker, error) {
 	return t.String(), &t, nil
 }
 
+// subject returns the subject in its usual form, and the ticker if it is a company. The
+// company must be followed.
+func (s *Service) subject(ctx context.Context, name string) (string, *domain.Ticker, error) {
+	name, ticker, err := parseSubject(name)
+	if err == nil && ticker != nil {
+		_, err = s.followed(ctx, *ticker)
+	}
+	return name, ticker, err
+}
+
 func (s *Service) sample(ctx context.Context, subject string) (string, sample, error) {
-	subject, ticker, err := parseSubject(subject)
+	subject, ticker, err := s.subject(ctx, subject)
 	if err != nil {
 		return "", sample{}, err
 	}
@@ -231,9 +258,6 @@ func (s *Service) sample(ctx context.Context, subject string) (string, sample, e
 	growth := mean(market)
 	if ticker == nil {
 		return subject, sample{market, growth, "US market returns with dividends", last}, nil
-	}
-	if _, err := s.followed(ctx, *ticker); err != nil {
-		return "", sample{}, err
 	}
 	prices, err := s.store.Quotes(ctx, *ticker, s.today())
 	if err != nil {

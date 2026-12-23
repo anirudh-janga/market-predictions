@@ -23,6 +23,11 @@ type Service interface {
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
 	Evidence() app.Evidence
 	Review(ctx context.Context) (app.Review, error)
+	Kinds() []app.Kind
+	CalculateAll(ctx context.Context, subject string, kinds ...string) (done []app.Calculation, failed []string)
+	Calculations(ctx context.Context, subject string) ([]app.Calculation, error)
+	AddNote(ctx context.Context, subject, text, source string) (bool, error)
+	Notes(ctx context.Context, subject string) ([]app.Note, error)
 }
 
 const instructions = app.Notice + `
@@ -34,7 +39,11 @@ a result as a reason to buy or sell.
 
 Usual order: follow_company once, refresh_data at most once a day, then analyse_company or
 compare_companies. If refresh_data reports no prices, ask the user for a CSV file of closing
-prices and pass it to import_prices; do not make prices up.`
+prices and pass its path to import_prices_file; do not make prices up.
+
+list_calculations and run_calculations cover statistics, volatility, chaos measures and
+simulations. add_note keeps what you found elsewhere, with its source. Neither changes a
+forecast.`
 
 // New returns a server with one tool for each use case. Ending the context ends any that
 // is running.
@@ -80,6 +89,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 		Description: "Compare past forecasts with what happened since. Lists those that are due, and only counts the ones still waiting unless asked.",
 		Annotations: reads(),
 	}, t.review)
+	t.addResearch(server)
 	return server
 }
 

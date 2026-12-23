@@ -56,6 +56,27 @@ func (service) Review(context.Context) (app.Review, error) {
 	return app.Review{Notice: app.Notice, Judged: 2, Inside: 1, NoPrice: 1}, nil
 }
 
+func (service) Kinds() []app.Kind { return []app.Kind{{Name: "returns", Title: "Average return"}} }
+func (service) CalculateAll(_ context.Context, subject string, _ ...string) (done []app.Calculation, failed []string) {
+	if subject == "NONE" {
+		return nil, []string{"follow it first"}
+	}
+	return []app.Calculation{{
+		Notice: app.Notice, Title: "Average return", Subject: subject, Evidence: "describes the past",
+		Lines: []app.Line{{Label: "Average", Text: "7.5% a year"}}, Figures: map[string]any{"mean": 0.006},
+	}}, []string{"chaos: too few months"}
+}
+func (s service) Calculations(ctx context.Context, subject string) ([]app.Calculation, error) {
+	done, _ := s.CalculateAll(ctx, subject)
+	return done, nil
+}
+func (service) AddNote(_ context.Context, _, _, source string) (bool, error) {
+	return source != "", nil
+}
+func (service) Notes(_ context.Context, subject string) ([]app.Note, error) {
+	return []app.Note{{Subject: subject, Made: "2026-06-30", Source: "https://example.com", Text: "Sales grew.\nCosts too."}}, nil
+}
+
 func run(t *testing.T, s service, args ...string) (string, error) {
 	t.Helper()
 	var out strings.Builder
@@ -67,7 +88,7 @@ func run(t *testing.T, s service, args ...string) (string, error) {
 }
 
 func TestResultsBeginWithTheNotice(t *testing.T) {
-	for _, args := range [][]string{{"analyse", "EXM"}, {"compare"}, {"evidence"}, {"review"}, {"help"}} {
+	for _, args := range [][]string{{"analyse", "EXM"}, {"compare"}, {"evidence"}, {"review"}, {"calculate", "EXM"}, {"notes", "EXM"}, {"help"}} {
 		out, err := run(t, service{}, args...)
 		if err != nil || !strings.HasPrefix(out, app.Notice) {
 			t.Errorf("%v: %v, output begins %.80q", args, err, out)
@@ -87,10 +108,20 @@ func TestAnalysisText(t *testing.T) {
 	}
 }
 
+func TestCalculationText(t *testing.T) {
+	out, err := run(t, service{}, "calculate", "EXM")
+	if err != nil || !strings.Contains(out, "7.5% a year") || !strings.Contains(out, "describes the past") || !strings.Contains(out, "too few months") {
+		t.Errorf("%v, output:\n%s", err, out)
+	}
+	if _, err := run(t, service{}, "calculate", "NONE"); err == nil {
+		t.Error("nothing could be calculated, but the command succeeded")
+	}
+}
+
 func TestJSON(t *testing.T) {
 	for _, args := range [][]string{
 		{"follow", "EXM", "--cik", "42"}, {"companies"}, {"refresh"}, {"analyse", "EXM"},
-		{"compare", "EXM"}, {"evidence"}, {"review"},
+		{"compare", "EXM"}, {"evidence"}, {"review"}, {"calculate", "EXM"}, {"notes", "EXM"},
 	} {
 		out, err := run(t, service{}, append(args, "--json")...)
 		if err != nil || !json.Valid([]byte(out)) {

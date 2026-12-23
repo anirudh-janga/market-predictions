@@ -197,8 +197,8 @@ interface shows it as soon as it is in the database.
 | 33 | Volatility model and simulation | Recover the known parameters of simulated data |
 | 34 | Development run of the new models | Every result published, failures included |
 | 35 | Calculations in the service | List, run and store; input hash and worker version kept |
-| 36 | Agent tools: ingest | Prices from a file or rows, accounts and research data, each with its origin |
-| 37 | Agent tools: calculate | List and run calculations, follow their progress, read results |
+| 36 | Agent tools: ingest | Prices from a file or rows; findings as notes with their source. Accounts come from the SEC alone, because figures from an agent could not be checked |
+| 37 | Agent tools: calculate | List and run calculations, read results |
 | 38 | Tree component | Opening, closing, moving, scrolling and tall items tested alone |
 | 39 | One-screen interface | Tree, details, status line and shortcuts; works at 80 by 24 |
 | 40 | Forecasts through Python | Same forecasts as Go to a stated tolerance; model version raised |
