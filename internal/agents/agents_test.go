@@ -16,7 +16,25 @@ import (
 	"github.com/anirudh-janga/market-predictions/plugin"
 )
 
-var setup = agents.Setup{Program: "/opt/market pred/marketpred", Database: "/data/m.db", Plugin: "/data/plugin"}
+// setup returns a setup for a program whose file has another name than usual, and the
+// directory of its plugin.
+func setup(t *testing.T) (s agents.Setup, plugin string) {
+	t.Helper()
+	dir := t.TempDir()
+	program := filepath.Join(dir, "my build")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\necho this one\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := agents.NewSetup(dir, program, "/data/m.db;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := filepath.Glob(filepath.Join(dir, "plugin-*"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("the plugin is in %v, %v", found, err)
+	}
+	return s, found[0]
+}
 
 func ticker(t *testing.T) domain.Ticker {
 	t.Helper()
@@ -52,13 +70,14 @@ func fakes(t *testing.T, script string) (dir string) {
 
 func TestCommands(t *testing.T) {
 	dir := fakes(t, "")
+	s, plugin := setup(t)
 	want := map[string]string{
-		"Claude Code": dir + "/claude --plugin-dir /data/plugin '/marketpred:analyse-company AAPL'",
+		"Claude Code": dir + "/claude --plugin-dir " + plugin + " '/marketpred:analyse-company AAPL'",
 		"OpenCode":    dir + "/opencode --prompt 'Use the skill analyse-company. AAPL'",
 		"Antigravity": dir + "/agy -i '/analyse-company AAPL'",
 	}
 	for _, a := range agents.All() {
-		run, err := a.Prepare(setup, task(t, "analyse-company", ticker(t)), "/bin")
+		run, err := a.Prepare(s, task(t, "analyse-company", ticker(t)), "/bin")
 		if err != nil || run.String() != want[a.Name()] {
 			t.Errorf("%s: %s, %v; want %s", a.Name(), run, err, want[a.Name()])
 		}
@@ -71,7 +90,8 @@ func TestAgentThatIsNotInstalled(t *testing.T) {
 	if a.Installed() {
 		t.Error("an agent was found in an empty directory")
 	}
-	if _, err := a.Prepare(setup, task(t, "daily-refresh"), ""); err == nil {
+	s, _ := setup(t)
+	if _, err := a.Prepare(s, task(t, "daily-refresh"), ""); err == nil {
 		t.Error("an agent that is missing was prepared")
 	}
 }
@@ -120,13 +140,13 @@ func server(t *testing.T) (getenv func(string) string, tmux func(...string) stri
 	return os.Getenv, tmux
 }
 
-func open(t *testing.T, a agents.Agent, getenv func(string) string) {
+func open(t *testing.T, a agents.Agent, s agents.Setup, getenv func(string) string) {
 	t.Helper()
 	window, err := agents.FindTmux(getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := a.Prepare(setup, task(t, "analyse-company", ticker(t)), os.Getenv("PATH"))
+	run, err := a.Prepare(s, task(t, "analyse-company", ticker(t)), os.Getenv("PATH"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,19 +157,17 @@ func open(t *testing.T, a agents.Agent, getenv func(string) string) {
 
 func TestOpenInTheSameSession(t *testing.T) {
 	seen := filepath.Join(t.TempDir(), "seen")
-	fakes(t, `{ for w in "$@"; do echo "$w"; done; echo "$MARKETPRED_DB"; echo "$PATH"; } > '`+seen+`.part'; mv '`+seen+`.part' '`+seen+`'; sleep 60`)
+	fakes(t, `{ for w in "$@"; do echo "$w"; done; echo "$MARKETPRED_DB"; marketpred; } > '`+seen+`.part'; mv '`+seen+`.part' '`+seen+`'; sleep 60`)
 	getenv, tmux := server(t)
-	open(t, agents.All()[0], getenv)
+	s, plugin := setup(t)
+	open(t, agents.All()[0], s, getenv)
 
 	got := strings.Split(eventually(t, func() (string, bool) {
 		text, err := os.ReadFile(seen)
 		return string(text), err == nil
 	}), "\n")
-	if want := []string{"--plugin-dir", "/data/plugin", "/marketpred:analyse-company AAPL", "/data/m.db"}; !slices.Equal(got[:4], want) {
-		t.Errorf("the agent saw %q, want %q", got[:4], want)
-	}
-	if !strings.HasPrefix(got[4], "/opt/market pred:") {
-		t.Errorf("the agent's search path is %q", got[4])
+	if want := []string{"--plugin-dir", plugin, "/marketpred:analyse-company AAPL", "/data/m.db;", "this one", ""}; !slices.Equal(got, want) {
+		t.Errorf("the agent saw %q, want %q", got, want)
 	}
 	if names := tmux("list-windows", "-t", "mine", "-F", "#{window_name}"); !strings.Contains(names, "analyse-company") {
 		t.Errorf("the session's windows are %q", names)
@@ -157,9 +175,10 @@ func TestOpenInTheSameSession(t *testing.T) {
 }
 
 func TestFailureStaysOnScreen(t *testing.T) {
-	fakes(t, "sleep 0.3; echo please log in; exit 1")
+	fakes(t, "echo please log in; exit 1")
 	getenv, tmux := server(t)
-	open(t, agents.All()[1], getenv)
+	s, _ := setup(t)
+	open(t, agents.All()[1], s, getenv)
 	eventually(t, func() (string, bool) {
 		text := tmux("capture-pane", "-p", "-t", "mine:analyse-company")
 		return text, strings.Contains(text, "please log in") &&

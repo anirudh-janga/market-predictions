@@ -39,25 +39,34 @@ func (t Tmux) Open(ctx context.Context, r Run) error {
 	if err != nil {
 		return fmt.Errorf("find the tmux window: %w", err)
 	}
-	args := []string{"new-window", "-a", "-t", here, "-n", r.name, "-P", "-F", "#{window_id}"}
+	args := []string{"new-window", "-a", "-t", here, "-n", r.name}
 	for _, s := range r.settings {
-		args = append(args, "-e", s)
+		args = append(args, "-e", literal(s))
 	}
+	args = append(args, "--")
+	for _, w := range r.words {
+		args = append(args, literal(w))
+	}
+	args = append(args,
+		// In the same call, so that they hold before the command can end.
+		";", "set-option", "-w", "remain-on-exit", "failed",
+		// The usual line would push the message off the screen. Before tmux 3.3 it stays.
+		";", "set-option", "-w", "-q", "remain-on-exit-format", "",
+	)
 	// tmux gives the window the search path of the command that opens it, whatever -e says.
 	t.path = r.path
-	window, err := t.run(ctx, append(append(args, "--"), r.words...)...)
-	if err != nil {
+	if _, err := t.run(ctx, args...); err != nil {
 		return fmt.Errorf("open a tmux window: %w", err)
 	}
-	for option, value := range map[string]string{
-		"remain-on-exit":        "failed",
-		"remain-on-exit-format": "", // the usual line would push the message off the screen
-	} {
-		if _, err := t.run(ctx, "set-option", "-w", "-t", window, option, value); err != nil {
-			return fmt.Errorf("the agent ended at once: %w", err)
-		}
-	}
 	return nil
+}
+
+// literal keeps tmux from taking a semicolon at the end of a word as the end of a command.
+func literal(word string) string {
+	if start, ok := strings.CutSuffix(word, ";"); ok {
+		return start + `\;`
+	}
+	return word
 }
 
 // run passes the words on as they are. With more than one word after "--", tmux does not

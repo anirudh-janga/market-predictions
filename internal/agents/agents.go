@@ -43,16 +43,9 @@ func All() []Agent {
 		{name: "Claude Code", program: "claude", start: claude},
 		{name: "OpenCode", program: "opencode", start: openCode},
 		{name: "Antigravity", program: "agy", start: antigravity, needs: func(s Setup) string {
-			return "Install the plugin once: agy plugin install " + s.Plugin
+			return "Install the plugin once: agy plugin install " + s.plugin
 		}},
 	}
-}
-
-// Setup says where the agent finds the program and its data.
-type Setup struct {
-	Program  string // path of marketpred
-	Database string // path of the database
-	Plugin   string // directory of the unpacked plugin
 }
 
 // Task is a skill to follow, for some companies or for all.
@@ -90,7 +83,7 @@ func (t Task) after(text string) string {
 
 // claude loads the plugin for this session only, which needs no installation.
 func claude(s Setup, t Task) (words, settings []string, err error) {
-	return []string{"--plugin-dir", s.Plugin, t.after("/marketpred:" + t.skill)}, nil, nil
+	return []string{"--plugin-dir", s.plugin, t.after("/marketpred:" + t.skill)}, nil, nil
 }
 
 // openCode gets the skills and the server in a variable, which it adds to the user's own
@@ -98,9 +91,9 @@ func claude(s Setup, t Task) (words, settings []string, err error) {
 func openCode(s Setup, t Task) (words, settings []string, err error) {
 	config, err := json.Marshal(map[string]any{
 		"mcp": map[string]any{"marketpred": map[string]any{
-			"type": "local", "command": []string{s.Program, "mcp"},
+			"type": "local", "command": []string{s.program, "mcp"},
 		}},
-		"skills": map[string]any{"paths": []string{filepath.Join(s.Plugin, "skills")}},
+		"skills": map[string]any{"paths": []string{filepath.Join(s.plugin, "skills")}},
 	})
 	return []string{"--prompt", t.after("Use the skill " + t.skill + ".")},
 		[]string{"OPENCODE_CONFIG_CONTENT=" + string(config)}, err
@@ -131,10 +124,10 @@ func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 	}
 	return Run{
 		name:     t.skill,
-		settings: append(settings, "MARKETPRED_DB="+s.Database),
+		settings: append(settings, "MARKETPRED_DB="+s.database),
 		words:    append([]string{program}, words...),
-		// The plugin starts marketpred by name. The window must find this one first.
-		path: filepath.Dir(s.Program) + string(filepath.ListSeparator) + searchPath,
+		// The plugin starts marketpred by name. The window must find the link to this one first.
+		path: s.bin + string(filepath.ListSeparator) + searchPath,
 	}, nil
 }
 
