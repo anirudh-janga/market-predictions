@@ -43,35 +43,44 @@ def volatility(given: VolatilityInput) -> VolatilityOutput:
     for months in given.months:
         within(months, 1, 600, "each number of months")
     fit = _fit(returns)
-    persistence = _persistence(fit)
-    if not _usable(fit):
-        past = float(returns.std(ddof=1))
-        return VolatilityOutput([past] * len(given.months), False, persistence)
+    if fit is None:
+        return VolatilityOutput([float(returns.std(ddof=1))] * len(given.months), False, 0.0)
     variance = fit.forecast(horizon=max(given.months)).variance.to_numpy()[-1]
     expected = [math.sqrt(variance[:months].mean()) / PERCENT for months in given.months]
-    return VolatilityOutput(expected, True, persistence)
+    return VolatilityOutput(expected, True, _persistence(fit))
 
 
 PERCENT = 100
 """The model is fitted to returns in percent, because its search fails on very small numbers."""
 
 
-def _fit(returns: Vector) -> ARCHModelResult:
-    """Fit with one lag of each term, a constant mean and Student-t errors."""
+HIGHEST_PERSISTENCE = 1 - 1e-6
+"""The search stops at a persistence of 1, give or take rounding, if volatility never settles."""
+
+
+def _fit(returns: Vector) -> ARCHModelResult | None:
+    """Fit with one lag of each term, a constant mean and Student-t errors.
+
+    Returns None if the search fails or finds a volatility that never settles.
+    """
     model = arch_model(returns * PERCENT, mean="constant", vol="garch", p=1, o=1, q=1, dist="t", rescale=False)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)  # the result says so too
-        return model.fit(disp="off", show_warning=False)
+        try:
+            fit = model.fit(disp="off", show_warning=False)
+        except (ArithmeticError, ValueError, np.linalg.LinAlgError):
+            return None
+    settles = np.all(np.isfinite(fit.params)) and _persistence(fit) < HIGHEST_PERSISTENCE
+    return fit if fit.convergence_flag == 0 and settles else None
 
 
-def _persistence(fit: ARCHModelResult) -> float:
-    """Return the share of a shock to the variance that remains after a month."""
+def _persistence(fit: ARCHModelResult, negative: float = 0.5) -> float:
+    """Return the share of a shock to the variance that remains after a month.
+
+    `negative` is the share of the squared shocks that comes from falls.
+    """
     p = fit.params
-    return float(p["alpha[1]"] + p["gamma[1]"] / 2 + p["beta[1]"])
-
-
-def _usable(fit: ARCHModelResult) -> bool:
-    return fit.convergence_flag == 0 and _persistence(fit) < 1
+    return float(p["alpha[1]"] + p["gamma[1]"] * negative + p["beta[1]"])
 
 
 @dataclass(frozen=True)
@@ -128,8 +137,10 @@ def simulation(given: SimulationInput) -> SimulationOutput:
     within(given.seed, 0, 2**63 - 1, "seed")
     rng = np.random.default_rng(given.seed)
     fit = _fit(returns) if len(returns) >= FEWEST_RETURNS else None
-    changing = fit is not None and _usable(fit)
-    draws = _plain_shocks(returns, given, rng) if fit is None or not changing else _scaled_shocks(fit, given, rng)
+    draws = None if fit is None else _scaled_shocks(fit, given, rng)
+    changing = draws is not None
+    if draws is None:
+        draws = _plain_shocks(returns, given, rng)
 
     logs = np.cumsum(given.growth + draws, axis=1)
     highest = np.maximum(np.maximum.accumulate(logs, axis=1), 0)
@@ -145,10 +156,13 @@ def _plain_shocks(returns: Vector, given: SimulationInput, rng: np.random.Genera
     return drawn
 
 
-def _scaled_shocks(fit: ARCHModelResult, given: SimulationInput, rng: np.random.Generator) -> Vector:
+def _scaled_shocks(fit: ARCHModelResult, given: SimulationInput, rng: np.random.Generator) -> Vector | None:
+    """Return shocks in turn, or None if the volatility of these past shocks would grow for ever."""
     p = fit.params
     past = np.asarray(fit.resid / fit.conditional_volatility)
     past = (past - past.mean()) / past.std()
+    if _persistence(fit, negative=float(np.mean(past**2 * (past < 0)))) >= HIGHEST_PERSISTENCE:
+        return None
     drawn = rng.choice(past, size=(given.paths, given.months))
     shock = np.full(given.paths, float(np.asarray(fit.resid)[-1]))
     variance = np.full(given.paths, float(np.asarray(fit.conditional_volatility)[-1]) ** 2)

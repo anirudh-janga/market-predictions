@@ -35,10 +35,34 @@ def test_volatility_is_recovered() -> None:
     assert np.mean(np.abs(misses)) < 0.08
 
 
-def test_trends_in_volatility_do_not_break_it() -> None:
-    rng = np.random.default_rng(1)
-    got = volatility.volatility(VolatilityInput((rng.normal(size=150) * np.linspace(0.001, 0.2, 150)).tolist(), [12]))
-    assert got.expected[0] > 0
+def rising(seed: int) -> list[float]:
+    """Return 150 months in which volatility only rises, so that no average exists."""
+    values: list[float] = (np.random.default_rng(seed).normal(size=150) * np.linspace(0.001, 0.2, 150)).tolist()
+    return values
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_volatility_that_never_settles_is_a_failed_fit(seed: int) -> None:
+    got = volatility.volatility(VolatilityInput(rising(seed), [12, 60]))
+    assert not got.fitted
+    assert got.expected == [pytest.approx(np.std(rising(seed), ddof=1))] * 2
+
+
+def test_failures_of_the_search_are_failed_fits(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: object, **__: object) -> None:
+        raise np.linalg.LinAlgError("singular")
+
+    monkeypatch.setattr("arch.univariate.base.ARCHModel.fit", fail)
+    assert not volatility.volatility(VolatilityInput(rising(0), [12])).fitted
+    assert not simulate(rising(0)).changing_volatility
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_long_simulations_of_skewed_returns_stay_finite(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    skewed = 0.02 - 0.03 * rng.exponential(size=240) * np.exp(np.cumsum(rng.normal(size=240)) / 8)
+    got = simulate(skewed.tolist(), months=600, paths=2000)
+    assert math.isfinite(got.bands[-1].high)
 
 
 def simulate(returns: list[float], **change: float) -> SimulationOutput:
