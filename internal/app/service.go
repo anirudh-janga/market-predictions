@@ -32,6 +32,8 @@ type Store interface {
 	SaveCalculation(ctx context.Context, c domain.Calculation) error
 	Calculation(ctx context.Context, key string) (domain.Calculation, error)
 	Calculations(ctx context.Context, subject string) ([]domain.Calculation, error)
+	SaveNote(ctx context.Context, n domain.Note) (bool, error)
+	Notes(ctx context.Context, subject string) ([]domain.Note, error)
 }
 
 // Registry publishes company accounts.

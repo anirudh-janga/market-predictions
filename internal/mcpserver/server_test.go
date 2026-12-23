@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -47,6 +49,27 @@ func (service) Review(context.Context) (app.Review, error) {
 	}}, nil
 }
 
+func (service) Kinds() []app.Kind { return []app.Kind{{Name: "returns", Title: "Average return"}} }
+func (service) CalculateAll(_ context.Context, subject string, _ ...string) (done []app.Calculation, failed []string) {
+	if subject == "NONE" {
+		return nil, []string{"follow it first"}
+	}
+	return []app.Calculation{{
+		Notice: app.Notice, Title: "Average return", Subject: subject, Evidence: "describes the past",
+		Lines: []app.Line{{Label: "Average", Text: "7.5% a year"}}, Figures: map[string]any{"mean": 0.006},
+	}}, []string{"chaos: too few months"}
+}
+func (s service) Calculations(ctx context.Context, subject string) ([]app.Calculation, error) {
+	done, _ := s.CalculateAll(ctx, subject)
+	return done, nil
+}
+func (service) AddNote(_ context.Context, _, _, source string) (bool, error) {
+	return source != "", nil
+}
+func (service) Notes(_ context.Context, subject string) ([]app.Note, error) {
+	return []app.Note{{Subject: subject, Made: "2026-06-30", Source: "https://example.com", Text: "Sales grew.\nCosts too."}}, nil
+}
+
 func connect(t *testing.T, s mcpserver.Service) *mcp.ClientSession {
 	t.Helper()
 	return connectUntil(context.Background(), t, s)
@@ -86,6 +109,10 @@ func call(t *testing.T, c *mcp.ClientSession, tool string, args map[string]any) 
 
 func TestEveryToolAnswers(t *testing.T) {
 	c := connect(t, service{})
+	file := filepath.Join(t.TempDir(), "prices.csv")
+	if err := os.WriteFile(file, []byte("date,close\n2026-01-02,5\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for tool, test := range map[string]struct {
 		args map[string]any
 		want string
@@ -97,14 +124,33 @@ func TestEveryToolAnswers(t *testing.T) {
 		"compare_companies": {map[string]any{"tickers": []string{"A", "B"}}, app.Notice},
 		"show_evidence":     {nil, "-0.25"},
 		"review_forecasts":  {nil, app.Notice},
+
+		"import_prices_file": {map[string]any{"ticker": "EXM", "path": file}, "changed"},
+		"list_calculations":  {map[string]any{"subject": "EXM"}, "available"},
+		"run_calculations":   {map[string]any{"subject": "EXM"}, "too few months"},
+		"add_note":           {map[string]any{"subject": "EXM", "text": "x", "source": "https://example.com"}, "added"},
+		"list_notes":         {map[string]any{"subject": "EXM"}, "Sales grew"},
 	} {
 		if text, failed := call(t, c, tool, test.args); failed || !strings.Contains(text, test.want) {
 			t.Errorf("%s: failed = %v, answer %s; want it to contain %q", tool, failed, text, test.want)
 		}
 	}
 	listed, err := c.ListTools(context.Background(), nil)
-	if err != nil || len(listed.Tools) != 7 {
-		t.Errorf("got %d tools, %v; want 7", len(listed.Tools), err)
+	if err != nil || len(listed.Tools) != 12 {
+		t.Errorf("got %d tools, %v; want 12", len(listed.Tools), err)
+	}
+}
+
+func TestOnlyPriceFilesAreRead(t *testing.T) {
+	c, dir := connect(t, service{}), t.TempDir()
+	folder := filepath.Join(dir, "folder.csv")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/etc/passwd", folder, filepath.Join(dir, "missing.csv")} {
+		if text, failed := call(t, c, "import_prices_file", map[string]any{"ticker": "EXM", "path": path}); !failed {
+			t.Errorf("%s was read: %s", path, text)
+		}
 	}
 }
 
