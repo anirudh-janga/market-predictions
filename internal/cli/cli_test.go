@@ -1,0 +1,117 @@
+package cli_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/cli"
+)
+
+// service answers with fixed results.
+type service struct{ down bool }
+
+func (service) Follow(_ context.Context, ticker, cik string) (app.Company, error) {
+	return app.Company{Ticker: ticker, Name: "Example Corp", CIK: cik}, nil
+}
+func (service) Companies(context.Context) ([]app.Company, error) {
+	return []app.Company{{Ticker: "EXM", Name: "Example Corp", CIK: "42"}}, nil
+}
+func (s service) Refresh(context.Context) ([]app.Refreshed, error) {
+	if s.down {
+		return []app.Refreshed{{Dataset: "EXM prices", Error: "no answer"}}, errors.New("nothing could be refreshed")
+	}
+	return []app.Refreshed{{Dataset: "EXM prices", Added: 3}}, nil
+}
+func (service) ImportPrices(_ context.Context, _ string, csv io.Reader) (int, error) {
+	text, err := io.ReadAll(csv)
+	return strings.Count(string(text), "\n"), err
+}
+func (service) Analyse(_ context.Context, ticker string) (app.Analysis, error) {
+	return app.Analysis{
+		Notice: app.Notice, Company: app.Company{Ticker: ticker, Name: "Example Corp"}, Price: 12.5, MarketValue: 2.5e9,
+		Lean:     app.Lean{Summary: "neutral: no model here has shown that it can tell"},
+		Outlooks: []app.Outlook{{Years: 5, Return: 0.05, Low: -0.1, High: 0.2, Level: 0.8, Gains: 0.7, BeatsMarket: 0.45}},
+		Reasons:  []app.Reason{{Model: "value", Side: "for", Finding: "cheap", Grades: []app.Grade{{Years: 1, Grade: "D"}, {Years: 3, Grade: "D"}, {Years: 5, Grade: "C"}}}},
+		Caveats:  []string{"mind this"},
+	}, nil
+}
+func (s service) Compare(ctx context.Context, tickers ...string) (app.Comparison, error) {
+	a, err := s.Analyse(ctx, "EXM")
+	return app.Comparison{Notice: app.Notice, Basis: "chance", Companies: []app.Analysis{a}, Failed: tickers}, err
+}
+func (service) Evidence() app.Evidence {
+	return app.Evidence{Notice: app.Notice, Summary: "0 of 45 tests support a model."}
+}
+func (service) Review(context.Context) (app.Review, error) {
+	return app.Review{Notice: app.Notice, Judged: 2, Inside: 1, NoPrice: 1}, nil
+}
+
+func run(t *testing.T, s service, args ...string) (string, error) {
+	t.Helper()
+	var out strings.Builder
+	root := cli.New(s)
+	root.SetOut(&out)
+	root.SetArgs(args)
+	err := root.ExecuteContext(context.Background())
+	return out.String(), err
+}
+
+func TestResultsBeginWithTheNotice(t *testing.T) {
+	for _, args := range [][]string{{"analyse", "EXM"}, {"compare"}, {"evidence"}, {"review"}, {"help"}} {
+		out, err := run(t, service{}, args...)
+		if err != nil || !strings.HasPrefix(out, app.Notice) {
+			t.Errorf("%v: %v, output begins %.80q", args, err, out)
+		}
+	}
+}
+
+func TestAnalysisText(t *testing.T) {
+	out, err := run(t, service{}, "analyze", "EXM")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"$2.5 billion", "──●──", "-10.0% to +20.0%", "45%", "D/D/C", "mind this", "no model here"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the text lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestJSON(t *testing.T) {
+	for _, args := range [][]string{
+		{"follow", "EXM", "--cik", "42"}, {"companies"}, {"refresh"}, {"analyse", "EXM"},
+		{"compare", "EXM"}, {"evidence"}, {"review"},
+	} {
+		out, err := run(t, service{}, append(args, "--json")...)
+		if err != nil || !json.Valid([]byte(out)) {
+			t.Errorf("%v: %v, output %.80q", args, err, out)
+		}
+	}
+}
+
+func TestFailedRefreshShowsWhyAndFails(t *testing.T) {
+	out, err := run(t, service{down: true}, "refresh")
+	if err == nil || !strings.Contains(out, "no answer") {
+		t.Errorf("error %v, output %q", err, out)
+	}
+}
+
+func TestImportPrices(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "prices.csv")
+	if err := os.WriteFile(file, []byte("date,close\n2026-01-02,5\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(t, service{}, "import-prices", "EXM", file); err != nil || !strings.Contains(out, "2 prices") {
+		t.Errorf("%v, %q", err, out)
+	}
+	if _, err := run(t, service{}, "import-prices", "EXM", file+".missing"); err == nil {
+		t.Error("a missing file was accepted")
+	}
+}
