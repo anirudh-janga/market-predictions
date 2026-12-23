@@ -5,6 +5,7 @@ import json
 import math
 from dataclasses import dataclass
 
+import numpy as np
 import pytest
 
 from marketmath import protocol
@@ -45,6 +46,11 @@ def test_decode_builds_nested_values() -> None:
 def test_decode_refuses(change: dict[str, object], message: str) -> None:
     with pytest.raises(protocol.InputError, match=message):
         protocol.decode(Shape, GOOD | change)
+
+
+def test_results_that_json_cannot_hold_become_errors() -> None:
+    for value in (np.int64(1), np.zeros(2), math.nan):
+        assert json.loads(protocol.encode({"id": 1, "output": value}))["error"]["kind"] == "internal"
 
 
 def test_serve_answers_every_line(monkeypatch: pytest.MonkeyPatch) -> None:

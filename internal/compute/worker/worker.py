@@ -5,9 +5,13 @@
 """Calculations for marketpred: one JSON request per line in, one JSON response per line out."""
 
 import os
+import signal
 import sys
 
-from marketmath import describe, protocol  # importing a module registers its calculations
+# An interrupt at the terminal reaches this process too. The Go program decides when it stops.
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+from marketmath import describe, protocol  # importing registers calculations
 
 __all__ = ["describe"]
 

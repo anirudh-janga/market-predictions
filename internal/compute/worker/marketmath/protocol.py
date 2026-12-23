@@ -103,11 +103,11 @@ def answer(line: str) -> dict[str, Any]:
 
 
 def encode(response: dict[str, Any]) -> str:
-    """Write a response on one line. Numbers that are not finite become an error."""
+    """Write a response on one line. What JSON cannot hold, such as NaN, becomes an error."""
     try:
         return json.dumps(response, allow_nan=False)
-    except ValueError:
-        error = {"kind": "internal", "message": "the result is not finite"}
+    except (TypeError, ValueError) as e:
+        error = {"kind": "internal", "message": f"the result cannot be sent: {e}"}
         return json.dumps({"id": response["id"], "error": error})
 
 

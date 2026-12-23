@@ -12,6 +12,7 @@ import (
 	"io"
 	"os/exec"
 	"sync"
+	"time"
 )
 
 // ErrInput means that the worker refused the input of a calculation.
@@ -20,13 +21,18 @@ var ErrInput = errors.New("invalid input")
 // ErrUnavailable means that no worker can be started on this computer.
 var ErrUnavailable = errors.New("calculations are not available")
 
+// ErrClosed means that the client was closed before or during the calculation.
+var ErrClosed = errors.New("calculations have ended")
+
 const protocolVersion = 1
 
 // Client starts the worker when it is first needed, and again after it failed. It is safe
 // for concurrent use; calculations run one after the other.
 type Client struct {
-	mu      sync.Mutex
 	command Command
+	close   func()
+	closed  <-chan struct{}
+	turn    chan struct{} // holds a token while a calculation runs, which guards the rest
 	worker  *worker
 	calls   int
 }
@@ -35,12 +41,20 @@ type Client struct {
 type Command func(context.Context) (*exec.Cmd, error)
 
 // NewClient returns a client for the worker that the command starts.
-func NewClient(command Command) *Client { return &Client{command: command} }
+func NewClient(command Command) *Client {
+	closed := make(chan struct{})
+	return &Client{
+		command: command, turn: make(chan struct{}, 1),
+		closed: closed, close: sync.OnceFunc(func() { close(closed) }),
+	}
+}
 
-// Close stops the worker.
+// Close ends the calculation that is running, if any, and stops the worker. Later calls
+// are refused.
 func (c *Client) Close() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.close()
+	c.turn <- struct{}{}
+	defer func() { <-c.turn }()
 	c.stop()
 }
 
@@ -74,29 +88,37 @@ func call[Out any](ctx context.Context, c *Client, op string, input any) (Out, e
 	if err != nil {
 		return out, fmt.Errorf("calculate %s: %w", op, err)
 	}
-	if err := decodeStrictly(raw, &out); err != nil {
+	if err := decode(raw, &out); err != nil {
 		return out, fmt.Errorf("calculate %s: read output: %w", op, err)
 	}
 	return out, nil
 }
 
 func (c *Client) roundTrip(ctx context.Context, op string, input any) (json.RawMessage, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	select {
+	case c.turn <- struct{}{}:
+		defer func() { <-c.turn }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-c.closed:
+		return nil, ErrClosed
+	}
+	go func() {
+		select {
+		case <-c.closed:
+			cancel(ErrClosed)
+		case <-ctx.Done():
+		}
+	}()
 	c.calls++
 	line, err := json.Marshal(request{protocolVersion, c.calls, op, input})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInput, err)
 	}
-	if err := c.start(ctx); err != nil {
-		return nil, err
-	}
-	answer, err := c.worker.ask(ctx, append(line, '\n'))
-	if err == nil && answer.ID != c.calls {
-		err = fmt.Errorf("the worker answered request %d instead of %d", answer.ID, c.calls)
-	}
+	answer, err := c.ask(ctx, append(line, '\n'))
 	if err != nil {
-		c.stop() // what it would say next cannot be trusted
 		return nil, err
 	}
 	switch {
@@ -107,6 +129,34 @@ func (c *Client) roundTrip(ctx context.Context, op string, input any) (json.RawM
 	default:
 		return nil, errors.New(answer.Error.Message)
 	}
+}
+
+// ask starts the worker if needed and asks it. A worker that has answered before may have
+// been stopped from outside since, so the request is then repeated once with a new one.
+func (c *Client) ask(ctx context.Context, line []byte) (response, error) {
+	reused := c.worker != nil
+	answer, err := c.askOnce(ctx, line)
+	if reused && errors.Is(err, errStopped) {
+		return c.askOnce(ctx, line)
+	}
+	return answer, err
+}
+
+func (c *Client) askOnce(ctx context.Context, line []byte) (response, error) {
+	if ctx.Err() != nil {
+		return response{}, context.Cause(ctx)
+	}
+	if err := c.start(ctx); err != nil {
+		return response{}, err
+	}
+	answer, err := c.worker.ask(ctx, line)
+	if err == nil && answer.ID != c.calls {
+		err = fmt.Errorf("the worker answered request %d instead of %d", answer.ID, c.calls)
+	}
+	if err != nil {
+		c.stop() // what it would say next cannot be trusted
+	}
+	return answer, err
 }
 
 func (c *Client) start(ctx context.Context) error {
@@ -121,11 +171,15 @@ func (c *Client) start(ctx context.Context) error {
 	return err
 }
 
+// errStopped means that the process ended instead of answering.
+var errStopped = errors.New("the worker stopped")
+
 // worker is a running process.
 type worker struct {
 	cmd     *exec.Cmd
 	in      io.WriteCloser
-	out     *bufio.Reader
+	out     io.ReadCloser
+	lines   *bufio.Reader
 	message *tail
 }
 
@@ -138,8 +192,9 @@ func startWorker(cmd *exec.Cmd) (*worker, error) {
 	if err != nil {
 		return nil, err
 	}
-	w := &worker{cmd: cmd, in: in, out: bufio.NewReader(out), message: &tail{}}
+	w := &worker{cmd: cmd, in: in, out: out, lines: bufio.NewReader(out), message: &tail{}}
 	cmd.Stderr = w.message
+	cmd.WaitDelay = time.Second // do not wait longer for processes that the worker started
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
@@ -148,24 +203,30 @@ func startWorker(cmd *exec.Cmd) (*worker, error) {
 
 // ask sends a request and waits for the response. Ending the context ends the process.
 func (w *worker) ask(ctx context.Context, line []byte) (response, error) {
-	defer context.AfterFunc(ctx, func() { _ = w.cmd.Process.Kill() })()
+	defer context.AfterFunc(ctx, w.kill)()
 	_, writeErr := w.in.Write(line)
-	answer, err := w.out.ReadBytes('\n')
+	answer, err := w.lines.ReadBytes('\n')
 	if ctx.Err() != nil {
-		return response{}, ctx.Err()
+		return response{}, context.Cause(ctx)
 	}
 	if err := errors.Join(writeErr, err); err != nil {
 		w.stop() // its last words are complete only once it has ended
-		return response{}, fmt.Errorf("the worker stopped: %w\n%s", err, w.message)
+		return response{}, fmt.Errorf("%w: %w\n%s", errStopped, err, w.message)
 	}
 	var out response
 	return out, json.Unmarshal(answer, &out)
 }
 
-// stop ends the process. It may be repeated.
+// kill ends the process, and the wait for its answer even if a child holds the output open.
+func (w *worker) kill() {
+	_ = w.cmd.Process.Kill()
+	_ = w.out.Close()
+}
+
+// stop ends the process and waits for that. It may be repeated.
 func (w *worker) stop() {
 	_ = w.in.Close()
-	_ = w.cmd.Process.Kill()
+	w.kill()
 	_ = w.cmd.Wait()
 }
 

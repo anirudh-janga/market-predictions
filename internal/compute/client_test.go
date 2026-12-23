@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"math"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +74,9 @@ func TestUnexpectedAnswers(t *testing.T) {
 		"wrong id":     `{"id": 99, "output": {}}`,
 		"extra field":  `{"id": 1, "output": {"surprise": 1}}`,
 		"no output":    `{"id": 1}`,
+		"null output":  `{"id": 1, "output": null}`,
+		"lacks field":  `{"id": 1, "output": {"packages": []}}`,
+		"lacks nested": `{"id": 1, "output": {"packages": [], "operations": [{"name": "x", "input": ""}]}}`,
 		"worker error": `{"id": 1, "error": {"kind": "internal", "message": "boom"}}`,
 	} {
 		c := shell(t, "read line; echo '"+line+"'; read line")
@@ -81,16 +86,126 @@ func TestUnexpectedAnswers(t *testing.T) {
 	}
 }
 
+// patience is longer than any test should take, and shorter than the workers sleep.
+const patience = 10 * time.Second
+
 func TestInterruptStopsTheWorker(t *testing.T) {
-	c := shell(t, "exec sleep 60")
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	for name, script := range map[string]string{
+		"the worker is busy":  "exec sleep 60",
+		"its child is busy":   "sleep 60; true",
+		"it was asked before": `read line; echo '{"id": 1, "output": {"packages": [], "operations": []}}'; exec sleep 60`,
+	} {
+		c := shell(t, script)
+		if strings.Contains(script, "echo") {
+			if _, err := c.Describe(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		start := time.Now()
+		if _, err := c.Describe(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("%s: got %v, want DeadlineExceeded", name, err)
+		}
+		cancel()
+		if waited := time.Since(start); waited > patience {
+			t.Errorf("%s: stopping took %v", name, waited)
+		}
+	}
+}
+
+func TestWaitingForATurnCanBeInterrupted(t *testing.T) {
+	c := realWorker(t)
+	if _, err := c.Describe(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	running := c.worker
+	c.turn <- struct{}{} // another calculation is running
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	start := time.Now()
 	if _, err := c.Describe(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("got %v, want DeadlineExceeded", err)
 	}
-	if waited := time.Since(start); waited > 10*time.Second {
-		t.Errorf("stopping took %v", waited)
+	<-c.turn
+	if _, err := c.Describe(context.Background()); err != nil || c.worker != running {
+		t.Errorf("giving up a turn disturbed the worker: %v", err)
+	}
+}
+
+func TestCloseEndsWhatIsRunning(t *testing.T) {
+	c := shell(t, "exec sleep 60")
+	done := make(chan error)
+	go func() {
+		_, err := c.Describe(context.Background())
+		done <- err
+	}()
+	for len(c.turn) == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	c.Close()
+	if err := <-done; !errors.Is(err, ErrClosed) {
+		t.Errorf("the running call got %v, want ErrClosed", err)
+	}
+	if _, err := c.Describe(context.Background()); !errors.Is(err, ErrClosed) {
+		t.Errorf("a later call got %v, want ErrClosed", err)
+	}
+}
+
+func TestWorkerKilledWhileIdleIsReplaced(t *testing.T) {
+	c, ctx := realWorker(t), context.Background()
+	if _, err := c.Describe(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.worker.cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Describe(ctx); err != nil {
+		t.Errorf("the next call failed: %v", err)
+	}
+}
+
+func TestDamagedScriptsAreRepaired(t *testing.T) {
+	dir := t.TempDir()
+	script, err := unpack(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.Remove(filepath.Join(filepath.Dir(script), "marketmath", "protocol.py")), os.WriteFile(script, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	c := NewClient(Python(dir, ""))
+	t.Cleanup(c.Close)
+	if _, err := c.Describe(context.Background()); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestEnvironment(t *testing.T) {
+	t.Setenv("MARKETPRED_SEC_CONTACT", "someone")
+	t.Setenv("PYTHONPATH", "/elsewhere")
+	for _, entry := range environment() {
+		if strings.HasPrefix(entry, "MARKETPRED_SEC_CONTACT=") || strings.HasPrefix(entry, "PYTHONPATH=") {
+			t.Errorf("the worker is given %s", entry)
+		}
+	}
+}
+
+func TestInterruptedInstallIsNotUnavailable(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := output(ctx, "sleep", "60"); !errors.Is(err, context.Canceled) || errors.Is(err, ErrUnavailable) {
+		t.Errorf("got %v, want Canceled only", err)
+	}
+}
+
+func TestPythonWithoutPackages(t *testing.T) {
+	python := filepath.Join(t.TempDir(), "python")
+	script := "#!/bin/sh\necho 'the package scipy is missing' >&2\nexit 1\n"
+	if err := os.WriteFile(python, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := NewClient(Python(t.TempDir(), python)).Describe(context.Background())
+	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "scipy") {
+		t.Errorf("got %v, want ErrUnavailable naming scipy", err)
 	}
 }
 
