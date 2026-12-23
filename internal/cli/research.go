@@ -14,7 +14,7 @@ func (c *commands) calculate() *cobra.Command {
 		Use:     "calculate SUBJECT [KIND...]",
 		Short:   "Run statistics, volatility, chaos measures and simulations",
 		Long:    "Run calculations on the stored returns of a followed company, or of us-market.\nThe kinds are returns, volatility, chaos and simulation; all run if none is named.\nThe first run needs uv or MARKETPRED_PYTHON. No forecast uses the results.",
-		Example: "  marketpred calculate us-market\n  marketpred calculate AAPL simulation",
+		Example: "  market calculate us-market\n  market calculate AAPL simulation",
 		Args:    cobra.MinimumNArgs(1),
 		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
 			done, failed := s.CalculateAll(cmd.Context(), args[0], args[1:]...)

@@ -16,10 +16,10 @@ and game theory, could be shown to predict long-term returns or risk. See
 
 ## Start
 
-    go install github.com/anirudh-janga/market-predictions/cmd/marketpred@latest
-    marketpred follow AAPL --cik 320193
-    marketpred refresh
-    marketpred
+    go install github.com/anirudh-janga/market-predictions/cmd/market@latest
+    market follow AAPL --cik 320193
+    market refresh
+    market
 
 The last command opens one screen with everything in a tree. Volatility, chaos measures and
 simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.

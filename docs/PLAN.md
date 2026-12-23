@@ -2,7 +2,7 @@
 
 ## What we are building
 
-One Go binary, `marketpred`, with three thin front ends over one service: a Bubble Tea
+One Go binary, `market`, with three thin front ends over one service: a Bubble Tea
 terminal app, a CLI with JSON output, and an MCP server over stdio. Two plugins (Claude
 Code and Antigravity CLI) register that server and add skills.
 

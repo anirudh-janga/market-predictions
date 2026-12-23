@@ -6,7 +6,7 @@
     {
       "name": "marketpred",
       "source": "./plugin",
-      "description": "Skills and an MCP server for the marketpred program. An experiment, not financial advice."
+      "description": "Skills and an MCP server for the market program. An experiment, not financial advice."
     }
   ]
 }

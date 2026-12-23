@@ -1,4 +1,4 @@
-// Command marketpred forecasts long-term company value, with the evidence.
+// Command market forecasts long-term company value, with the evidence.
 package main
 
 import (
@@ -33,7 +33,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "marketpred:", err)
+		fmt.Fprintln(os.Stderr, "market:", err)
 		os.Exit(1)
 	}
 }
@@ -83,7 +83,7 @@ func (p *program) interactive() *cobra.Command {
 		Use: "tui", Short: "Open the terminal interface; the same as giving no command at a terminal", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !atTerminal() {
-				return errors.New("the interface needs a terminal; see marketpred --help for commands that do not")
+				return errors.New("the interface needs a terminal; see market --help for commands that do not")
 			}
 			service, err := p.open(cmd.Context())
 			if err != nil {

@@ -41,7 +41,7 @@ type Opener func(context.Context) (Service, error)
 // front ends, are added beside them.
 func New(open Opener, extra ...*cobra.Command) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "marketpred",
+		Use:           "market",
 		Short:         "Long-term forecasts for listed companies, with their evidence",
 		Long:          app.Notice + "\n\nForecasts how listed companies may do over one, three and five years, and shows how\nlittle or much evidence stands behind each model.",
 		SilenceUsage:  true,
@@ -93,7 +93,7 @@ func (c *commands) follow() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "follow TICKER",
 		Short:   "Follow a company",
-		Example: "  marketpred follow AAPL --cik 320193",
+		Example: "  market follow AAPL --cik 320193",
 		Args:    cobra.ExactArgs(1),
 		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
 			company, err := s.Follow(cmd.Context(), args[0], cik)

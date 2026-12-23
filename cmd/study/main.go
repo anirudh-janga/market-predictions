@@ -1,5 +1,5 @@
 // Command study runs the registered studies. It is a tool for developers of this
-// repository; its results are saved in the source tree and ship inside marketpred.
+// repository; its results are saved in the source tree and ship inside the market program.
 //
 //	go run ./cmd/study refresh   # download the data
 //	go run ./cmd/study develop   # score the development window

@@ -157,7 +157,7 @@ func open(t *testing.T, a agents.Agent, s agents.Setup, getenv func(string) stri
 
 func TestOpenInTheSameSession(t *testing.T) {
 	seen := filepath.Join(t.TempDir(), "seen")
-	fakes(t, `{ for w in "$@"; do echo "$w"; done; echo "$MARKETPRED_DB"; marketpred; } > '`+seen+`.part'; mv '`+seen+`.part' '`+seen+`'; sleep 60`)
+	fakes(t, `{ for w in "$@"; do echo "$w"; done; echo "$MARKETPRED_DB"; market; } > '`+seen+`.part'; mv '`+seen+`.part' '`+seen+`'; sleep 60`)
 	getenv, tmux := server(t)
 	s, plugin := setup(t)
 	open(t, agents.All()[0], s, getenv)

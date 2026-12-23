@@ -10,15 +10,19 @@ fetches Python and its packages on first use. If you prefer your own Python 3.12
 numpy, scipy, statsmodels and arch, set `MARKETPRED_PYTHON` to its path. Forecasts work without
 either.
 
-    go install github.com/anirudh-janga/market-predictions/cmd/marketpred@latest
+    go install github.com/anirudh-janga/market-predictions/cmd/market@latest
 
 Make sure that the `bin` directory of `go env GOPATH` is in your `PATH`.
 
+The command used to be called `marketpred`. If you have that one, install `market` and delete the
+old file. The plugin, the settings and the data directory keep the old name, so your data stays.
+If you installed the plugin, update it, because it starts the program by name.
+
 ## First forecast
 
-    marketpred follow AAPL --cik 320193
-    marketpred refresh
-    marketpred analyse AAPL
+    market follow AAPL --cik 320193
+    market refresh
+    market analyse AAPL
 
 - The **SEC number** (CIK) is on the company's page at
   [sec.gov](https://www.sec.gov/search-filings). You can leave it out if you set
@@ -29,11 +33,11 @@ Make sure that the `bin` directory of `go env GOPATH` is in your `PATH`.
   A forecast needs at least two years of prices up to now, and one of the fair-value models
   needs five.
 
-      marketpred import-prices AAPL prices.csv
+      market import-prices AAPL prices.csv
 
 ## The interface
 
-`marketpred` without a command opens it. Everything is in one tree. Details of the selected item
+`market` without a command opens it. Everything is in one tree. Details of the selected item
 are beside it, or below it in a narrow window.
 
 | Key | Does |
@@ -55,9 +59,9 @@ an agent or another terminal stores appears within a few seconds.
 
 ## Calculations
 
-    marketpred calculate AAPL             # or us-market
-    marketpred calculate AAPL volatility  # one kind
-    marketpred notes AAPL                 # what agents noted, with sources
+    market calculate AAPL             # or us-market
+    market calculate AAPL volatility  # one kind
+    market notes AAPL                 # what agents noted, with sources
 
 The kinds are returns, volatility, chaos and simulation. They need ten,
 five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
@@ -65,9 +69,9 @@ shown to predict.
 
 ## Every day
 
-    marketpred refresh      # new accounts, prices and research data
-    marketpred compare      # a forecast for each company, kept for review
-    marketpred review       # past forecasts against what happened
+    market refresh      # new accounts, prices and research data
+    market compare      # a forecast for each company, kept for review
+    market review       # past forecasts against what happened
 
 The first forecast of each day is kept and can never be changed. The first verdict comes a
 year after the first forecast. Add `--json` to any command for use in scripts.
@@ -75,12 +79,12 @@ year after the first forecast. Add `--json` to any command for use in scripts.
 ## With an AI agent
 
 The plugin holds three skills: daily refresh, analyse a company, and explain the evidence. It
-starts `marketpred mcp`, whose tools fetch and import data, run calculations, and keep notes
+starts `market mcp`, whose tools fetch and import data, run calculations, and keep notes
 with their source. Everything lands in the same database.
 
 ### From the interface
 
-Start tmux, and `marketpred` inside it. Press `g`, open an agent, choose a job and press `r`. You
+Start tmux, and `market` inside it. Press `g`, open an agent, choose a job and press `r`. You
 see the command, and enter starts it in a new window of the same session. The window also gets
 settings that are not shown: where the database and Python are and, for OpenCode, the skills
 and the MCP server. The agent asks
@@ -100,7 +104,7 @@ for permission as it always does: no option to skip that is ever added.
 **OpenCode**, from a clone of this repository, in `opencode.json`
 
     {
-      "mcp": {"marketpred": {"type": "local", "command": ["marketpred", "mcp"]}},
+      "mcp": {"marketpred": {"type": "local", "command": ["market", "mcp"]}},
       "skills": {"paths": ["/path/to/market-predictions/plugin/skills"]}
     }
 
@@ -116,7 +120,7 @@ for permission as it always does: no option to skip that is ever added.
 | OpenCode | It lists the three skills and connects to the server | A whole job |
 | Antigravity | Nothing: written from its [documentation](https://antigravity.google/docs/build-plugins/) | Everything |
 
-Any other agent that speaks the Model Context Protocol can start `marketpred mcp`.
+Any other agent that speaks the Model Context Protocol can start `market mcp`.
 
 ## Reading a forecast
 
