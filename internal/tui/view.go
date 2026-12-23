@@ -85,8 +85,18 @@ func block(text string, width, height int) string {
 
 func (m Model) top() string { return m.wrap(noticeStyle, app.Notice) }
 
+// maxStatus is the most lines that an outcome may take from the tree.
+const maxStatus = 3
+
 func (m Model) bottom() string {
-	return m.wrap(lipgloss.NewStyle(), m.statusLine()) + "\n" + m.wrap(quietStyle, m.help())
+	lines := strings.Split(m.wrap(lipgloss.NewStyle(), m.statusLine()), "\n")
+	if len(lines) > maxStatus {
+		lines = append(lines[:maxStatus-1], "… in full under Problem")
+	}
+	if m.asking != nothing {
+		lines = append(lines, m.input.View())
+	}
+	return strings.Join(lines, "\n") + "\n" + m.wrap(quietStyle, m.help())
 }
 
 func (m Model) wrap(style lipgloss.Style, text string) string {
@@ -95,14 +105,13 @@ func (m Model) wrap(style lipgloss.Style, text string) string {
 
 func (m Model) statusLine() string {
 	var parts []string
-	if m.asking != nothing {
-		return m.input.View()
-	}
 	if m.doing != "" {
 		parts = append(parts, m.busy.View()+m.doing)
 	}
-	if m.status != "" {
-		parts = append(parts, m.status)
+	for _, text := range []string{m.hint, m.status} {
+		if text != "" {
+			parts = append(parts, text)
+		}
 	}
 	return strings.Join(parts, " · ")
 }

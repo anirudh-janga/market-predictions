@@ -21,6 +21,7 @@ type State struct {
 	Evidence     app.Evidence
 	Review       app.Review
 	Sources      []app.Refreshed // of the last update
+	Problem      string          // the last one, in full
 	Busy         map[string]bool // subjects being worked on; Data for the update
 }
 
@@ -52,7 +53,12 @@ type item struct {
 
 // Build arranges the state.
 func Build(s State) Outline {
-	return Outline{[]item{s.companies(), s.market(), s.evidence(), s.past(), s.data()}}
+	items := []item{s.companies(), s.market(), s.evidence(), s.past(), s.data()}
+	if s.Problem != "" {
+		first, _, _ := strings.Cut(s.Problem, "\n")
+		items = append(items, item{id: "problem", title: "Problem", status: tree.Failed, notes: []string{first}, detail: []string{s.Problem}})
+	}
+	return Outline{items}
 }
 
 // Nodes returns the items for the tree component.

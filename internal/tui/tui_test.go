@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/tui"
 )
 
@@ -22,6 +23,9 @@ type service struct {
 	calculated []app.Calculation
 	notes      []app.Note
 	imported   string
+	marks      domain.Changes
+	kept       []string // what forecasts were kept of
+	failure    string
 }
 
 func newService() *service {
@@ -42,8 +46,18 @@ func (s *service) ImportPrices(_ context.Context, ticker string, csv io.Reader) 
 	s.imported = ticker + " " + string(text)
 	return 9, err
 }
-func (*service) Compare(_ context.Context, tickers ...string) (app.Comparison, error) {
+func (s *service) Changes(context.Context) (domain.Changes, error) { return s.marks, nil }
+func (s *service) Compare(ctx context.Context, tickers ...string) (app.Comparison, error) {
+	s.kept = append(s.kept, strings.Join(tickers, " "))
+	return s.Preview(ctx, tickers...)
+}
+func (s *service) Preview(_ context.Context, tickers ...string) (app.Comparison, error) {
 	var out app.Comparison
+	if len(tickers) == 0 {
+		for _, c := range s.companies {
+			tickers = append(tickers, c.Ticker)
+		}
+	}
 	for _, t := range tickers {
 		if t != "EXM" {
 			out.Failed = append(out.Failed, app.Failure{Ticker: t, Reason: "no prices"})
@@ -61,7 +75,7 @@ func (*service) Kinds() []app.Kind {
 }
 func (s *service) CalculateAll(_ context.Context, subject string, kinds ...string) (done []app.Calculation, failed []string) {
 	if len(kinds) == 0 {
-		return nil, []string{"all of them failed"}
+		return nil, []string{"all of them failed" + s.failure}
 	}
 	s.calculated = append(s.calculated, app.Calculation{Kind: kinds[0], Subject: subject, Evidence: "describes the past"})
 	return s.calculated, nil
@@ -103,7 +117,7 @@ func open(t *testing.T) *screen {
 func (s *screen) send(msg tea.Msg) {
 	var cmd tea.Cmd
 	s.model, cmd = s.model.Update(msg)
-	if strings.Contains(s.text(), "enter confirm") {
+	if _, key := msg.(tea.KeyPressMsg); key && strings.Contains(s.text(), "enter confirm") {
 		return // the command only blinks the cursor
 	}
 	s.finish(cmd)
@@ -186,8 +200,8 @@ func TestFind(t *testing.T) {
 func TestFollow(t *testing.T) {
 	s := open(t)
 	s.press("a", "one two three", "enter")
-	s.shows("Type a ticker")
-	s.press("a", "qed 42") // q is a letter here, not quit
+	s.shows("Type a ticker", "one two three") // to be corrected
+	s.press("esc", "a", "qed 42")             // q is a letter here, not quit
 	s.shows("qed 42")
 	s.press("enter")
 	s.shows("Following New Corp", "Companies · 3")
@@ -200,6 +214,9 @@ func TestUpdate(t *testing.T) {
 	s := open(t)
 	s.press("u")
 	s.shows("Updated", "1 of 1 sources updated")
+	if len(s.service.kept) != 1 {
+		t.Errorf("forecasts were kept %d times, want once: after the update and not on opening", len(s.service.kept))
+	}
 }
 
 func TestImport(t *testing.T) {
@@ -237,26 +254,85 @@ func TestRunACalculation(t *testing.T) {
 	s.shows("Trust · describes the past")
 }
 
-func TestWhatAgentsStoreAppears(t *testing.T) {
+// watching returns an open screen and a function that lets the time to look pass.
+func watching(t *testing.T) (s *screen, look func()) {
+	t.Helper()
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok || len(batch) != 3 {
 		t.Fatal("opening does not start a timer")
 	}
 	s.finish(batch[0])
-	fake.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
-	due, cmd := s.model.Update(batch[2]())
-	s.model, _ = due.Update(cmd())
+	tick := batch[2]() // the timer runs once, but its message can be sent again
+	return s, func() {
+		due, cmd := s.model.Update(tick)
+		s.model, _ = due.Update(cmd())
+	}
+}
+
+func TestWhatAgentsStoreAppears(t *testing.T) {
+	s, look := watching(t)
+	s.service.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
+	s.service.marks.Any++
+	look()
 	s.press("/rates", "enter")
 	s.shows("Source · https://example.com")
+
+	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
+	s.service.marks = domain.Changes{Any: 2, Inputs: "more"}
+	look()
+	s.press("/late", "enter")
+	s.shows("bearish") // it was analysed
+	if len(s.service.kept) != 0 {
+		t.Error("looking kept a forecast")
+	}
+}
+
+func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
+	fake := newService()
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	batch, ok := s.model.Init()().(tea.BatchMsg)
+	if !ok {
+		t.Fatal("no batch")
+	}
+	s.finish(batch[0])
+	fake.marks.Any++
+	due, cmd := s.model.Update(batch[2]())
+	s.model = due
+	old := cmd() // read before the company is followed, shown after
+	s.press("a", "qed 42", "enter")
+	s.model, _ = s.model.Update(old)
+	s.shows("Companies · 3")
 }
 
 func TestOneWorkAtATime(t *testing.T) {
-	m := tea.Model(tui.New(context.Background(), newService(), 0)) // still opening
-	next, cmd := m.Update(tea.KeyPressMsg{Code: 'u', Text: "u"})
-	if cmd != nil || !strings.Contains(next.View().Content, "Wait until") {
-		t.Error("a second piece of work started before the first ended")
+	fake := newService()
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)} // still opening
+	s.press("u")
+	s.shows("Wait until")
+	s.press("a", "qed 42", "enter")
+	s.shows("Wait until", "qed 42") // the answer is not lost
+	s.finish(s.model.Init())
+	s.press("enter")
+	s.shows("Following New Corp")
+	if strings.Contains(s.text(), "Wait until") {
+		t.Error("it still says to wait after the work ended")
+	}
+}
+
+func TestALongProblem(t *testing.T) {
+	s := open(t)
+	s.service.failure = strings.Repeat("\ntraceback", 60) + "\nthe cause"
+	s.press("/EXM", "enter", "r")
+	s.shows("in full under Problem", "▸ ● EXM", "q quit")
+	s.press("/problem", "enter", "enter")
+	for range 60 {
+		s.press("down")
+	}
+	s.shows("the cause")
+	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
+		t.Errorf("running a company kept forecasts of %q, want EXM", s.service.kept)
 	}
 }
 

@@ -22,6 +22,7 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	if key.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
+	m.hint = ""
 	if m.asking != nothing {
 		return m.pressAnswering(key)
 	}
@@ -91,9 +92,10 @@ func (m Model) ask(q question, prompt, example string) (Model, tea.Cmd) {
 func (m Model) askForFile() (Model, tea.Cmd) {
 	subject, ok := outline.Subject(m.tree.Selected())
 	if !ok || subject == outline.Market {
-		m.status = "Choose a company first"
+		m.hint = "Choose a company first"
 		return m, nil
 	}
+	m.about = subject
 	return m.ask(whichFile, "CSV file with prices of "+subject+": ", "~/prices.csv")
 }
 
@@ -110,53 +112,54 @@ func (m Model) pressAnswering(key tea.KeyPressMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) stopAsking() Model {
-	m.asking, m.status = nothing, ""
+	m.asking = nothing
 	m.input.Blur()
 	return m
 }
 
+// answer acts on what was typed. An answer that cannot be used now stays, to be corrected
+// or tried again.
 func (m Model) answer(text string) (Model, tea.Cmd) {
-	asked := m.asking
-	m = m.stopAsking()
-	if text == "" {
+	words := strings.Fields(text)
+	switch {
+	case text == "":
+		return m.stopAsking(), nil
+	case m.asking == whichItem:
+		return m.stopAsking().find(text), nil
+	case m.doing != "":
+		m.hint = "Wait until this has finished"
 		return m, nil
-	}
-	switch asked {
-	case whichItem:
-		return m.find(text), nil
-	case whichFile:
-		subject, _ := outline.Subject(m.tree.Selected())
-		return m.start("Importing prices", m.jobs.importPrices(subject, text), subject)
+	case m.asking == whichFile:
+		return m.stopAsking().start("Importing prices", m.jobs.importPrices(m.about, text), m.about)
+	case len(words) > 2:
+		m.hint = "Type a ticker, then the company's SEC number (CIK)"
+		return m, nil
 	default:
-		words := strings.Fields(text)
-		if len(words) > 2 {
-			m.status = "Type a ticker, then the company's SEC number (CIK)"
-			return m, nil
-		}
-		return m.start("Following "+words[0], m.jobs.follow(words[0], strings.Join(words[1:], "")))
+		return m.stopAsking().start("Following "+words[0], m.jobs.follow(words[0], strings.Join(words[1:], "")))
 	}
 }
 
-// run calculates what the selected item is about: one calculation, or all for a company or
-// the market.
+// run works out what the selected item is about: one calculation, or all of them, and a new
+// forecast if it is a company.
 func (m Model) run() (Model, tea.Cmd) {
 	path := m.tree.Selected()
 	subject, ok := outline.Subject(path)
 	if !ok {
-		m.status = "Choose a company, the US market or one of their calculations first"
+		m.hint = "Choose a company, the US market or one of their calculations first"
 		return m, nil
 	}
 	var kinds []string
 	if kind, ok := outline.Kind(path); ok {
 		kinds = []string{kind}
 	}
-	return m.start("Calculating for "+subject, m.jobs.calculate(subject, kinds...), subject)
+	forecast := len(kinds) == 0 && subject != outline.Market
+	return m.start("Calculating for "+subject, m.jobs.calculate(subject, forecast, kinds...), subject)
 }
 
 func (m Model) find(text string) Model {
 	path, ok := m.outline.Find(m.tree.Selected(), text)
 	if !ok {
-		m.status = "Nothing found"
+		m.hint = "Nothing found"
 		return m
 	}
 	m.sought, m.reading = text, false

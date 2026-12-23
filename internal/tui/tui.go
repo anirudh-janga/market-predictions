@@ -12,6 +12,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
 	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
@@ -26,10 +27,14 @@ type Model struct {
 	details viewport.Model
 	reading bool // the arrow keys scroll the details
 	asking  question
+	about   string // the company whose file is asked for
 	input   textinput.Model
 	busy    spinner.Model
 	doing   string // what is being waited for; empty if nothing
+	ended   int    // how much work has finished
+	marks   domain.Changes
 	status  string // the last outcome or problem
+	hint    string // why the last key did nothing
 	sought  string
 	width   int
 	height  int
@@ -42,7 +47,6 @@ func New(ctx context.Context, s Service, every time.Duration) Model {
 		jobs: jobs{ctx, s}, every: every, details: viewport.New(), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
-	m.state.Busy = map[string]bool{}
 	m.doing = "Opening"
 	return m.arrange()
 }
@@ -81,9 +85,12 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 		m.busy, cmd = m.busy.Update(msg)
 		return m, cmd
 	case lookDue:
-		return m, m.jobs.look()
+		return m, m.jobs.look(m.marks, m.ended)
 	case looked:
-		return m.show(msg.change), m.lookLater()
+		if msg.after == m.ended { // otherwise it may be older than what is shown
+			m = m.show(msg.news)
+		}
+		return m, m.lookLater()
 	case finished:
 		return m.finish(msg)
 	}
@@ -92,30 +99,48 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	return m, cmd
 }
 
-// finish shows the outcome of work, and analyses the companies that it changed.
+// finish shows the outcome of work, and starts what follows from it.
 func (m Model) finish(msg finished) (Model, tea.Cmd) {
-	m.doing, m.state.Busy = "", map[string]bool{}
+	m.doing, m.hint, m.state.Busy = "", "", nil
+	m.ended++
 	if msg.status != "" {
 		m.status = msg.status
 	}
 	if msg.err != nil {
 		m.status = "Problem: " + msg.err.Error()
+		m.state.Problem = msg.err.Error()
 	}
-	m = m.show(msg.change)
-	if msg.analyse == nil {
+	m = m.show(msg.news)
+	if msg.then == nil {
 		return m, nil
 	}
-	tickers := msg.analyse(m.state)
-	if len(tickers) == 0 {
-		return m, nil
-	}
-	return m.start("Analysing", m.jobs.analyse(tickers), tickers...)
+	return msg.then(m)
 }
 
-// show applies a change to what is known.
-func (m Model) show(c change) Model {
-	if c != nil {
-		m.state = c(m.state)
+// preview shows forecasts without keeping them. The first forecast of a day is final, and
+// the data may be about to be updated.
+func (m Model) preview() (Model, tea.Cmd) { return m.analyse(m.jobs.service.Preview) }
+
+// keep works out forecasts of the companies, or of all, and keeps them for review.
+func (m Model) keep(only ...string) (Model, tea.Cmd) {
+	return m.analyse(m.jobs.service.Compare, only...)
+}
+
+func (m Model) analyse(run forecaster, only ...string) (Model, tea.Cmd) {
+	if len(m.state.Companies) == 0 {
+		return m, nil
+	}
+	busy := only
+	if len(busy) == 0 {
+		busy = tickers(m.state.Companies)
+	}
+	return m.start("Analysing", m.jobs.analyse(run, only...), busy...)
+}
+
+// show applies what was read to what is known.
+func (m Model) show(n news) Model {
+	if n.change != nil {
+		m.state, m.marks = n.change(m.state), n.marks
 	}
 	return m.arrange()
 }
@@ -130,7 +155,7 @@ func (m Model) arrange() Model {
 // meanwhile the user can look around.
 func (m Model) start(doing string, job tea.Cmd, subjects ...string) (Model, tea.Cmd) {
 	if m.doing != "" {
-		m.status = "Wait until this has finished"
+		m.hint = "Wait until this has finished"
 		return m, nil
 	}
 	m.doing, m.state.Busy = doing, map[string]bool{}
