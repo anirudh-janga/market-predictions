@@ -1,0 +1,122 @@
+package tree_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/anirudh-janga/market-predictions/internal/tree"
+)
+
+func sample() []tree.Node {
+	return []tree.Node{
+		tree.Branch("fruit", "Fruit",
+			tree.Branch("citrus", "Citrus", tree.Leaf("lemon", "Lemon"), tree.Leaf("lime", "Lime")).With(tree.Working, "sour · yellow or green"),
+			tree.Leaf("fig", "Fig").With(tree.Ready),
+		),
+		tree.Leaf("salt", "Salt").With(tree.Failed, "one", "two"),
+	}
+}
+
+func build() tree.Model { return tree.Model{}.SetSize(40, 20).SetNodes(sample()...) }
+
+func lines(m tree.Model) []string { return strings.Split(ansi.Strip(m.View()), "\n") }
+
+func open(t *testing.T, m tree.Model) tree.Model {
+	t.Helper()
+	next, ok := m.Toggle()
+	if !ok {
+		t.Fatalf("%v did not open", m.Selected())
+	}
+	return next
+}
+
+func TestOpeningAndClosing(t *testing.T) {
+	m := open(t, build())
+	m = open(t, m.Move(1))
+	want := []string{
+		"▾ Fruit",
+		"  ▾ ◐ Citrus",
+		"      sour · yellow or green",
+		"      Lemon",
+		"      Lime",
+		"    ● Fig",
+		"  ✗ Salt",
+		"    one",
+		"    two",
+	}
+	if got := lines(m); !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	m = m.Move(1).Out() // from a leaf to its parent
+	if got := m.Selected(); !slices.Equal(got, tree.Path{"fruit", "citrus"}) {
+		t.Errorf("Out selected %v", got)
+	}
+	if got := lines(m.Out()); len(got) != 7 { // closes the branch
+		t.Errorf("after closing: %q", got)
+	}
+	if _, ok := m.Move(9).Toggle(); ok {
+		t.Error("a leaf opened")
+	}
+}
+
+func TestEarlierValuesDoNotChange(t *testing.T) {
+	before := build()
+	_ = open(t, before)
+	if got := lines(before); len(got) != 4 {
+		t.Errorf("opening a copy changed the original: %q", got)
+	}
+}
+
+func TestNewNodesKeepThePlace(t *testing.T) {
+	m := build().Reveal(tree.Path{"fruit", "citrus", "lime"})
+	nodes := append([]tree.Node{tree.Leaf("first", "First")}, sample()...)
+	if got := m.SetNodes(nodes...).Selected(); !slices.Equal(got, tree.Path{"fruit", "citrus", "lime"}) {
+		t.Errorf("selected %v after an item was added above", got)
+	}
+	fewer := tree.Branch("fruit", "Fruit", tree.Leaf("fig", "Fig"))
+	if got := m.SetNodes(fewer).Selected(); !slices.Equal(got, tree.Path{"fruit"}) {
+		t.Errorf("selected %v after the item went away; want the parent", got)
+	}
+	if got := m.SetNodes().Selected(); len(got) != 0 {
+		t.Errorf("selected %v in an empty tree", got)
+	}
+}
+
+func TestScrollingShowsTheWholeItem(t *testing.T) {
+	m := build().SetSize(40, 3)
+	for _, step := range []struct {
+		by   int
+		want []string
+	}{
+		{1, []string{"  ✗ Salt", "    one", "    two"}},
+		{-1, []string{"▸ Fruit", "  ✗ Salt", "    one"}},
+	} {
+		m = m.Move(step.by)
+		if got := lines(m); !slices.Equal(got, step.want) {
+			t.Errorf("after moving %d: %q, want %q", step.by, got, step.want)
+		}
+	}
+	if got := lines(build().SetSize(40, 1).Move(1)); !slices.Equal(got, []string{"  ✗ Salt"}) {
+		t.Errorf("an item taller than the screen shows %q, want its start", got)
+	}
+}
+
+func TestLongLinesAreCut(t *testing.T) {
+	m := build().SetSize(6, 5)
+	for _, line := range lines(m) {
+		if ansi.StringWidth(line) > 6 {
+			t.Errorf("%q is wider than 6", line)
+		}
+	}
+}
+
+func TestEmptyTree(t *testing.T) {
+	var m tree.Model
+	m, ok := m.Move(3).Move(-1).Out().Toggle()
+	if ok || m.View() != "" || len(m.Selected()) != 0 {
+		t.Errorf("an empty tree shows %q", m.View())
+	}
+}
