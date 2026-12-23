@@ -45,11 +45,16 @@ func (service) Review(context.Context) (app.Review, error) {
 	return app.Review{Notice: app.Notice}, nil
 }
 
-func connect(t *testing.T) *mcp.ClientSession {
+func connect(t *testing.T, s mcpserver.Service) *mcp.ClientSession {
+	t.Helper()
+	return connectUntil(context.Background(), t, s)
+}
+
+func connectUntil(end context.Context, t *testing.T, s mcpserver.Service) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	here, there := mcp.NewInMemoryTransports()
-	server, err := mcpserver.New(service{}, "test").Connect(ctx, there, nil)
+	server, err := mcpserver.New(end, s, "test").Connect(ctx, there, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +83,7 @@ func call(t *testing.T, c *mcp.ClientSession, tool string, args map[string]any) 
 }
 
 func TestEveryToolAnswers(t *testing.T) {
-	c := connect(t)
+	c := connect(t, service{})
 	for tool, test := range map[string]struct {
 		args map[string]any
 		want string
@@ -102,13 +107,51 @@ func TestEveryToolAnswers(t *testing.T) {
 }
 
 func TestErrorsReachTheAgent(t *testing.T) {
-	if text, failed := call(t, connect(t), "analyse_company", map[string]any{"ticker": "NONE"}); !failed || !strings.Contains(text, "follow it first") {
+	if text, failed := call(t, connect(t, service{}), "analyse_company", map[string]any{"ticker": "NONE"}); !failed || !strings.Contains(text, "follow it first") {
 		t.Errorf("failed = %v, answer %s", failed, text)
 	}
 }
 
 func TestInstructionsBeginWithTheNotice(t *testing.T) {
-	if got := connect(t).InitializeResult().Instructions; !strings.HasPrefix(got, app.Notice) {
+	if got := connect(t, service{}).InitializeResult().Instructions; !strings.HasPrefix(got, app.Notice) {
 		t.Errorf("instructions begin %.80q", got)
+	}
+}
+
+// broken is a service whose sources are all down.
+type broken struct{ service }
+
+func (broken) Refresh(context.Context) ([]app.Refreshed, error) {
+	return []app.Refreshed{{Dataset: "A", Error: "down"}, {Dataset: "B", Error: "also down"}}, errors.New("nothing could be refreshed")
+}
+
+func TestTotalFailureNamesEverySource(t *testing.T) {
+	if text, failed := call(t, connect(t, broken{}), "refresh_data", nil); !failed || !strings.Contains(text, "also down") {
+		t.Errorf("failed = %v, answer %s", failed, text)
+	}
+}
+
+// slow is a service whose refresh lasts until it is told to stop.
+type slow struct {
+	service
+	started chan struct{}
+}
+
+func (s slow) Refresh(ctx context.Context) ([]app.Refreshed, error) {
+	close(s.started)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestInterruptEndsRunningTools(t *testing.T) {
+	ctx, interrupt := context.WithCancel(context.Background())
+	s := slow{started: make(chan struct{})}
+	c := connectUntil(ctx, t, s)
+	go func() {
+		<-s.started
+		interrupt()
+	}()
+	if text, failed := call(t, c, "refresh_data", nil); !failed || !strings.Contains(text, "canceled") {
+		t.Errorf("failed = %v, answer %s", failed, text)
 	}
 }

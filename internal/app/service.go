@@ -117,10 +117,23 @@ func (s *Service) Companies(ctx context.Context) ([]Company, error) {
 	return out, err
 }
 
-// ImportPrices stores the prices in a CSV file and returns how many were new or changed.
+// followed returns a company, or advice to follow it first.
+func (s *Service) followed(ctx context.Context, t domain.Ticker) (domain.Listing, error) {
+	l, err := s.store.Company(ctx, t)
+	if err != nil {
+		return domain.Listing{}, fmt.Errorf("%w; follow it first", err)
+	}
+	return l, nil
+}
+
+// ImportPrices stores the prices of a followed company from a CSV file and returns how
+// many were new or changed.
 func (s *Service) ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error) {
 	t, err := domain.NewTicker(ticker)
 	if err != nil {
+		return 0, err
+	}
+	if _, err := s.followed(ctx, t); err != nil {
 		return 0, err
 	}
 	prices, err := quotes.ReadCSV(csv)
