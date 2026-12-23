@@ -73,6 +73,9 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	return newService(p.db, p.worker)
 }
 
+// lookEvery is how often the interface looks for results that agents have stored.
+const lookEvery = 3 * time.Second
+
 // interactive is the command that opens the terminal interface.
 func (p *program) interactive() *cobra.Command {
 	return &cobra.Command{
@@ -87,7 +90,7 @@ func (p *program) interactive() *cobra.Command {
 			}
 			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel() // stops a use case that is still running when the user quits
-			_, err = tea.NewProgram(tui.New(ctx, service), tea.WithContext(ctx)).Run()
+			_, err = tea.NewProgram(tui.New(ctx, service, lookEvery), tea.WithContext(ctx)).Run()
 			return err
 		},
 	}
