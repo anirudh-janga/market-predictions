@@ -34,6 +34,8 @@ trust.
 | `internal/present` | Plain-text layout shared by the front ends |
 | `internal/compute` | Go client of the Python worker |
 | `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
+| `internal/agents` | Starts AI agents in tmux windows. No other terminal is supported |
+| `internal/unpack` | Writes files that ship inside the program to disk |
 | `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory |
 
 Dependencies point one way: front ends → app → everything else → domain.
@@ -60,7 +62,8 @@ Dependencies point one way: front ends → app → everything else → domain.
 ## Python rules
 
 - Python 3.12 or later, checked with `ruff` and strict `mypy`. The commands are in
-  `.github/workflows/python.yml`. Go tests start the real worker, so they need `uv`.
+  `.github/workflows/python.yml`. Go tests start the real worker, so they need `uv`. Those of
+  the agent launcher start a real `tmux`.
 - Each calculation is a function from one frozen dataclass to another, registered with
   `@operation`, with a Go method that has the same fields.
 - No files, network, clock or hidden randomness. Seeds are part of the input.

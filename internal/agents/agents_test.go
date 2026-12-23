@@ -1,0 +1,208 @@
+package agents_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/anirudh-janga/market-predictions/internal/agents"
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/plugin"
+)
+
+// setup returns a setup for a program whose file has another name than usual, and the
+// directory of its plugin.
+func setup(t *testing.T) (s agents.Setup, plugin string) {
+	t.Helper()
+	dir := t.TempDir()
+	program := filepath.Join(dir, "my build")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\necho this one\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := agents.NewSetup(dir, program, "/data/m.db;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := filepath.Glob(filepath.Join(dir, "plugin-*"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("the plugin is in %v, %v", found, err)
+	}
+	return s, found[0]
+}
+
+func ticker(t *testing.T) domain.Ticker {
+	t.Helper()
+	out, err := domain.NewTicker("AAPL")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func task(t *testing.T, skill string, tickers ...domain.Ticker) agents.Task {
+	t.Helper()
+	out, err := agents.NewTask(skill, tickers...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// fakes puts programs with the agents' names first in the search path. Each writes its
+// arguments, one per line, and the settings it was given.
+func fakes(t *testing.T, script string) (dir string) {
+	t.Helper()
+	dir = t.TempDir()
+	for _, name := range []string{"claude", "opencode", "agy"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	return dir
+}
+
+func TestCommands(t *testing.T) {
+	dir := fakes(t, "")
+	s, plugin := setup(t)
+	want := map[string]string{
+		"Claude Code": dir + "/claude --plugin-dir " + plugin + " '/marketpred:analyse-company AAPL'",
+		"OpenCode":    dir + "/opencode --prompt 'Use the skill analyse-company. AAPL'",
+		"Antigravity": dir + "/agy -i '/analyse-company AAPL'",
+	}
+	for _, a := range agents.All() {
+		run, err := a.Prepare(s, task(t, "analyse-company", ticker(t)), "/bin")
+		if err != nil || run.String() != want[a.Name()] {
+			t.Errorf("%s: %s, %v; want %s", a.Name(), run, err, want[a.Name()])
+		}
+	}
+}
+
+func TestAgentThatIsNotInstalled(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	a := agents.All()[0]
+	if a.Installed() {
+		t.Error("an agent was found in an empty directory")
+	}
+	s, _ := setup(t)
+	if _, err := a.Prepare(s, task(t, "daily-refresh"), ""); err == nil {
+		t.Error("an agent that is missing was prepared")
+	}
+}
+
+func TestTasksThatMakeNoSense(t *testing.T) {
+	if _, err := agents.NewTask("delete-everything"); err == nil {
+		t.Error("an unknown skill was accepted")
+	}
+	if _, err := agents.NewTask("analyse-company"); err == nil {
+		t.Error("an analysis of no company was accepted")
+	}
+}
+
+func TestEverySkillIsInThePlugin(t *testing.T) {
+	entries, err := plugin.Files.ReadDir("skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, e := range entries {
+		found = append(found, e.Name())
+	}
+	if want := slices.Sorted(slices.Values(agents.Skills())); !slices.Equal(found, want) {
+		t.Errorf("the plugin has %v, the program offers %v", found, want)
+	}
+}
+
+// server starts a tmux server of its own and returns what a program inside it would see.
+func server(t *testing.T) (getenv func(string) string, tmux func(...string) string) {
+	t.Helper()
+	socket := filepath.Join(t.TempDir(), "s")
+	tmux = func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("tmux", append([]string{"-S", socket, "-f", "/dev/null"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("tmux %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	// A second session, created last, is the one tmux would choose if not told otherwise.
+	pane := tmux("new-session", "-d", "-s", "mine", "-P", "-F", "#{pane_id}", "sleep", "60")
+	tmux("new-session", "-d", "-s", "other", "sleep", "60")
+	t.Cleanup(func() { tmux("kill-server") })
+	t.Setenv("TMUX", socket+",1,0")
+	t.Setenv("TMUX_PANE", pane)
+	return os.Getenv, tmux
+}
+
+func open(t *testing.T, a agents.Agent, s agents.Setup, getenv func(string) string) {
+	t.Helper()
+	window, err := agents.FindTmux(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := a.Prepare(s, task(t, "analyse-company", ticker(t)), os.Getenv("PATH"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := window.Open(context.Background(), run); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOpenInTheSameSession(t *testing.T) {
+	seen := filepath.Join(t.TempDir(), "seen")
+	fakes(t, `{ for w in "$@"; do echo "$w"; done; echo "$MARKETPRED_DB"; marketpred; } > '`+seen+`.part'; mv '`+seen+`.part' '`+seen+`'; sleep 60`)
+	getenv, tmux := server(t)
+	s, plugin := setup(t)
+	open(t, agents.All()[0], s, getenv)
+
+	got := strings.Split(eventually(t, func() (string, bool) {
+		text, err := os.ReadFile(seen)
+		return string(text), err == nil
+	}), "\n")
+	if want := []string{"--plugin-dir", plugin, "/marketpred:analyse-company AAPL", "/data/m.db;", "this one", ""}; !slices.Equal(got, want) {
+		t.Errorf("the agent saw %q, want %q", got, want)
+	}
+	if names := tmux("list-windows", "-t", "mine", "-F", "#{window_name}"); !strings.Contains(names, "analyse-company") {
+		t.Errorf("the session's windows are %q", names)
+	}
+}
+
+func TestFailureStaysOnScreen(t *testing.T) {
+	fakes(t, "echo please log in; exit 1")
+	getenv, tmux := server(t)
+	s, _ := setup(t)
+	open(t, agents.All()[1], s, getenv)
+	eventually(t, func() (string, bool) {
+		text := tmux("capture-pane", "-p", "-t", "mine:analyse-company")
+		return text, strings.Contains(text, "please log in") &&
+			tmux("list-panes", "-t", "mine:analyse-company", "-F", "#{pane_dead}") == "1"
+	})
+}
+
+func eventually(t *testing.T, check func() (string, bool)) string {
+	t.Helper()
+	last := ""
+	for range 200 {
+		text, ok := check()
+		if ok {
+			return text
+		}
+		last = text
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Fatalf("it did not happen; last seen: %q", last)
+	return ""
+}
+
+func TestOutsideTmux(t *testing.T) {
+	if _, err := agents.FindTmux(func(string) string { return "" }); !errors.Is(err, agents.ErrNoTmux) {
+		t.Errorf("got %v, want ErrNoTmux", err)
+	}
+}

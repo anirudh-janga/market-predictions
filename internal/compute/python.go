@@ -3,16 +3,16 @@ package compute
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/anirudh-janga/market-predictions/internal/unpack"
 )
 
 //go:embed worker/worker.py worker/worker.py.lock worker/marketmath/*.py
@@ -23,10 +23,11 @@ var scripts embed.FS
 // given, uv installs the locked packages on first use.
 func Python(dir, interpreter string) Command {
 	return func(ctx context.Context) (*exec.Cmd, error) {
-		script, err := unpack(dir)
+		root, err := unpack.To(dir, "worker", scripts)
 		if err != nil {
 			return nil, fmt.Errorf("unpack the calculations: %w", err)
 		}
+		script := filepath.Join(root, "worker", "worker.py")
 		python := interpreter
 		if python == "" {
 			python, err = prepare(ctx, script)
@@ -43,6 +44,9 @@ func Python(dir, interpreter string) Command {
 	}
 }
 
+// Version identifies the scripts and the packages they are locked to.
+func Version() (string, error) { return unpack.Version(scripts) }
+
 // environment is the user's, without what could bring in other packages, and without the
 // contact address, which is for the SEC alone.
 func environment() []string {
@@ -51,61 +55,6 @@ func environment() []string {
 		return slices.Contains([]string{"PYTHONPATH", "PYTHONHOME", "MARKETPRED_SEC_CONTACT"}, name)
 	})
 	return append(kept, "PYTHONUTF8=1", "PYTHONNOUSERSITE=1")
-}
-
-// unpack writes the scripts to a directory named after their content, and returns the path
-// of the one to run. It repairs files that are missing or differ.
-func unpack(dir string) (string, error) {
-	version, err := Version()
-	if err != nil {
-		return "", err
-	}
-	root := filepath.Join(dir, "worker-"+version)
-	err = fs.WalkDir(scripts, ".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		return unpackFile(path, filepath.Join(root, filepath.FromSlash(path)))
-	})
-	return filepath.Join(root, "worker", "worker.py"), err
-}
-
-// unpackFile replaces a file in one step, because another process may be reading it.
-func unpackFile(path, to string) error {
-	text, err := scripts.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	if present, err := os.ReadFile(to); err == nil && bytes.Equal(present, text) {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(to), ".unpack-")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(temporary.Name()) }() // fails once it has been renamed
-	_, err = temporary.Write(text)
-	if err := errors.Join(err, temporary.Close()); err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), to)
-}
-
-// Version identifies the scripts and the packages they are locked to.
-func Version() (string, error) {
-	hash := sha256.New()
-	err := fs.WalkDir(scripts, ".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		text, err := scripts.ReadFile(path)
-		_, _ = fmt.Fprintf(hash, "%s %d\n%s", path, len(text), text) // a hash cannot fail
-		return err
-	})
-	return fmt.Sprintf("%x", hash.Sum(nil))[:12], err
 }
 
 // prepare has uv install the packages and returns the interpreter that has them. The worker
