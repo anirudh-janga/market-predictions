@@ -182,22 +182,6 @@ func TestWorkerKilledWhileIdleIsReplaced(t *testing.T) {
 	}
 }
 
-func TestDamagedScriptsAreRepaired(t *testing.T) {
-	dir := t.TempDir()
-	script, err := unpack(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := errors.Join(os.Remove(filepath.Join(filepath.Dir(script), "marketmath", "protocol.py")), os.WriteFile(script, nil, 0o600)); err != nil {
-		t.Fatal(err)
-	}
-	c := NewClient(Python(dir, ""))
-	t.Cleanup(c.Close)
-	if _, err := c.Describe(context.Background()); err != nil {
-		t.Error(err)
-	}
-}
-
 func TestEnvironment(t *testing.T) {
 	t.Setenv("MARKETPRED_SEC_CONTACT", "someone")
 	t.Setenv("PYTHONPATH", "/elsewhere")

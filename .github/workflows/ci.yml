@@ -23,8 +23,10 @@ jobs:
         run: go vet ./...
       - name: build without cgo
         run: CGO_ENABLED=0 go build ./...
-      - name: install uv, for the calculations in Python
-        run: pipx install uv==0.11.32
+      - name: install uv, for the calculations in Python, and tmux, for starting agents
+        run: |
+          pipx install uv==0.11.32
+          sudo apt-get update -qq && sudo apt-get install -y -qq tmux
       - name: test
         run: go test -race -short ./...
   evidence:
