@@ -12,10 +12,24 @@ import (
 	"time"
 )
 
+// scriptDir is shared, because uv prepares the packages anew for each place.
+var scriptDir string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "compute")
+	if err != nil {
+		panic(err)
+	}
+	scriptDir = dir
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
+}
+
 // realWorker starts the Python worker. It needs uv, and its packages on the first run.
 func realWorker(t *testing.T) *Client {
 	t.Helper()
-	c := NewClient(Python(t.TempDir(), ""))
+	c := NewClient(Python(scriptDir, ""))
 	t.Cleanup(c.Close)
 	return c
 }

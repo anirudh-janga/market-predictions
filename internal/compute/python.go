@@ -50,7 +50,7 @@ func environment() []string {
 		name, _, _ := strings.Cut(entry, "=")
 		return slices.Contains([]string{"PYTHONPATH", "PYTHONHOME", "MARKETPRED_SEC_CONTACT"}, name)
 	})
-	return append(kept, "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "PYTHONNOUSERSITE=1")
+	return append(kept, "PYTHONUTF8=1", "PYTHONNOUSERSITE=1")
 }
 
 // unpack writes the scripts to a directory named after their content, and returns the path
