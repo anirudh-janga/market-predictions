@@ -146,8 +146,34 @@ func (t tools) compare(ctx context.Context, _ *mcp.CallToolRequest, in compareIn
 	return nil, c, err
 }
 
-func (t tools) evidence(_ context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, app.Evidence, error) {
-	return nil, t.service.Evidence(), nil
+// evidenceOutput leaves out the finer measurements, which would fill an agent's context.
+type evidenceOutput struct {
+	Notice    string   `json:"notice"`
+	Summary   string   `json:"summary"`
+	Structure string   `json:"nonlinear_structure"`
+	Tests     []tested `json:"tests"`
+}
+
+type tested struct {
+	Model   string   `json:"model"`
+	Years   int      `json:"years"`
+	Grade   string   `json:"grade"`
+	Meaning string   `json:"meaning"`
+	Before  float64  `json:"r_squared_to_2006" jsonschema:"share of the baseline's squared error removed while developing; below zero is worse than the baseline"`
+	Since   *float64 `json:"r_squared_since,omitempty" jsonschema:"the same on the data held back"`
+}
+
+func (t tools) evidence(_ context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, evidenceOutput, error) {
+	e := t.service.Evidence()
+	out := evidenceOutput{Notice: e.Notice, Summary: e.Summary, Structure: e.Structure}
+	for _, f := range e.Findings {
+		row := tested{Model: f.Model, Years: f.Years, Grade: f.Grade, Meaning: f.GradeText, Before: f.Development.RSquared}
+		if f.Holdout != nil {
+			row.Since = &f.Holdout.RSquared
+		}
+		out.Tests = append(out.Tests, row)
+	}
+	return nil, out, nil
 }
 
 func (t tools) review(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, app.Review, error) {
