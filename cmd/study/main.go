@@ -4,6 +4,7 @@
 //	go run ./cmd/study refresh   # download the data
 //	go run ./cmd/study develop   # score the development window
 //	go run ./cmd/study confirm   # score the holdout, once
+//	go run ./cmd/study -results internal/evidence/volatility.json volatility   # the model registered later
 package main
 
 import (
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
@@ -40,7 +42,7 @@ func run() error {
 	results := flag.String("results", "internal/evidence/results.json", "file of results")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		return fmt.Errorf("give options first, then one of refresh, develop or confirm")
+		return fmt.Errorf("give options first, then one of refresh, develop, confirm or volatility")
 	}
 	db, err := store.Open(ctx, *database)
 	if err != nil {
@@ -54,8 +56,10 @@ func run() error {
 		return develop(ctx, db, *results)
 	case "confirm":
 		return confirm(ctx, db, *results)
+	case "volatility":
+		return volatility(ctx, db, *results)
 	default:
-		return fmt.Errorf("say refresh, develop or confirm")
+		return fmt.Errorf("say refresh, develop, confirm or volatility")
 	}
 }
 
@@ -79,6 +83,37 @@ func develop(ctx context.Context, db *store.Store, path string) error {
 		return fmt.Errorf("%s already includes the holdout", path)
 	}
 	report, err := evidence.Develop(ctx, db)
+	if err != nil {
+		return err
+	}
+	return write(path, report)
+}
+
+// volatility runs the model registered on 2026-12-23. The first results are final, so they
+// are only read, and never written.
+func volatility(ctx context.Context, db *store.Store, path string) error {
+	old, err := read(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if old.HoldoutRun() {
+		return fmt.Errorf("%s already includes the holdout", path)
+	}
+	first, err := evidence.First()
+	if err != nil {
+		return err
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	client := compute.NewClient(compute.Python(filepath.Join(cache, "marketpred"), ""))
+	defer client.Close()
+	forecast := func(ctx context.Context, returns []float64, months []int) ([]float64, bool, error) {
+		v, err := client.Volatility(ctx, compute.VolatilityInput{Returns: returns, Months: months})
+		return v.Expected, v.Fitted, err
+	}
+	report, err := evidence.DevelopVolatility(ctx, db, forecast, first)
 	if err != nil {
 		return err
 	}

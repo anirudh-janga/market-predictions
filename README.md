@@ -10,7 +10,7 @@ how much should anyone believe that answer?*
 
 It does not day trade, time the market in the short term, or cover options.
 
-**What we found:** none of the fifteen models tested here, including those from chaos theory
+**What we found:** none of the sixteen models tested here, including those from chaos theory
 and game theory, could be shown to predict long-term returns or risk. See
 [the evidence](docs/EVIDENCE.md).
 

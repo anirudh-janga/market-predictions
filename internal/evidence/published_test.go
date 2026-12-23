@@ -13,8 +13,8 @@ func TestPublishedResultsMatchTheDocumentation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Findings) != 45 {
-		t.Errorf("%d findings, want 45", len(r.Findings))
+	if len(r.Findings) != 48 {
+		t.Errorf("%d findings, want 48", len(r.Findings))
 	}
 	for _, f := range r.Findings {
 		if f.Grade() != evidence.NotSupported {

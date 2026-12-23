@@ -75,9 +75,13 @@ const (
 // stored, so a finding cannot carry a grade it did not earn.
 func (f Finding) Grade() Grade {
 	switch {
+	case f.Development == (Development{}):
+		return Untested
+	case !f.promising():
+		return NotSupported // whatever the holdout would show
 	case f.Holdout == nil:
 		return Untested
-	case !f.weak():
+	case f.Holdout.RSquared <= 0:
 		return NotSupported
 	case !f.moderate():
 		return Weak
@@ -88,8 +92,10 @@ func (f Finding) Grade() Grade {
 	}
 }
 
-func (f Finding) weak() bool {
-	return f.Development.RSquared > 0 && f.Development.HolmPValue < developmentP && f.Holdout.RSquared > 0
+// promising reports whether the model passed development, which every grade above not
+// supported needs.
+func (f Finding) promising() bool {
+	return f.Development.RSquared > 0 && f.Development.HolmPValue < developmentP
 }
 
 func (f Finding) moderate() bool {

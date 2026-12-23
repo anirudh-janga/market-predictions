@@ -99,8 +99,8 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 		t.Errorf("%d findings, want %d: 15 models at 3 horizons", len(r.Findings), want)
 	}
 	for _, f := range r.Findings {
-		if f.Holdout != nil || f.Grade() != evidence.Untested {
-			t.Errorf("%s has a holdout or a grade after development alone", f.Model)
+		if f.Holdout != nil || f.Grade() > evidence.NotSupported {
+			t.Errorf("%s has a holdout or a good grade after development alone", f.Model)
 		}
 		if found := f.Development.HolmPValue < 0.05; found != (f.Model == "value") {
 			t.Errorf("%s at %d years: effect found is %t, with p = %v", f.Model, f.Years, found, f.Development.HolmPValue)
