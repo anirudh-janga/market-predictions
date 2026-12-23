@@ -131,6 +131,15 @@ type Training struct{ examples []Example }
 // Len returns the number of examples.
 func (t Training) Len() int { return len(t.examples) }
 
+// Outcomes returns what happened in each example, in order of time.
+func (t Training) Outcomes() []float64 {
+	out := make([]float64, len(t.examples))
+	for i, e := range t.examples {
+		out[i] = e.outcome
+	}
+	return out
+}
+
 // Includes reports whether anything can have been learned about the asset.
 func (t Training) Includes(asset string) bool {
 	return slices.ContainsFunc(t.examples, func(e Example) bool { return e.asset == asset })

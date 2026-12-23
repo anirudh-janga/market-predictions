@@ -120,7 +120,7 @@ func (s Snapshot) pastMultiple(Risk) (float64, error) {
 // profit that had been filed by then. It stops at the latest gap.
 func (s Snapshot) pastMultiples() ([]float64, error) {
 	var out []float64
-	last := lastFullMonth(s.day)
+	last := s.day.LastFullMonth()
 	adjustment, err := s.splitAdjustments()
 	if err != nil {
 		return nil, err
