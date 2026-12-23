@@ -24,6 +24,9 @@ const (
 	Shares    Item = "shares" // outstanding, from annual and quarterly reports
 )
 
+// Items lists every item read.
+func Items() []Item { return []Item{Equity, Assets, NetIncome, Interest, Operating, Shares} }
+
 // SeriesName names an item of a company in the store.
 func SeriesName(c domain.CIK, i Item) string { return fmt.Sprintf("company/%s/%s", c, i) }
 

@@ -58,6 +58,11 @@ const parallelDownloads = 4
 // time. One publisher being down does not stop the others: the result names each failure,
 // and an error is returned only when nothing could be refreshed.
 func RefreshSeries(ctx context.Context, s SeriesStore, today domain.Date, datasets []Dataset) ([]Refreshed, error) {
+	out := refreshAll(ctx, s, today, datasets)
+	return out, allFailed(out)
+}
+
+func refreshAll(ctx context.Context, s SeriesStore, today domain.Date, datasets []Dataset) []Refreshed {
 	out := make([]Refreshed, len(datasets))
 	var group errgroup.Group
 	group.SetLimit(parallelDownloads)
@@ -72,11 +77,15 @@ func RefreshSeries(ctx context.Context, s SeriesStore, today domain.Date, datase
 		})
 	}
 	_ = group.Wait() // failures are in the results
+	return out
+}
+
+func allFailed(results []Refreshed) error {
 	worked := func(r Refreshed) bool { return r.Error == "" }
-	if len(out) > 0 && !slices.ContainsFunc(out, worked) {
-		return out, fmt.Errorf("no dataset could be refreshed; the first failed with: %s", out[0].Error)
+	if len(results) == 0 || slices.ContainsFunc(results, worked) {
+		return nil
 	}
-	return out, nil
+	return fmt.Errorf("nothing could be refreshed; the first failure was: %s", results[0].Error)
 }
 
 func (d Dataset) refresh(ctx context.Context, s SeriesStore, today domain.Date) (int, error) {

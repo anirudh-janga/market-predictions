@@ -50,6 +50,11 @@ type Company struct {
 	tickers []domain.Ticker
 }
 
+// NewCompany describes a company and the symbols of its listed shares, the main one first.
+func NewCompany(cik domain.CIK, name string, tickers ...domain.Ticker) Company {
+	return Company{cik, name, slices.Clone(tickers)}
+}
+
 // CIK returns the number the SEC gave the company.
 func (c Company) CIK() domain.CIK { return c.cik }
 
