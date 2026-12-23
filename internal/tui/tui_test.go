@@ -2,6 +2,7 @@ package tui_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/tui"
@@ -27,6 +29,8 @@ type service struct {
 	kept       []string // what forecasts were kept of
 	failure    string
 	sources    []app.Refreshed
+	asked      string // what an agent was prepared for
+	started    int
 }
 
 func newService() *service {
@@ -98,6 +102,21 @@ func (*service) Review(context.Context) (app.Review, error) {
 	return app.Review{Waiting: 3}, nil
 }
 
+func (*service) Options() []agents.Option {
+	return []agents.Option{{Name: "Claude Code"}, {Name: "OpenCode", Missing: "opencode is not installed"}}
+}
+func (s *service) Prepare(agent, skill, ticker string) (agents.Run, error) {
+	s.asked = strings.Join([]string{agent, skill, ticker}, "/")
+	return agents.Run{}, nil
+}
+func (s *service) Start(context.Context, agents.Run) error {
+	s.started++
+	if s.started > 1 {
+		return errors.New("no more windows")
+	}
+	return nil
+}
+
 // screen drives the interface as a terminal would.
 type screen struct {
 	t       *testing.T
@@ -109,7 +128,7 @@ type screen struct {
 func open(t *testing.T) *screen {
 	t.Helper()
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return s
@@ -281,7 +300,7 @@ func TestRunACalculation(t *testing.T) {
 func watching(t *testing.T) (s *screen, look func()) {
 	t.Helper()
 	fake := newService()
-	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok || len(batch) != 3 {
 		t.Fatal("opening does not start a timer")
@@ -314,7 +333,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 
 func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok {
 		t.Fatal("no batch")
@@ -331,7 +350,7 @@ func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 
 func TestOneWorkAtATime(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)} // still opening
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)} // still opening
 	s.press("u")
 	s.shows("Wait until")
 	s.press("a", "qed 42", "enter")
@@ -356,6 +375,33 @@ func TestALongProblem(t *testing.T) {
 	s.shows("the cause")
 	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
 		t.Errorf("running a company kept forecasts of %q, want EXM", s.service.kept)
+	}
+}
+
+func TestStartAnAgent(t *testing.T) {
+	s := open(t)
+	s.press("g", "enter")
+	s.shows("● Claude Code", "○ OpenCode", "opencode is not installed")
+	s.press("/daily", "enter", "r")
+	s.shows("Start in a new tmux window?", "enter confirm")
+	s.press("x", "esc", "r")
+	if s.service.started != 0 {
+		t.Error("an agent started without being confirmed")
+	}
+	s.press("enter")
+	s.shows("Started in the window")
+	if s.service.asked != "Claude Code/daily-refresh/" || s.service.started != 1 {
+		t.Errorf("%d started, for %q", s.service.started, s.service.asked)
+	}
+	s.press("/EXM", "enter", "g", "enter", "down", "enter", "down", "r", "enter")
+	s.shows("Problem: no more windows")
+	if want := "Claude Code/analyse-company/EXM"; s.service.asked != want {
+		t.Errorf("prepared %q, want %q", s.service.asked, want)
+	}
+	s.press("n", "/opencode", "enter", "enter", "down", "r")
+	s.shows("opencode is not installed")
+	if s.service.started != 2 {
+		t.Error("an agent that is missing was started")
 	}
 }
 

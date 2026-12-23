@@ -16,6 +16,7 @@ const (
 	whichCompany
 	whichFile
 	whichItem
+	whetherToStart
 )
 
 func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
@@ -38,6 +39,9 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.askForFile()
 	case "r":
 		return m.run()
+	case "g":
+		m.reading = false
+		return m.sel(m.tree.Reveal(outline.AgentsFor(m.tree.Selected()))), nil
 	case "/":
 		return m.ask(whichItem, "Find: ", "value")
 	case "n":
@@ -104,7 +108,13 @@ func (m Model) pressAnswering(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "esc":
 		return m.stopAsking(), nil
 	case "enter":
+		if m.asking == whetherToStart {
+			return m.startAgent()
+		}
 		return m.answer(strings.TrimSpace(m.input.Value()))
+	}
+	if m.asking == whetherToStart {
+		return m, nil
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(key)
@@ -140,9 +150,12 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 }
 
 // run works out what the selected item is about: one calculation, or all of them, and a new
-// forecast if it is a company.
+// forecast if it is a company. For a job of an agent it asks before starting it.
 func (m Model) run() (Model, tea.Cmd) {
 	path := m.tree.Selected()
+	if job, ok := outline.AgentJob(path); ok {
+		return m.offerAgent(job), nil
+	}
 	subject, ok := outline.Subject(path)
 	if !ok {
 		m.hint = "Choose a company, the US market or one of their calculations first"

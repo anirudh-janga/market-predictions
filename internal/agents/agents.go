@@ -109,10 +109,11 @@ type Run struct {
 	settings []string // NAME=value
 	words    []string // the program and its arguments
 	path     string   // where the window looks for programs
+	needs    string
 }
 
-// Prepare returns the command that starts a task. The search path is the user's own. No option that skips the agent's own
-// questions for permission is ever part of it.
+// Prepare returns the command that starts a task. The search path is the user's own. No
+// option that skips the agent's own questions for permission is ever part of it.
 func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 	program, err := exec.LookPath(a.program)
 	if err != nil {
@@ -127,9 +128,16 @@ func (a Agent) Prepare(s Setup, t Task, searchPath string) (Run, error) {
 		settings: append(settings, "MARKETPRED_DB="+s.database),
 		words:    append([]string{program}, words...),
 		// The plugin starts marketpred by name. The window must find the link to this one first.
-		path: s.bin + string(filepath.ListSeparator) + searchPath,
+		path:  s.bin + string(filepath.ListSeparator) + searchPath,
+		needs: a.Needs(s),
 	}, nil
 }
+
+// Needs says what the user must do once before the first run. It is empty if nothing.
+func (r Run) Needs() string { return r.needs }
+
+// Window returns the name of the window that the command runs in.
+func (r Run) Window() string { return r.name }
 
 // String returns the command as the user would type it, without the settings.
 func (r Run) String() string {

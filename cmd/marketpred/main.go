@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
+	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/cli"
 	"github.com/anirudh-janga/market-predictions/internal/compute"
@@ -88,12 +89,32 @@ func (p *program) interactive() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			launcher, err := newLauncher()
+			if err != nil {
+				return err
+			}
 			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel() // stops a use case that is still running when the user quits
-			_, err = tea.NewProgram(tui.New(ctx, service, lookEvery), tea.WithContext(ctx)).Run()
+			_, err = tea.NewProgram(tui.New(ctx, service, launcher, lookEvery), tea.WithContext(ctx)).Run()
 			return err
 		},
 	}
+}
+
+// newLauncher returns a launcher whose agents use this very program and the same database.
+func newLauncher() (*agents.Launcher, error) {
+	path, err := databasePath()
+	if err != nil {
+		return nil, err
+	}
+	if path, err = filepath.Abs(path); err != nil { // the agent may run in another directory
+		return nil, err
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	return agents.NewLauncher(filepath.Dir(path), self, path, os.Getenv), nil
 }
 
 func atTerminal() bool {

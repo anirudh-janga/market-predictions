@@ -61,8 +61,9 @@ type news struct {
 
 // jobs turns use cases into commands.
 type jobs struct {
-	ctx     context.Context // of the program; Bubble Tea has no other way to end commands
-	service Service
+	ctx      context.Context // of the program; Bubble Tea has no other way to end commands
+	service  Service
+	launcher Launcher
 }
 
 // read reads everything that is kept.
@@ -88,9 +89,11 @@ func (j jobs) read() (news, error) {
 			return news{}, err
 		}
 	}
+	agents := j.agents()
 	return news{func(s outline.State) outline.State {
 		s.Companies, s.Review, s.Calculations, s.Notes = companies, review, calculations, notes
 		s.Kinds, s.Evidence = j.service.Kinds(), j.service.Evidence()
+		s.Agents = agents
 		return s
 	}, marks, companies}, nil
 }

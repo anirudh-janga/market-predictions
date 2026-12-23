@@ -206,3 +206,37 @@ func TestOutsideTmux(t *testing.T) {
 		t.Errorf("got %v, want ErrNoTmux", err)
 	}
 }
+
+func TestLauncher(t *testing.T) {
+	fakes(t, "sleep 60")
+	getenv, tmux := server(t)
+	dir := t.TempDir()
+	l := agents.NewLauncher(dir, "/opt/marketpred", "/data/m.db", getenv)
+	for _, o := range l.Options() {
+		if o.Missing != "" {
+			t.Errorf("%s: %s", o.Name, o.Missing)
+		}
+	}
+	run, err := l.Prepare("Antigravity", "daily-refresh", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(run.Needs(), "agy plugin install "+dir) {
+		t.Errorf("the user is told %q", run.Needs())
+	}
+	if err := l.Start(context.Background(), run); err != nil {
+		t.Fatal(err)
+	}
+	if names := tmux("list-windows", "-t", "mine", "-F", "#{window_name}"); !strings.Contains(names, "daily-refresh") {
+		t.Errorf("the session's windows are %q", names)
+	}
+	for _, bad := range [][3]string{{"Nobody", "daily-refresh", ""}, {"Claude Code", "x", ""}, {"Claude Code", "analyse-company", "?"}} {
+		if _, err := l.Prepare(bad[0], bad[1], bad[2]); err == nil {
+			t.Errorf("%q was prepared", bad)
+		}
+	}
+	outside := agents.NewLauncher(dir, "/opt/marketpred", "/data/m.db", func(string) string { return "" })
+	if o := outside.Options()[0]; !strings.Contains(o.Missing, "start tmux") {
+		t.Errorf("outside tmux: %+v", o)
+	}
+}
