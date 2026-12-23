@@ -90,7 +90,7 @@ func newClock() *clock { return &clock{time.Date(2026, time.June, 30, 20, 0, 0, 
 
 func service(t *testing.T, db *store.Store, found evidence.Report, e exchange, c *clock) *app.Service {
 	t.Helper()
-	return app.NewService(db, registry{}, e, nil, found, func() time.Time { return c.now })
+	return app.NewService(db, registry{}, e, app.Worker{Calculator: worker(), Version: "1"}, nil, found, func() time.Time { return c.now })
 }
 
 func TestFollowChecksTheNumber(t *testing.T) {

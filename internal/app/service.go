@@ -29,6 +29,9 @@ type Store interface {
 	Companies(ctx context.Context) ([]domain.Listing, error)
 	SaveForecasts(ctx context.Context, forecasts []domain.Forecast) (int, error)
 	Forecasts(ctx context.Context) ([]domain.Forecast, error)
+	SaveCalculation(ctx context.Context, c domain.Calculation) error
+	Calculation(ctx context.Context, key string) (domain.Calculation, error)
+	Calculations(ctx context.Context, subject string) ([]domain.Calculation, error)
 }
 
 // Registry publishes company accounts.
@@ -43,19 +46,27 @@ type Exchange interface {
 	Fetch(ctx context.Context, t domain.Ticker, first, last domain.Date) ([]domain.Quote, error)
 }
 
+// Worker is a calculator with the version of its scripts. Results of another version are
+// calculated again.
+type Worker struct {
+	Calculator
+	Version string
+}
+
 // Service offers every use case. It is safe for concurrent use.
 type Service struct {
 	store    Store
 	registry Registry
 	exchange Exchange
+	worker   Worker
 	research []Dataset
 	evidence evidence.Report
 	now      func() time.Time
 }
 
 // NewService connects the service to where data is kept and where it comes from.
-func NewService(s Store, r Registry, e Exchange, research []Dataset, found evidence.Report, now func() time.Time) *Service {
-	return &Service{s, r, e, research, found, now}
+func NewService(s Store, r Registry, e Exchange, w Worker, research []Dataset, found evidence.Report, now func() time.Time) *Service {
+	return &Service{s, r, e, w, research, found, now}
 }
 
 func (s *Service) today() domain.Date { return domain.DateOf(s.now()) }

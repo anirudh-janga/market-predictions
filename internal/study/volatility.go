@@ -28,7 +28,7 @@ type Forecaster func(ctx context.Context, returns []float64, months []int) (expe
 // ForecastVolatility asks for a forecast in every month up to the last. The forecaster is
 // given only the returns known in that month.
 func ForecastVolatility(ctx context.Context, src Source, last domain.Month, forecast Forecaster) (Volatility, error) {
-	lib, first, end, err := load(ctx, src, marketSeries()...)
+	lib, first, end, err := load(ctx, src, MarketSeries()...)
 	if err != nil {
 		return Volatility{}, fmt.Errorf("volatility forecasts: %w", err)
 	}
