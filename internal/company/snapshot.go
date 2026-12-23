@@ -54,7 +54,7 @@ func Look(library timeline.Library, cik domain.CIK, quotes []domain.Quote, day d
 	if s.equity/s.MarketValue() > maxBookToMarket {
 		return Snapshot{}, fmt.Errorf("the reported share count (%.0f) does not fit the share price (%s)", s.shares, s.Price())
 	}
-	s.monthly = monthEnds(s.quotes, day)
+	s.monthly = MonthEnds(s.quotes, day)
 	return s, nil
 }
 
@@ -69,8 +69,8 @@ func (s Snapshot) recent(i sec.Item, maxMonths int) (domain.Month, float64, erro
 	return m, x, nil
 }
 
-// monthEnds returns the last price in each month that ended by day.
-func monthEnds(quotes []domain.Quote, day domain.Date) map[domain.Month]float64 {
+// MonthEnds returns the last price in each month that ended by day.
+func MonthEnds(quotes []domain.Quote, day domain.Date) map[domain.Month]float64 {
 	out := map[domain.Month]float64{}
 	for _, q := range quotes {
 		if m := q.Day().Month(); !m.End().After(day) {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/cli"
+	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/mcpserver"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
@@ -53,7 +54,10 @@ func run() error {
 }
 
 // program opens the database when a command first needs it.
-type program struct{ db *store.Store }
+type program struct {
+	db     *store.Store
+	worker *compute.Client
+}
 
 func (p *program) open(ctx context.Context) (*app.Service, error) {
 	path, err := databasePath()
@@ -64,7 +68,9 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newService(p.db)
+	// The interpreter is found, and the scripts unpacked, when a calculation first needs them.
+	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), os.Getenv("MARKETPRED_PYTHON")))
+	return newService(p.db, p.worker)
 }
 
 // interactive is the command that opens the terminal interface.
@@ -114,6 +120,9 @@ func version() string {
 }
 
 func (p *program) close() {
+	if p.worker != nil {
+		p.worker.Close()
+	}
 	if p.db != nil {
 		_ = p.db.Close()
 	}
@@ -132,7 +141,11 @@ func databasePath() (string, error) {
 	return filepath.Join(dir, "marketpred.db"), os.MkdirAll(dir, 0o700)
 }
 
-func newService(db *store.Store) (*app.Service, error) {
+func newService(db *store.Store, worker *compute.Client) (*app.Service, error) {
+	version, err := compute.Version()
+	if err != nil {
+		return nil, err
+	}
 	found, err := evidence.Published()
 	if err != nil {
 		return nil, err
@@ -142,6 +155,7 @@ func newService(db *store.Store) (*app.Service, error) {
 		// The contact is the user's choice. It is sent to the SEC alone and never stored.
 		sec.NewClient(client, sec.DefaultDataURL, sec.DefaultListURL, os.Getenv("MARKETPRED_SEC_CONTACT")),
 		quotes.NewNasdaq(client, quotes.DefaultNasdaqURL),
+		app.Worker{Calculator: worker, Version: version},
 		app.ResearchData(client, french.DefaultURL, shiller.DefaultURL),
 		found, time.Now), nil
 }

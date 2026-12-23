@@ -42,13 +42,14 @@ func RewardsLow(sort string) bool {
 	return sort == "investment" || sort == "variance" || sort == "beta"
 }
 
-func marketSeries() []string {
+// MarketSeries names the series that MarketReturns reads.
+func MarketSeries() []string {
 	return []string{french.FactorSeries("us", "mkt-rf"), french.FactorSeries("us", "rf")}
 }
 
 // MarketReturns returns the simple monthly returns of the US market, bills included.
 func MarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64, bool) {
-	names := marketSeries()
+	names := MarketSeries()
 	excess, okExcess := r.Window(names[0], last, months)
 	bills, okBills := r.Window(names[1], last, months)
 	if !okExcess || !okBills {
@@ -62,7 +63,7 @@ func MarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64,
 
 // CrossSection asks how much each decile of a sort returns beyond the US market.
 func CrossSection(ctx context.Context, src Source, sort string, h domain.Horizon) (Study, error) {
-	names := marketSeries()
+	names := MarketSeries()
 	for d := 1; d <= numDeciles; d++ {
 		names = append(names, french.DecileSeries(sort, d))
 	}
@@ -164,7 +165,7 @@ func totalGrowth(r timeline.Reader, names []string, last domain.Month, months in
 
 // Risk asks how volatile the US market will be, on a log scale.
 func Risk(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
-	lib, first, last, err := load(ctx, src, marketSeries()...)
+	lib, first, last, err := load(ctx, src, MarketSeries()...)
 	if err != nil {
 		return Study{}, fmt.Errorf("risk study: %w", err)
 	}
