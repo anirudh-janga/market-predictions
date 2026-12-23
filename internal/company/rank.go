@@ -3,7 +3,6 @@ package company
 import (
 	"fmt"
 
-	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
 	"github.com/anirudh-janga/market-predictions/internal/study"
@@ -125,18 +124,11 @@ func (s Snapshot) assetGrowth() (float64, error) {
 
 // momentum is the price change in percent over the year that ended one month ago.
 func (s Snapshot) momentum() (float64, error) {
-	last := lastFullMonth(s.day)
+	last := s.day.LastFullMonth()
 	now, okNow := s.monthly[last.Add(-1)]
 	before, okBefore := s.monthly[last.Add(-12)]
 	if !okNow || !okBefore {
 		return 0, fmt.Errorf("a year of prices is needed")
 	}
 	return 100 * (now/before - 1), nil
-}
-
-func lastFullMonth(day domain.Date) domain.Month {
-	if m := day.Month(); m.End().After(day) {
-		return m.Add(-1)
-	}
-	return day.Month()
 }

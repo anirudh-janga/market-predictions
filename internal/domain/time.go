@@ -35,6 +35,14 @@ func DateOf(t time.Time) Date {
 // AddDays returns the day n days later, or earlier when n is negative.
 func (d Date) AddDays(n int) Date { return Date{d.t.AddDate(0, 0, n)} }
 
+// LastFullMonth returns the latest month that has ended by the close of the day.
+func (d Date) LastFullMonth() Month {
+	if m := d.Month(); m.End().After(d) {
+		return m.Add(-1)
+	}
+	return d.Month()
+}
+
 // AddMonths returns the same day n months later, or the last day of that month if it is
 // shorter.
 func (d Date) AddMonths(n int) Date {
