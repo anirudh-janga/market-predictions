@@ -1,0 +1,156 @@
+// Package mcpserver offers the program's use cases to AI agents over the Model Context
+// Protocol.
+package mcpserver
+
+import (
+	"context"
+	"io"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/anirudh-janga/market-predictions/internal/app"
+)
+
+// Service is what the tools need.
+type Service interface {
+	Follow(ctx context.Context, ticker, cik string) (app.Company, error)
+	Refresh(ctx context.Context) ([]app.Refreshed, error)
+	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
+	Analyse(ctx context.Context, ticker string) (app.Analysis, error)
+	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
+	Evidence() app.Evidence
+	Review(ctx context.Context) (app.Review, error)
+}
+
+const instructions = app.Notice + `
+
+Forecasts how US-listed companies may do over one, three and five years. No model here has
+been shown to predict returns, unless show_evidence says otherwise. When you pass a result
+on, say so, give the range and not only the middle, and repeat the caveats. Do not present
+a result as a reason to buy or sell.
+
+Usual order: follow_company once, refresh_data at most once a day, then analyse_company or
+compare_companies. If refresh_data reports no prices, ask the user for a CSV file of closing
+prices and pass it to import_prices; do not make prices up.`
+
+// New returns a server with one tool for each use case.
+func New(s Service, version string) *mcp.Server {
+	server := mcp.NewServer(
+		&mcp.Implementation{Name: "marketpred", Title: "Market predictions", Version: version},
+		&mcp.ServerOptions{Instructions: instructions},
+	)
+	t := tools{s}
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "follow_company",
+		Description: "Start following a US-listed company. Needed once before it can be refreshed or analysed.",
+		Annotations: adds(true),
+	}, t.follow)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "refresh_data",
+		Description: "Download new research data, and accounts and prices of every followed company. May take a minute. Sources that failed are named in the result.",
+		Annotations: adds(true),
+	}, t.refresh)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "import_prices",
+		Description: "Store daily closing prices of a followed company from CSV text, for when they cannot be downloaded. Use only real prices that the user supplied.",
+		Annotations: adds(false),
+	}, t.importPrices)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "analyse_company",
+		Description: "Forecast a followed company over 1, 3 and 5 years: ranges, chances, reasons with their evidence grade, fair value, risk and caveats. The first forecast of a day is kept for review.",
+		Annotations: adds(false),
+	}, t.analyse)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "compare_companies",
+		Description: "Analyse several followed companies, or all of them, side by side. Read ordered_by before drawing any conclusion from the order.",
+		Annotations: adds(false),
+	}, t.compare)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "show_evidence",
+		Description: "Show how every model did when tested on history, failures included. Grades run from A, strong, to D, not supported.",
+		Annotations: reads(),
+	}, t.evidence)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "review_forecasts",
+		Description: "Compare past forecasts with what happened since.",
+		Annotations: reads(),
+	}, t.review)
+	return server
+}
+
+// adds marks a tool that stores data but never destroys any.
+func adds(openWorld bool) *mcp.ToolAnnotations {
+	destroys := false
+	return &mcp.ToolAnnotations{DestructiveHint: &destroys, IdempotentHint: true, OpenWorldHint: &openWorld}
+}
+
+func reads() *mcp.ToolAnnotations {
+	openWorld := false
+	return &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &openWorld}
+}
+
+// tools adapts the service to the protocol. An error becomes a result the agent can read.
+type tools struct{ service Service }
+
+type nothing struct{}
+
+type followInput struct {
+	Ticker string `json:"ticker" jsonschema:"ticker symbol, such as AAPL"`
+	CIK    string `json:"cik,omitempty" jsonschema:"number the SEC gave the company, such as 320193; needed unless the user has set MARKETPRED_SEC_CONTACT"`
+}
+
+func (t tools) follow(ctx context.Context, _ *mcp.CallToolRequest, in followInput) (*mcp.CallToolResult, app.Company, error) {
+	c, err := t.service.Follow(ctx, in.Ticker, in.CIK)
+	return nil, c, err
+}
+
+type refreshOutput struct {
+	Sources []app.Refreshed `json:"sources"`
+}
+
+func (t tools) refresh(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, refreshOutput, error) {
+	done, err := t.service.Refresh(ctx)
+	return nil, refreshOutput{done}, err
+}
+
+type pricesInput struct {
+	Ticker string `json:"ticker" jsonschema:"ticker symbol of a followed company"`
+	CSV    string `json:"csv" jsonschema:"CSV text with the columns date (YYYY-MM-DD) and close, adjusted for splits but not for dividends"`
+}
+
+type pricesOutput struct {
+	Changed int `json:"changed" jsonschema:"number of prices that were new or different"`
+}
+
+func (t tools) importPrices(ctx context.Context, _ *mcp.CallToolRequest, in pricesInput) (*mcp.CallToolResult, pricesOutput, error) {
+	n, err := t.service.ImportPrices(ctx, in.Ticker, strings.NewReader(in.CSV))
+	return nil, pricesOutput{n}, err
+}
+
+type analyseInput struct {
+	Ticker string `json:"ticker" jsonschema:"ticker symbol of a followed company"`
+}
+
+func (t tools) analyse(ctx context.Context, _ *mcp.CallToolRequest, in analyseInput) (*mcp.CallToolResult, app.Analysis, error) {
+	a, err := t.service.Analyse(ctx, in.Ticker)
+	return nil, a, err
+}
+
+type compareInput struct {
+	Tickers []string `json:"tickers,omitempty" jsonschema:"ticker symbols; leave out for every followed company"`
+}
+
+func (t tools) compare(ctx context.Context, _ *mcp.CallToolRequest, in compareInput) (*mcp.CallToolResult, app.Comparison, error) {
+	c, err := t.service.Compare(ctx, in.Tickers...)
+	return nil, c, err
+}
+
+func (t tools) evidence(_ context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, app.Evidence, error) {
+	return nil, t.service.Evidence(), nil
+}
+
+func (t tools) review(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, app.Review, error) {
+	r, err := t.service.Review(ctx)
+	return nil, r, err
+}

@@ -8,11 +8,16 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spf13/cobra"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/cli"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/mcpserver"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
@@ -34,7 +39,8 @@ func run() error {
 
 	var p program
 	defer p.close()
-	return cli.New(func(ctx context.Context) (cli.Service, error) { return p.open(ctx) }).ExecuteContext(ctx)
+	open := func(ctx context.Context) (cli.Service, error) { return p.open(ctx) }
+	return cli.New(open, p.serveAgents()).ExecuteContext(ctx)
 }
 
 // program opens the database when a command first needs it.
@@ -50,6 +56,28 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 		return nil, err
 	}
 	return newService(p.db)
+}
+
+// serveAgents is the command that AI agents start.
+func (p *program) serveAgents() *cobra.Command {
+	return &cobra.Command{
+		Use: "mcp", Short: "Serve AI agents over the Model Context Protocol, on standard input and output", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			service, err := p.open(cmd.Context())
+			if err != nil {
+				return err
+			}
+			return mcpserver.New(service, version()).Run(cmd.Context(), &mcp.StdioTransport{})
+		},
+	}
+}
+
+// version is the module version that Go recorded in the program.
+func version() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "unknown"
 }
 
 func (p *program) close() {
