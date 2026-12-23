@@ -43,13 +43,14 @@ are beside it, or below it in a narrow window.
 | esc | Back |
 | `a` | Follow a company |
 | `u` | Update all data, and keep a forecast of each company that was updated |
-| `i` | Import a file of prices for the selected company |
-| `r` | Run the selected item: a calculation, everything for a company, or an agent's job |
+| `i` | Import a file of prices for the selected company, and keep a forecast of it |
+| `r` | Run the selected item: a calculation, an agent's job, or all calculations for a company, which also keeps a forecast of it |
 | `g` | Go to the agents |
 | `/` | Find; `n` goes to the next match |
 | `q` | Quit |
 
-`●` ready, `◐` working, `○` no data, `✗` failed. Opening the interface keeps no forecast. What
+`●` ready, `◐` working, `○` no data, `✗` failed. Opening the interface keeps no
+forecast. The first one kept each day is final, so press `u` before `r`. What
 an agent or another terminal stores appears within a few seconds.
 
 ## Calculations
@@ -58,8 +59,8 @@ an agent or another terminal stores appears within a few seconds.
     marketpred calculate AAPL volatility  # one kind
     marketpred notes AAPL                 # what agents noted, with sources
 
-The kinds are returns, volatility, chaos and simulation. Volatility needs ten years of
-prices. They describe risk and past behaviour; **no forecast uses them**, because none could be
+The kinds are returns, volatility, chaos and simulation. They need ten,
+five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
 shown to predict.
 
 ## Every day
@@ -80,7 +81,9 @@ with their source. Everything lands in the same database.
 ### From the interface
 
 Start tmux, and `marketpred` inside it. Press `g`, open an agent, choose a job and press `r`. You
-see the exact command, and enter starts it in a new window of the same session. The agent asks
+see the command, and enter starts it in a new window of the same session. The window also gets
+settings that are not shown: where the database and Python are and, for OpenCode, the skills
+and the MCP server. The agent asks
 for permission as it always does: no option to skip that is ever added.
 
 - tmux 3.2 or later is needed. No other terminal is supported.

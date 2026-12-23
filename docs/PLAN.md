@@ -147,8 +147,9 @@ the registration before they are run, and count towards multiple testing.
 **Outcome.** Volatility models, simulations, chaos measures and return statistics run in Python.
 The volatility model failed its registered tests like the others, so no forecast uses it. The
 forecasts themselves stay in Go. What they calculate is light: averages, ranges and two small
-regressions. Their Python versions give the same numbers, so moving them would change no result,
-and every forecast would then need Python. If a Python model ever passes its tests, forecasts
+regressions. Moving them would gain nothing in method, and every forecast would then need
+Python. Only the reversion regression was compared with its Python version, and it agrees; equal
+forecasts were not shown. If a Python model ever passes its tests, forecasts
 will call the worker for it.
 
 ### One-screen interface
@@ -183,7 +184,7 @@ interface shows it as soon as it is in the database.
 - **Agents:** Claude Code, OpenCode and Antigravity CLI. Those that are not installed are
   shown with the reason.
 - **Jobs:** each skill of the plugin, for one company or all. The user picks the agent, then
-  the job, and sees the exact command before it starts.
+  the job, and sees the command before it starts.
 - **Safe by default.** The command is passed as separate words, never through a shell. No
   option that skips the agent's own permission questions is ever added.
 - **Same data.** The window gets the path of the database in use. The contact address for the
