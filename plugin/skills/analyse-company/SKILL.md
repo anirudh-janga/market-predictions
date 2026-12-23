@@ -9,8 +9,10 @@ description: Analyse one US-listed company over one, three and five years with m
    - "Follow it first": call `follow_company`. It needs the company's SEC number (CIK) unless
      the user has set `MARKETPRED_SEC_CONTACT`. Find the number at
      https://www.sec.gov/search-filings or ask the user. Then call `refresh_data` and try again.
-   - Prices missing: ask the user for a CSV file of closing prices and use `import_prices`.
-     Never estimate or invent a price.
+   - Prices missing: ask the user for a CSV file with the columns `date` and `close`, at
+     least two years up to now, better five or more. If you have a shell, run
+     `marketpred import-prices TICKER FILE`. Do not copy a long file into `import_prices`:
+     that tool is for a few new rows. Never estimate or invent a price.
 2. If the user wants more, look at the company's own filings and news. Keep what you find
    apart from what the program computed, and say which is which.
 

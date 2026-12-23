@@ -23,6 +23,8 @@ Make sure that the `bin` directory of `go env GOPATH` is in your `PATH`.
   the SEC only and never stored.
 - If **prices** cannot be downloaded, import your own file with the columns `date` and
   `close`. Prices should be adjusted for splits, but not for dividends.
+  A forecast needs at least two years of prices up to now, and one of the fair-value models
+  needs five.
 
       marketpred import-prices AAPL prices.csv
 

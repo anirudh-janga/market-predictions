@@ -12,8 +12,14 @@ description: Explain how well marketpred's models did when tested on history, in
 ## What the fields mean
 
 - **Grade**: A strong, B moderate, C weak, D not supported, - untested.
-- **R²**: the share of the baseline's squared error that the model removed. The baseline is
-  the historical average. Below zero, the model was worse than the average.
+- **R²**: the share of the baseline's squared error that the model removed. Below zero, the
+  model was worse than its baseline. The baselines differ:
+  - market models (cape, regime, neighbours, equal-weight, hedge, minimax-regret): the
+    average return so far;
+  - company-picking models (value, profitability, investment, momentum and their
+    combinations): the market's own return;
+  - risk models (entropy, hurst): a forecast from past volatility;
+  - anything else: say "its baseline" and look it up in `docs/PREREGISTRATION.md`.
 - **to 2006 / since**: models were developed on the first period, then tested once on the
   second. A model that did well only in the first most likely fitted noise.
 - **nonlinear_structure**: whether the market shows the kind of structure chaos theory needs.

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -76,7 +77,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 	}, t.evidence)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "review_forecasts",
-		Description: "Compare past forecasts with what happened since.",
+		Description: "Compare past forecasts with what happened since. Lists those that are due, and only counts the ones still waiting unless asked.",
 		Annotations: reads(),
 	}, t.review)
 	return server
@@ -203,7 +204,14 @@ func (t tools) evidence(_ context.Context, _ *mcp.CallToolRequest, _ nothing) (*
 	return nil, out, nil
 }
 
-func (t tools) review(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, app.Review, error) {
+type reviewInput struct {
+	Waiting bool `json:"include_waiting,omitempty" jsonschema:"also list forecasts whose time has not come; there can be thousands"`
+}
+
+func (t tools) review(ctx context.Context, _ *mcp.CallToolRequest, in reviewInput) (*mcp.CallToolResult, app.Review, error) {
 	r, err := t.service.Review(ctx)
+	if !in.Waiting {
+		r.Items = slices.DeleteFunc(r.Items, app.Result.Waiting)
+	}
 	return nil, r, err
 }
