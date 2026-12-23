@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net/url"
 	"slices"
+	"sync"
 	"time"
 
 	"modernc.org/sqlite" // the pure Go driver, registered as "sqlite"
@@ -27,7 +28,12 @@ var ErrNotFound = domain.ErrNotFound
 var migrations embed.FS
 
 // Store is an open database. It is safe for concurrent use, also by several processes.
-type Store struct{ db *sql.DB }
+type Store struct {
+	db *sql.DB
+
+	watching sync.Mutex
+	watcher  *sql.Conn // opened when changes are first asked for
+}
 
 // Open opens the database file at path, creating it or bringing it up to date as needed.
 func Open(ctx context.Context, path string) (*Store, error) {
@@ -39,7 +45,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open database %s: %w", path, err)
 	}
-	s := &Store{db}
+	s := &Store{db: db}
 	if err := s.migrateWhenFree(ctx); err != nil {
 		return nil, errors.Join(fmt.Errorf("open database %s: %w", path, err), db.Close())
 	}
@@ -47,7 +53,12 @@ func Open(ctx context.Context, path string) (*Store, error) {
 }
 
 // Close releases the database.
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	s.watching.Lock()
+	defer s.watching.Unlock()
+	s.stopWatching()
+	return s.db.Close()
+}
 
 // migrateWhenFree retries while another process is creating the same file. SQLite does not
 // apply its busy timeout to the first switch of a file to write-ahead logging.

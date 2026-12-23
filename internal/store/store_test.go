@@ -120,3 +120,35 @@ func TestSeveralProcessesCanOpenAndWrite(t *testing.T) {
 		wg.Wait()
 	}
 }
+
+func TestChangesByAnotherProgramAreNoticed(t *testing.T) {
+	ctx, path := context.Background(), filepath.Join(t.TempDir(), "shared.db")
+	here, there := open(t, path), open(t, path)
+	mark := func() domain.Changes {
+		t.Helper()
+		c, err := here.Changes(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	first := mark()
+	if again := mark(); again != first {
+		t.Errorf("the mark went from %v to %v without a change", first, again)
+	}
+	note, err := domain.NewNote("EXM", "x", "https://example.com", domain.MonthOf(2026, time.June).End())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := there.SaveNote(ctx, note); err != nil {
+		t.Fatal(err)
+	}
+	noted := mark()
+	if noted.Any == first.Any || noted.Inputs != first.Inputs {
+		t.Errorf("after a note: %v, was %v; want a change, but none to what forecasts use", noted, first)
+	}
+	save(t, there, observations(t, 1, 2), domain.MonthOf(2026, time.June).End(), 2)
+	if got := mark(); got.Any == noted.Any || got.Inputs == noted.Inputs {
+		t.Errorf("after new figures: %v, was %v", got, noted)
+	}
+}
