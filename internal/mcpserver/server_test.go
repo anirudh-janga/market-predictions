@@ -11,6 +11,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/mcpserver"
 )
 
@@ -36,7 +37,10 @@ func (service) Analyse(_ context.Context, ticker string) (app.Analysis, error) {
 func (service) Compare(_ context.Context, tickers ...string) (app.Comparison, error) {
 	return app.Comparison{Notice: app.Notice, Failed: tickers}, nil
 }
-func (service) Evidence() app.Evidence { return app.Evidence{Notice: app.Notice, Tested: 45} }
+func (service) Evidence() app.Evidence {
+	failed := evidence.Finding{Model: "minimax-regret", Years: 5, Holdout: &evidence.Holdout{RSquared: -0.25}}
+	return app.Evidence{Notice: app.Notice, Findings: []app.Finding{{Finding: failed, Grade: "D"}}}
+}
 func (service) Review(context.Context) (app.Review, error) {
 	return app.Review{Notice: app.Notice}, nil
 }
@@ -84,7 +88,7 @@ func TestEveryToolAnswers(t *testing.T) {
 		"import_prices":     {map[string]any{"ticker": "EXM", "csv": "date,close\n2026-01-02,5\n"}, "changed"},
 		"analyse_company":   {map[string]any{"ticker": "EXM"}, app.Notice},
 		"compare_companies": {map[string]any{"tickers": []string{"A", "B"}}, app.Notice},
-		"show_evidence":     {nil, "45"},
+		"show_evidence":     {nil, "-0.25"},
 		"review_forecasts":  {nil, app.Notice},
 	} {
 		if text, failed := call(t, c, tool, test.args); failed || !strings.Contains(text, test.want) {
