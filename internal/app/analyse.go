@@ -52,6 +52,7 @@ func caveats() []string {
 
 // What Analysis.Record can say.
 const (
+	recordNone    = "only a look; analyse the company to keep a forecast for review"
 	recordKept    = "this forecast was kept for review"
 	recordEarlier = "an earlier forecast from today is the one kept for review"
 )
@@ -126,10 +127,11 @@ func (s *Service) Analyse(ctx context.Context, ticker string) (Analysis, error) 
 	if err != nil {
 		return Analysis{}, err
 	}
-	return s.analyse(ctx, t, b)
+	return s.analyse(ctx, t, b, true)
 }
 
-func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background) (Analysis, error) {
+// analyse keeps the forecast only if asked, because the first one of a day is final.
+func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background, keep bool) (Analysis, error) {
 	l, err := s.followed(ctx, t)
 	if err != nil {
 		return Analysis{}, err
@@ -170,6 +172,10 @@ func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background) (A
 	out.Lean.Summary = s.summarise(out.Lean.Supported, ranks)
 	out.Reasons = s.reasons(ranks, b)
 	out.addFairValue(snapshot, risk)
+	if !keep {
+		out.Record = recordNone
+		return out, nil
+	}
 	added, err := s.store.SaveForecasts(ctx, forecasts)
 	if err != nil {
 		return Analysis{}, err

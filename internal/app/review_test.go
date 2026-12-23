@@ -69,3 +69,22 @@ func TestEvidenceCountsFailures(t *testing.T) {
 		t.Errorf("tested %d, supported %d, summary %q", e.Tested, e.Supported, e.Summary)
 	}
 }
+
+func TestPreviewKeepsNothing(t *testing.T) {
+	t.Parallel()
+	ctx, s := context.Background(), ready(t, openWithResearch(t), evidence.Report{}, newClock())
+	seen, err := s.Preview(ctx)
+	if err != nil || len(seen.Companies) != 1 {
+		t.Fatalf("got %+v, %v", seen, err)
+	}
+	if r, err := s.Review(ctx); err != nil || r.Waiting != 0 {
+		t.Errorf("a preview kept %d forecasts, %v", r.Waiting, err)
+	}
+	kept, err := s.Compare(ctx)
+	if err != nil || kept.Companies[0].Outlooks[0] != seen.Companies[0].Outlooks[0] {
+		t.Errorf("the preview shows another forecast than the one kept: %v", err)
+	}
+	if r, err := s.Review(ctx); err != nil || r.Waiting != 3 {
+		t.Errorf("%d forecasts kept, %v; want 3", r.Waiting, err)
+	}
+}
