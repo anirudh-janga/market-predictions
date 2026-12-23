@@ -17,14 +17,9 @@ type Note struct {
 // AddNote keeps a finding about a followed company or the market, and reports whether it
 // is new.
 func (s *Service) AddNote(ctx context.Context, subject, text, source string) (bool, error) {
-	subject, ticker, err := parseSubject(subject)
+	subject, _, err := s.subject(ctx, subject)
 	if err != nil {
 		return false, err
-	}
-	if ticker != nil {
-		if _, err := s.followed(ctx, *ticker); err != nil {
-			return false, err
-		}
 	}
 	n, err := domain.NewNote(subject, text, source, s.today())
 	if err != nil {
@@ -35,7 +30,7 @@ func (s *Service) AddNote(ctx context.Context, subject, text, source string) (bo
 
 // Notes returns what was noted about a company or the market, newest first.
 func (s *Service) Notes(ctx context.Context, subject string) ([]Note, error) {
-	subject, _, err := parseSubject(subject)
+	subject, _, err := s.subject(ctx, subject)
 	if err != nil {
 		return nil, err
 	}

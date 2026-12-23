@@ -147,7 +147,7 @@ func TestOnlyPriceFilesAreRead(t *testing.T) {
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/etc/passwd", folder, filepath.Join(dir, "missing.csv")} {
+	for _, path := range []string{"/etc/passwd", "prices.csv", folder, filepath.Join(dir, "missing.csv")} {
 		if text, failed := call(t, c, "import_prices_file", map[string]any{"ticker": "EXM", "path": path}); !failed {
 			t.Errorf("%s was read: %s", path, text)
 		}

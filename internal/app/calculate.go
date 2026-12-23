@@ -160,7 +160,7 @@ func (s *Service) calculate(ctx context.Context, k kind, subject, key string, da
 
 // Calculations returns the current result of each kind about a company or the market.
 func (s *Service) Calculations(ctx context.Context, subject string) ([]Calculation, error) {
-	subject, _, err := parseSubject(subject)
+	subject, _, err := s.subject(ctx, subject)
 	if err != nil {
 		return nil, err
 	}
@@ -236,8 +236,18 @@ func parseSubject(subject string) (string, *domain.Ticker, error) {
 	return t.String(), &t, nil
 }
 
+// subject returns the subject in its usual form, and the ticker if it is a company. The
+// company must be followed.
+func (s *Service) subject(ctx context.Context, name string) (string, *domain.Ticker, error) {
+	name, ticker, err := parseSubject(name)
+	if err == nil && ticker != nil {
+		_, err = s.followed(ctx, *ticker)
+	}
+	return name, ticker, err
+}
+
 func (s *Service) sample(ctx context.Context, subject string) (string, sample, error) {
-	subject, ticker, err := parseSubject(subject)
+	subject, ticker, err := s.subject(ctx, subject)
 	if err != nil {
 		return "", sample{}, err
 	}
@@ -248,9 +258,6 @@ func (s *Service) sample(ctx context.Context, subject string) (string, sample, e
 	growth := mean(market)
 	if ticker == nil {
 		return subject, sample{market, growth, "US market returns with dividends", last}, nil
-	}
-	if _, err := s.followed(ctx, *ticker); err != nil {
-		return "", sample{}, err
 	}
 	prices, err := s.store.Quotes(ctx, *ticker, s.today())
 	if err != nil {

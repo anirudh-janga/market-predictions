@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -16,7 +17,7 @@ import (
 func (t tools) addResearch(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "import_prices_file",
-		Description: "Store daily closing prices of a followed company from a CSV file on this computer. Better than import_prices for more than a few rows. Replaces stored prices of the same days. Use only real prices that the user supplied.",
+		Description: "Store daily closing prices of a followed company from a CSV file on this computer. Better than import_prices for more than a few rows. Replaces stored prices of the same days, and rescales older ones if the new prices show a split. Use only real prices that the user supplied.",
 		Annotations: replaces(),
 	}, t.importFile)
 	mcp.AddTool(server, &mcp.Tool{
@@ -43,13 +44,16 @@ func (t tools) addResearch(server *mcp.Server) {
 
 type fileInput struct {
 	Ticker string `json:"ticker" jsonschema:"ticker symbol of a followed company"`
-	Path   string `json:"path" jsonschema:"path of a .csv file with the columns date (YYYY-MM-DD) and close, adjusted for splits but not for dividends"`
+	Path   string `json:"path" jsonschema:"full path, from the root, of a .csv file with the columns date (YYYY-MM-DD) and close, adjusted for splits but not for dividends"`
 }
 
 // maxFile is far above a century of daily prices.
 const maxFile = 20 << 20
 
 func (t tools) importFile(ctx context.Context, _ *mcp.CallToolRequest, in fileInput) (*mcp.CallToolResult, pricesOutput, error) {
+	if !filepath.IsAbs(in.Path) { // this server may run in another directory than the agent
+		return nil, pricesOutput{}, errors.New("give the full path of the file, from the root")
+	}
 	if !strings.HasSuffix(strings.ToLower(in.Path), ".csv") {
 		return nil, pricesOutput{}, errors.New("the file's name must end in .csv")
 	}
