@@ -37,16 +37,22 @@ def regression(given: RegressionInput) -> RegressionOutput:
     width = len(given.predictors) + 1
     y = series(given.outcome, max(2 * (given.lags + 1), width + 2), "outcome")
     within(given.lags, 0, len(y) // 2 - 1, "lags")
-    columns = [np.ones(len(y))]
-    for i, values in enumerate(given.predictors):
+    x, back = np.ones((len(y), width)), np.eye(width)
+    for i, values in enumerate(given.predictors, start=1):
         if len(values) != len(y):
             raise InputError(f"predictor {i} has {len(values)} values for {len(y)} outcomes")
-        columns.append(series(values, 1, f"predictor {i}"))
-    x = np.column_stack(columns)
+        column = series(values, 1, f"predictor {i}")
+        # Large units would hide the intercept, so the fit uses units of one standard deviation.
+        centre, spread = column.mean(), column.std()
+        x[:, i] = (column - centre) / spread
+        back[i, i], back[0, i] = 1 / spread, -centre / spread
     if np.linalg.matrix_rank(x) < width:
         raise InputError("the predictors repeat each other")
     fit = sm.OLS(y, x).fit(cov_type="HAC", cov_kwds={"maxlags": given.lags, "use_correction": False})
-    return RegressionOutput(fit.params.tolist(), fit.bse.tolist(), fit.pvalues.tolist(), float(fit.rsquared))
+    coefficients = back @ fit.params
+    errors = np.sqrt(np.diag(back @ fit.cov_params() @ back.T))
+    p_values = 2 * norm.sf(np.abs(coefficients) / errors)
+    return RegressionOutput(coefficients.tolist(), errors.tolist(), p_values.tolist(), float(fit.rsquared))
 
 
 @dataclass(frozen=True)
@@ -102,6 +108,8 @@ def reversion(given: ReversionInput) -> ReversionOutput:
     the approximation of Kendall (1954). The test is that of Dickey and Fuller.
     """
     x = series(given.values, 31)
+    x = (x - x.mean()) / x.std()  # changes no result, and keeps large units from hiding the intercept
+    series(x[:-1].tolist(), 30, "values before the last")
     n = len(x) - 1
     fit = sm.OLS(x[1:], sm.add_constant(x[:-1], has_constant="add")).fit()
     if not fit.bse[1] > 0:

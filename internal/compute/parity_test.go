@@ -3,6 +3,7 @@ package compute
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"math/rand/v2"
 	"reflect"
@@ -32,6 +33,15 @@ func logistic(n int) []float64 {
 	return x
 }
 
+// changed returns the series with a function applied to each value.
+func changed(x []float64, f func(float64) float64) []float64 {
+	out := make([]float64, len(x))
+	for i, v := range x {
+		out[i] = f(v)
+	}
+	return out
+}
+
 func must[T any](t *testing.T) func(T, error) T {
 	t.Helper()
 	return func(v T, err error) T {
@@ -53,7 +63,10 @@ func same(t *testing.T, what string, python, golang float64) {
 // TestSameAsGo compares with the Go code behind the published evidence.
 func TestSameAsGo(t *testing.T) {
 	c, ctx := realWorker(t), context.Background()
-	for _, x := range [][]float64{persistent(400, 0.9), persistent(400, 1), logistic(400)} {
+	for _, x := range [][]float64{
+		persistent(400, 0.9), persistent(400, 1), logistic(400),
+		changed(persistent(400, 0.7), math.Round), // many equal distances
+	} {
 		mean := must[MeanTest](t)(c.MeanAboveZero(ctx, MeanInput{x, 12}))
 		same(t, "p-value of the mean", mean.PValue, must[float64](t)(stats.MeanAbovePValue(x, 12)))
 
@@ -77,6 +90,50 @@ func TestSameAsGo(t *testing.T) {
 		same(t, "prediction error", nonlinear.PredictionError, must[float64](t)(points.PredictionError(10)))
 		same(t, "Lyapunov exponent", nonlinear.Lyapunov, must[float64](t)(points.LyapunovExponent(6)))
 	}
+}
+
+func TestSurrogatesLikeGo(t *testing.T) {
+	x, count := persistent(300, 0.8), 99
+	python := must[Nonlinearity](t)(realWorker(t).Nonlinearity(context.Background(), NonlinearityInput{x, 3, 13, 10, 6, count, 1}))
+	source := must[*chaos.Surrogates](t)(chaos.NewSurrogates(x, 1))
+	misses := make([]float64, count)
+	for i := range misses {
+		misses[i] = must[float64](t)(must[chaos.Embedding](t)(chaos.Embed(source.Next(), 3, 13)).PredictionError(10))
+	}
+	if golang := stats.Quantile(misses, 0.5); math.Abs(python.SurrogateError/golang-1) > 0.03 {
+		t.Errorf("median surrogate error: Python %v, Go %v", python.SurrogateError, golang)
+	}
+	if p := must[float64](t)(chaos.LowerRankPValue(python.PredictionError, misses)); math.Abs(python.PValue-p) > 0.2 {
+		t.Errorf("p-value: Python %v, Go %v", python.PValue, p)
+	}
+}
+
+func TestUnitsDoNotMatter(t *testing.T) {
+	c, ctx := realWorker(t), context.Background()
+	x := persistent(400, 0.7)
+	dollars := changed(x, func(v float64) float64 { return 5e13 * (1 + 0.03*v) })
+	small, large := must[Reversion](t)(c.Reversion(ctx, ReversionInput{x})), must[Reversion](t)(c.Reversion(ctx, ReversionInput{dollars}))
+	if math.Abs(small.Statistic-large.Statistic) > 1e-6 || !large.Reverts {
+		t.Errorf("reversion in large units: %+v, want %+v", large, small)
+	}
+	fit := must[Regression](t)(c.Regression(ctx, RegressionInput{x, [][]float64{dollars}, 3}))
+	if slope := 1 / (5e13 * 0.03); math.Abs(fit.Coefficients[1]/slope-1) > 1e-6 {
+		t.Errorf("slope = %v, want %v", fit.Coefficients[1], slope)
+	}
+}
+
+func TestReversionNeedsVariationBeforeTheEnd(t *testing.T) {
+	x := changed(make([]float64, 41), func(float64) float64 { return 1 })
+	x[40] = 0.5
+	if got, err := realWorker(t).Reversion(context.Background(), ReversionInput{x}); !errors.Is(err, ErrInput) {
+		t.Errorf("got %+v, %v; want ErrInput", got, err)
+	}
+}
+
+func TestRegressionWithoutPredictors(t *testing.T) {
+	x := persistent(100, 0)
+	got := must[Regression](t)(realWorker(t).Regression(context.Background(), RegressionInput{Outcome: x, Lags: 3}))
+	same(t, "intercept", got.Coefficients[0], stats.Mean(x))
 }
 
 func TestRegressionFindsKnownEffects(t *testing.T) {

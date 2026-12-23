@@ -141,10 +141,18 @@ def _describe(x: Vector, given: NonlinearityInput) -> tuple[float, float]:
     distance = cdist(points, points, "sqeuclidean")
     index = np.arange(len(points))
     allowed = np.where(np.abs(index[:, None] - index) < given.exclude, np.inf, distance)
-    nearest = np.argpartition(allowed, given.neighbours - 1, axis=1)[:, : given.neighbours]
     following = x[given.dimension :]
-    error = float(np.mean((following - following[nearest].mean(axis=1)) ** 2))
+    forecast = _nearest(allowed, given.neighbours) @ following / given.neighbours
+    error = float(np.mean((following - forecast) ** 2))
     return error, _separation(distance, allowed.argmin(axis=1), given.steps)
+
+
+def _nearest(distance: Vector, k: int) -> Vector:
+    """Mark the k nearest points of each row with 1. Of equally near ones the earliest count."""
+    furthest = np.partition(distance, k - 1, axis=1)[:, k - 1 : k]
+    closer, tied = distance < furthest, distance == furthest
+    wanted = k - closer.sum(axis=1, keepdims=True)
+    return (closer | tied & (np.cumsum(tied, axis=1) <= wanted)).astype(float)
 
 
 def _separation(distance: Vector, partner: np.ndarray[tuple[int], np.dtype[np.intp]], steps: int) -> float:
@@ -160,7 +168,7 @@ def _separation(distance: Vector, partner: np.ndarray[tuple[int], np.dtype[np.in
     return float(np.polynomial.Polynomial.fit(np.arange(steps), logs, 1).convert().coef[1])
 
 
-def surrogate(x: Vector, rng: np.random.Generator, iterations: int = 100) -> Vector:
+def surrogate(x: Vector, rng: np.random.Generator, iterations: int = 200) -> Vector:
     """Return a random series with the values and nearly the spectrum of x (Schreiber and Schmitz, 1996)."""
     ordered, amplitudes = np.sort(x), np.abs(np.fft.rfft(x))
     y, before = rng.permutation(x), None
