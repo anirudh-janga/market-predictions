@@ -125,6 +125,9 @@ func TestRefreshSurvivesAnExchangeThatIsDown(t *testing.T) {
 	if text := fmt.Sprint(got); len(got) != 2 || got[0].Added == 0 || got[1].Error != "no answer" {
 		t.Errorf("got %s; want accounts, and prices with an error", text)
 	}
+	if _, err := s.ImportPrices(ctx, "EMX", strings.NewReader("date,close\n2026-06-01,10\n")); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("prices of a company that is not followed: %v", err)
+	}
 	if n, err := s.ImportPrices(ctx, "EXM", strings.NewReader("date,close\n2026-06-01,10\n")); err != nil || n != 1 {
 		t.Errorf("imported %d, %v", n, err)
 	}

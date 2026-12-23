@@ -130,9 +130,9 @@ func (s *Service) Analyse(ctx context.Context, ticker string) (Analysis, error) 
 }
 
 func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background) (Analysis, error) {
-	l, err := s.store.Company(ctx, t)
+	l, err := s.followed(ctx, t)
 	if err != nil {
-		return Analysis{}, fmt.Errorf("%w; follow it first", err)
+		return Analysis{}, err
 	}
 	snapshot, err := s.look(ctx, l, b)
 	if err != nil {

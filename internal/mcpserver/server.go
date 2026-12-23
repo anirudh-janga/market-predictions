@@ -4,6 +4,7 @@ package mcpserver
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
 
@@ -34,12 +35,14 @@ Usual order: follow_company once, refresh_data at most once a day, then analyse_
 compare_companies. If refresh_data reports no prices, ask the user for a CSV file of closing
 prices and pass it to import_prices; do not make prices up.`
 
-// New returns a server with one tool for each use case.
-func New(s Service, version string) *mcp.Server {
+// New returns a server with one tool for each use case. Ending the context ends any that
+// is running.
+func New(ctx context.Context, s Service, version string) *mcp.Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{Name: "marketpred", Title: "Market predictions", Version: version},
 		&mcp.ServerOptions{Instructions: instructions},
 	)
+	server.AddReceivingMiddleware(endWith(ctx))
 	t := tools{s}
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "follow_company",
@@ -53,8 +56,8 @@ func New(s Service, version string) *mcp.Server {
 	}, t.refresh)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "import_prices",
-		Description: "Store daily closing prices of a followed company from CSV text, for when they cannot be downloaded. Use only real prices that the user supplied.",
-		Annotations: adds(false),
+		Description: "Store daily closing prices of a followed company from CSV text, for when they cannot be downloaded. Replaces stored prices of the same days, and rescales older ones if the new prices show a split. Use only real prices that the user supplied.",
+		Annotations: replaces(),
 	}, t.importPrices)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "analyse_company",
@@ -85,9 +88,27 @@ func adds(openWorld bool) *mcp.ToolAnnotations {
 	return &mcp.ToolAnnotations{DestructiveHint: &destroys, IdempotentHint: true, OpenWorldHint: &openWorld}
 }
 
+// replaces marks a tool that can overwrite stored data.
+func replaces() *mcp.ToolAnnotations {
+	destroys, openWorld := true, false
+	return &mcp.ToolAnnotations{DestructiveHint: &destroys, IdempotentHint: true, OpenWorldHint: &openWorld}
+}
+
 func reads() *mcp.ToolAnnotations {
 	openWorld := false
 	return &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &openWorld}
+}
+
+// endWith cancels requests when the context ends, which the library does not do itself.
+func endWith(ctx context.Context) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(request context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			request, cancel := context.WithCancel(request)
+			defer cancel()
+			defer context.AfterFunc(ctx, cancel)()
+			return next(request, method, req)
+		}
+	}
 }
 
 // tools adapts the service to the protocol. An error becomes a result the agent can read.
@@ -111,7 +132,13 @@ type refreshOutput struct {
 
 func (t tools) refresh(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, refreshOutput, error) {
 	done, err := t.service.Refresh(ctx)
-	return nil, refreshOutput{done}, err
+	if err == nil {
+		return nil, refreshOutput{done}, nil
+	}
+	for _, r := range done { // every source failed; the agent should see how
+		err = fmt.Errorf("%w\n%s: %s", err, r.Dataset, r.Error)
+	}
+	return nil, refreshOutput{}, err
 }
 
 type pricesInput struct {

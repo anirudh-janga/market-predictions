@@ -67,7 +67,7 @@ func (p *program) serveAgents() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return mcpserver.New(service, version()).Run(cmd.Context(), &mcp.StdioTransport{})
+			return mcpserver.New(cmd.Context(), service, version()).Run(cmd.Context(), &mcp.StdioTransport{})
 		},
 	}
 }
