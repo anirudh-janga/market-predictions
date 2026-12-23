@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 )
@@ -25,21 +26,25 @@ func (m Model) View() tea.View {
 	if m.showsCompanies() {
 		body = m.list()
 	}
-	fit := lipgloss.NewStyle().MaxWidth(m.width)
-	screen := strings.Join([]string{
-		fit.Render(noticeStyle.Render(app.Notice)),
-		"",
-		fit.Render(titleStyle.Render("Long-term company forecasts")),
-		"",
-		lipgloss.NewStyle().Height(m.page.Height()).MaxHeight(m.page.Height()).MaxWidth(m.width).Render(body),
-		"",
-		fit.Render(m.statusLine()),
-		fit.Render(quietStyle.Render(m.help())),
-	}, "\n")
+	rows := m.page.Height()
+	body = lipgloss.NewStyle().Height(rows).MaxHeight(rows).MaxWidth(m.width).Render(body)
+	screen := m.header() + "\n" + body + "\n" + m.footer()
 	v := tea.NewView(screen)
 	v.AltScreen = true
 	v.WindowTitle = "marketpred"
 	return v
+}
+
+func (m Model) header() string {
+	return m.wrap(noticeStyle, app.Notice) + "\n\n" + m.wrap(titleStyle, "Long-term company forecasts") + "\n"
+}
+
+func (m Model) footer() string {
+	return "\n" + m.wrap(lipgloss.NewStyle(), m.statusLine()) + "\n" + m.wrap(quietStyle, m.help())
+}
+
+func (m Model) wrap(style lipgloss.Style, text string) string {
+	return style.Render(ansi.Wrap(text, m.width, ""))
 }
 
 // showsCompanies reports whether the list is on screen, also while waiting or typing.

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/term"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
@@ -44,7 +46,9 @@ func run() error {
 	open := func(ctx context.Context) (cli.Service, error) { return p.open(ctx) }
 	screen := p.interactive()
 	root := cli.New(open, screen, p.serveAgents())
-	root.RunE = screen.RunE // the screen is what opens when no command is given
+	if atTerminal() { // elsewhere, such as in a script, no command gives help
+		root.RunE = screen.RunE
+	}
 	return root.ExecuteContext(ctx)
 }
 
@@ -66,8 +70,11 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 // interactive is the command that opens the terminal interface.
 func (p *program) interactive() *cobra.Command {
 	return &cobra.Command{
-		Use: "tui", Short: "Open the terminal interface; the same as giving no command", Args: cobra.NoArgs,
+		Use: "tui", Short: "Open the terminal interface; the same as giving no command at a terminal", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !atTerminal() {
+				return errors.New("the interface needs a terminal; see marketpred --help for commands that do not")
+			}
 			service, err := p.open(cmd.Context())
 			if err != nil {
 				return err
@@ -78,6 +85,10 @@ func (p *program) interactive() *cobra.Command {
 			return err
 		},
 	}
+}
+
+func atTerminal() bool {
+	return term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 }
 
 // serveAgents is the command that AI agents start.

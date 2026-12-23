@@ -159,6 +159,22 @@ func TestKeysWaitForTheWorkToEnd(t *testing.T) {
 	}
 }
 
+func TestNarrowScreenShowsTheWholeNoticeAndProblem(t *testing.T) {
+	s := open(t)
+	s.send(tea.WindowSizeMsg{Width: 30, Height: 24})
+	s.press("enter")
+	text := s.text()
+	flat := strings.Join(strings.Fields(text), " ")
+	for _, want := range []string{app.Notice, "Problem: no prices", "a add", "q quit"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the screen lacks %q:\n%s", want, text)
+		}
+	}
+	if rows := strings.Count(text, "\n") + 1; rows != 24 {
+		t.Errorf("the screen has %d rows, want 24", rows)
+	}
+}
+
 func TestSmallScreen(t *testing.T) {
 	s := open(t)
 	for _, size := range []tea.WindowSizeMsg{{Width: 1, Height: 1}, {}, {Width: 20, Height: 8}} {

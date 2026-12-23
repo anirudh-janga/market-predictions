@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
@@ -72,6 +73,11 @@ func (m Model) Init() tea.Cmd {
 
 // Update handles a key, a new size or the outcome of a use case.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.handle(msg)
+	return next.fit(), cmd
+}
+
+func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		return m.resize(msg.Width, msg.Height), nil
@@ -92,22 +98,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m.forward(msg)
 }
 
-// headerLines and footerLines are the rows that View uses around the page.
-const (
-	headerLines = 4
-	footerLines = 3
-)
-
 func (m Model) resize(width, height int) Model {
-	m.width, m.height = width, height
-	m.page.SetWidth(width)
-	m.page.SetHeight(max(height-headerLines-footerLines, 1))
-	m.page.SetContent(ansi.Wrap(m.text, max(width, 1), ""))
-	m.input.SetWidth(max(width-len(m.input.Prompt)-1, 1))
+	m.width, m.height = max(width, 1), height
+	m.page.SetWidth(m.width)
+	m.page.SetContent(ansi.Wrap(m.text, m.width, ""))
+	m.input.SetWidth(max(m.width-len(m.input.Prompt)-1, 1))
+	return m.fit()
+}
+
+// fit gives the page the rows that the header and footer leave. Those wrap, so that the
+// notice and problems can always be read in full.
+func (m Model) fit() Model {
+	m.page.SetHeight(max(m.height-lipgloss.Height(m.header())-lipgloss.Height(m.footer()), 1))
 	return m
 }
 
-func (m Model) tick(msg spinner.TickMsg) (tea.Model, tea.Cmd) {
+func (m Model) tick(msg spinner.TickMsg) (Model, tea.Cmd) {
 	if m.mode != working {
 		return m, nil
 	}
@@ -124,13 +130,13 @@ func (m Model) showCompanies(msg companiesLoaded) Model {
 }
 
 func (m Model) showPage(msg pageLoaded) Model {
-	m.mode, m.status = reading, ""
+	m.mode, m.status = reading, msg.status
 	m.text = paint(strings.TrimPrefix(msg.text, app.Notice+"\n\n"), msg.lean)
 	m.page.GotoTop()
 	return m.resize(m.width, m.height)
 }
 
-func (m Model) press(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	if key.String() == "ctrl+c" || key.String() == "q" && m.mode != typing {
 		return m, tea.Quit
 	}
@@ -144,7 +150,7 @@ func (m Model) press(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m Model) pressTyping(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m Model) pressTyping(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
 	case "esc":
 		m.input.Blur()
@@ -162,7 +168,7 @@ func (m Model) pressTyping(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m.forward(key)
 }
 
-func (m Model) pressBrowsing(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m Model) pressBrowsing(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
 	case "a":
 		m.mode, m.status = typing, ""
@@ -186,7 +192,7 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m.pressChoosing(key)
 }
 
-func (m Model) pressChoosing(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+func (m Model) pressChoosing(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
 	case "up", "k":
 		m.selected = max(m.selected-1, 0)
@@ -203,7 +209,7 @@ func (m Model) pressChoosing(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 // start shows that a use case is running until its outcome arrives.
-func (m Model) start(doing string, job tea.Cmd) (tea.Model, tea.Cmd) {
+func (m Model) start(doing string, job tea.Cmd) (Model, tea.Cmd) {
 	m.before, m.mode, m.doing, m.status = m.mode, working, doing, ""
 	if m.before == typing {
 		m.before = choosing
@@ -212,7 +218,7 @@ func (m Model) start(doing string, job tea.Cmd) (tea.Model, tea.Cmd) {
 }
 
 // forward passes a message on to the part of the screen in use.
-func (m Model) forward(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m Model) forward(msg tea.Msg) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch m.mode {
 	case typing:

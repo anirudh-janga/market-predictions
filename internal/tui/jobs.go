@@ -21,8 +21,9 @@ type (
 		status    string
 	}
 	pageLoaded struct {
-		text string
-		lean float64
+		text   string
+		lean   float64
+		status string
 	}
 	changed struct{ status string } // the list of companies is out of date
 	failed  struct{ err error }
@@ -58,6 +59,9 @@ func (j jobs) follow(ticker, cik string) tea.Cmd {
 func (j jobs) refresh() tea.Cmd {
 	return j.run(func(ctx context.Context) (tea.Msg, error) {
 		done, err := j.service.Refresh(ctx)
+		if err != nil && len(done) > 0 { // every source failed; the page says how
+			return pageLoaded{text: present.Refreshed(done), status: "Problem: nothing could be refreshed"}, nil
+		}
 		return pageLoaded{text: present.Refreshed(done)}, err
 	})
 }
@@ -65,7 +69,7 @@ func (j jobs) refresh() tea.Cmd {
 func (j jobs) analyse(ticker string) tea.Cmd {
 	return j.run(func(ctx context.Context) (tea.Msg, error) {
 		a, err := j.service.Analyse(ctx, ticker)
-		return pageLoaded{present.Analysis(a), a.Lean.Supported}, err
+		return pageLoaded{text: present.Analysis(a), lean: a.Lean.Supported}, err
 	})
 }
 
