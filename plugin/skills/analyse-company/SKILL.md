@@ -1,0 +1,31 @@
+---
+name: analyse-company
+description: Analyse one US-listed company over one, three and five years with marketpred, covering forecast range, reasons for and against, fair value and risk. Use when the user asks how a stock or company may do in the long term, or whether it looks cheap or expensive.
+---
+
+# Analyse a company
+
+1. Call `analyse_company` with the ticker.
+   - "Follow it first": call `follow_company`. It needs the company's SEC number (CIK) unless
+     the user has set `MARKETPRED_SEC_CONTACT`. Find the number at
+     https://www.sec.gov/search-filings or ask the user. Then call `refresh_data` and try again.
+   - Prices missing: ask the user for a CSV file with the columns `date` and `close`, at
+     least two years up to now, better five or more. If you have a shell, run
+     `marketpred import-prices TICKER FILE`. Do not copy a long file into `import_prices`:
+     that tool is for a few new rows. Never estimate or invent a price.
+2. If the user wants more, look at the company's own filings and news. Keep what you find
+   apart from what the program computed, and say which is which.
+
+## Report
+
+Start with: "An experiment, for fun. Not financial advice."
+
+- The lean and its `summary`. Use `lean.supported`. Mention `lean.suggested` only as what
+  unproven models would say.
+- Each horizon as a range with its probability, never the middle figure alone.
+- Reasons for and against, each with its evidence grade. D means not supported by the tests.
+- Fair value, marked untested, and everything in `cannot_say`.
+- The `caveats`, in your own words but complete.
+
+Do not tell the user to buy, sell or hold. Do not suggest day trading or options: the program
+says nothing about them.

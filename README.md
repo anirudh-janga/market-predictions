@@ -14,8 +14,19 @@ It does not day trade, time the market in the short term, or cover options.
 and game theory, could be shown to predict long-term returns or risk. See
 [the evidence](docs/EVIDENCE.md).
 
-**Status:** under construction. See [the plan](docs/PLAN.md) for what is built and
-what comes next.
+## Start
+
+    go install github.com/anirudh-janga/market-predictions/cmd/marketpred@latest
+    marketpred follow AAPL --cik 320193
+    marketpred refresh
+    marketpred
+
+The [user guide](docs/GUIDE.md) covers prices, the daily routine and the limits. For AI agents
+there is a plugin with skills and an MCP server:
+
+    /plugin install marketpred --marketplace anirudh-janga/market-predictions
+
+[The plan](docs/PLAN.md) lists how it was built, and [AGENTS.md](AGENTS.md) how to change it.
 
 ## Privacy
 

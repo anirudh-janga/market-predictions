@@ -42,7 +42,9 @@ func (service) Evidence() app.Evidence {
 	return app.Evidence{Notice: app.Notice, Findings: []app.Finding{{Finding: failed, Grade: "D"}}}
 }
 func (service) Review(context.Context) (app.Review, error) {
-	return app.Review{Notice: app.Notice}, nil
+	return app.Review{Notice: app.Notice, Waiting: 1, Items: []app.Result{
+		{Ticker: "EARLY", Status: "waiting"}, {Ticker: "DUE", Status: "judged"},
+	}}, nil
 }
 
 func connect(t *testing.T, s mcpserver.Service) *mcp.ClientSession {
@@ -153,5 +155,15 @@ func TestInterruptEndsRunningTools(t *testing.T) {
 	}()
 	if text, failed := call(t, c, "refresh_data", nil); !failed || !strings.Contains(text, "canceled") {
 		t.Errorf("failed = %v, answer %s", failed, text)
+	}
+}
+
+func TestReviewListsWaitingForecastsOnlyIfAsked(t *testing.T) {
+	c := connect(t, service{})
+	if text, _ := call(t, c, "review_forecasts", nil); strings.Contains(text, "EARLY") || !strings.Contains(text, "DUE") {
+		t.Errorf("by default: %s", text)
+	}
+	if text, _ := call(t, c, "review_forecasts", map[string]any{"include_waiting": true}); !strings.Contains(text, "EARLY") {
+		t.Errorf("when asked: %s", text)
 	}
 }

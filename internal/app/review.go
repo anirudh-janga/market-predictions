@@ -134,6 +134,9 @@ type Result struct {
 	Inside  *bool    `json:"inside_range,omitempty"`
 }
 
+// Waiting reports whether the forecast's time has not come.
+func (r Result) Waiting() bool { return r.Status == statusWaiting }
+
 // What Result.Status can be.
 const (
 	statusWaiting = "waiting"
