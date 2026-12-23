@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -12,97 +11,109 @@ import (
 )
 
 var (
-	noticeStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
-	titleStyle    = lipgloss.NewStyle().Bold(true)
-	selectedStyle = lipgloss.NewStyle().Reverse(true)
-	quietStyle    = lipgloss.NewStyle().Faint(true)
-	bullishStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Green)
-	bearishStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Red)
+	noticeStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
+	titleStyle   = lipgloss.NewStyle().Bold(true)
+	readingStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
+	quietStyle   = lipgloss.NewStyle().Faint(true)
 )
+
+// narrow is the width below which the details go under the tree and not beside it.
+const narrow = 70
+
+// layout is the space for each part of the screen.
+type layout struct {
+	stacked                   bool
+	treeWidth, treeHeight     int
+	detailWidth, detailHeight int // without the title
+}
+
+// layout shares out what the lines at the top and bottom leave. Those wrap, so that the
+// notice and problems can always be read in full.
+func (m Model) layout() layout {
+	rows := max(m.height-lipgloss.Height(m.top())-lipgloss.Height(m.bottom()), 1)
+	if m.width < narrow {
+		upper := max(rows*3/5, 1)
+		return layout{true, m.width, upper, m.width, max(rows-upper-1, 0)}
+	}
+	left := min(m.width*45/100, 60)
+	return layout{false, left, rows, m.width - left - 2, max(rows-1, 0)}
+}
+
+// fit gives the tree and the details their space, and the details their text.
+func (m Model) fit() Model {
+	l := m.layout()
+	m.tree = m.tree.SetSize(l.treeWidth, l.treeHeight)
+	_, text := m.outline.Detail(m.tree.Selected())
+	m.details.SetWidth(l.detailWidth)
+	m.details.SetHeight(l.detailHeight)
+	m.details.SetContent(ansi.Wrap(text, l.detailWidth, ""))
+	return m
+}
 
 // View draws the screen, with the notice first.
 func (m Model) View() tea.View {
-	body := m.page.View()
-	if m.showsCompanies() {
-		body = m.list()
+	l := m.layout()
+	items := block(m.tree.View(), l.treeWidth, l.treeHeight)
+	details := m.title(l.detailWidth)
+	if l.detailHeight > 0 {
+		details += "\n" + block(m.details.View(), l.detailWidth, l.detailHeight)
 	}
-	rows := m.page.Height()
-	body = lipgloss.NewStyle().Height(rows).MaxHeight(rows).MaxWidth(m.width).Render(body)
-	screen := m.header() + "\n" + body + "\n" + m.footer()
-	v := tea.NewView(screen)
+	body := items + "\n" + details
+	if !l.stacked {
+		line := quietStyle.Render(strings.TrimSuffix(strings.Repeat("│ \n", l.treeHeight), "\n"))
+		body = lipgloss.JoinHorizontal(lipgloss.Top, items, line, details)
+	}
+	v := tea.NewView(m.top() + "\n" + body + "\n" + m.bottom())
 	v.AltScreen = true
 	v.WindowTitle = "marketpred"
 	return v
 }
 
-func (m Model) header() string {
-	return m.wrap(noticeStyle, app.Notice) + "\n\n" + m.wrap(titleStyle, "Long-term company forecasts") + "\n"
+func (m Model) title(width int) string {
+	title, _ := m.outline.Detail(m.tree.Selected())
+	style := titleStyle
+	if m.reading {
+		style = readingStyle
+	}
+	return style.Render(ansi.Truncate(title, width, "…"))
 }
 
-func (m Model) footer() string {
-	return "\n" + m.wrap(lipgloss.NewStyle(), m.statusLine()) + "\n" + m.wrap(quietStyle, m.help())
+// block cuts or fills text to an exact size.
+func block(text string, width, height int) string {
+	return lipgloss.NewStyle().Width(width).MaxWidth(width).Height(height).MaxHeight(height).Render(text)
+}
+
+func (m Model) top() string { return m.wrap(noticeStyle, app.Notice) }
+
+func (m Model) bottom() string {
+	return m.wrap(lipgloss.NewStyle(), m.statusLine()) + "\n" + m.wrap(quietStyle, m.help())
 }
 
 func (m Model) wrap(style lipgloss.Style, text string) string {
 	return style.Render(ansi.Wrap(text, m.width, ""))
 }
 
-// showsCompanies reports whether the list is on screen, also while waiting or typing.
-func (m Model) showsCompanies() bool {
-	return m.mode == choosing || m.mode == typing || m.mode == working && m.before == choosing
-}
-
-func (m Model) list() string {
-	if len(m.companies) == 0 {
-		return "No companies are followed yet. Press a to add one."
-	}
-	var lines []string
-	for i, c := range m.companies {
-		line := fmt.Sprintf(" %-8s %s ", c.Ticker, c.Name)
-		if i == m.selected {
-			line = selectedStyle.Render(line)
-		}
-		lines = append(lines, line)
-	}
-	first := max(0, min(m.selected-m.page.Height()/2, len(lines)-m.page.Height()))
-	return strings.Join(lines[first:], "\n")
-}
-
 func (m Model) statusLine() string {
-	switch m.mode {
-	case working:
-		return m.busy.View() + " " + m.doing + "..."
-	case typing:
+	var parts []string
+	if m.asking != nothing {
 		return m.input.View()
-	default:
-		return m.status
 	}
+	if m.doing != "" {
+		parts = append(parts, m.busy.View()+m.doing)
+	}
+	if m.status != "" {
+		parts = append(parts, m.status)
+	}
+	return strings.Join(parts, " · ")
 }
 
 func (m Model) help() string {
-	const pages = "c compare · e evidence · p past forecasts · u update data · a add · q quit"
-	switch m.mode {
-	case working:
-		return "q quit"
-	case typing:
-		if m.status != "" {
-			return m.status
-		}
-		return "enter follow · esc back"
-	case reading:
-		return "↑/↓ scroll · esc companies · " + pages
+	switch {
+	case m.asking != nothing:
+		return "enter confirm · esc back"
+	case m.reading:
+		return "↑↓ scroll · esc back · r run · q quit"
 	default:
-		return "↑/↓ choose · enter analyse · " + pages
+		return "↑↓ move · enter open · a follow · u update · i import · r run · / find · q quit"
 	}
-}
-
-// paint colours the meter's marker by its side.
-func paint(text string, lean float64) string {
-	style := titleStyle
-	if lean > 0 {
-		style = bullishStyle
-	} else if lean < 0 {
-		style = bearishStyle
-	}
-	return strings.Replace(text, "●", style.Render("●"), 1)
 }

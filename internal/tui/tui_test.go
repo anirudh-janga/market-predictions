@@ -2,10 +2,13 @@ package tui_test
 
 import (
 	"context"
-	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -13,46 +16,85 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/tui"
 )
 
-// service follows two companies, of which only the second can be analysed.
-type service struct{ followed *[]app.Company }
-
-func newService() service {
-	return service{&[]app.Company{{Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "EXM", Name: "Example Corp"}}}
+// service follows two companies, of which only EXM can be analysed.
+type service struct {
+	companies  []app.Company
+	calculated []app.Calculation
+	notes      []app.Note
+	imported   string
 }
 
-func (s service) Follow(_ context.Context, ticker, cik string) (app.Company, error) {
-	c := app.Company{Ticker: ticker, Name: "New Corp", CIK: cik}
-	*s.followed = append(*s.followed, c)
+func newService() *service {
+	return &service{companies: []app.Company{{Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "EXM", Name: "Example Corp"}}}
+}
+
+func (s *service) Follow(_ context.Context, ticker, cik string) (app.Company, error) {
+	c := app.Company{Ticker: strings.ToUpper(ticker), Name: "New Corp", CIK: cik}
+	s.companies = append(s.companies, c)
 	return c, nil
 }
-func (s service) Companies(context.Context) ([]app.Company, error) { return *s.followed, nil }
-func (service) Refresh(context.Context) ([]app.Refreshed, error) {
+func (s *service) Companies(context.Context) ([]app.Company, error) { return s.companies, nil }
+func (*service) Refresh(context.Context) ([]app.Refreshed, error) {
 	return []app.Refreshed{{Dataset: "EXM prices", Added: 7}}, nil
 }
-func (service) Analyse(_ context.Context, ticker string) (app.Analysis, error) {
-	if ticker == "BAD" {
-		return app.Analysis{}, errors.New("no prices")
+func (s *service) ImportPrices(_ context.Context, ticker string, csv io.Reader) (int, error) {
+	text, err := io.ReadAll(csv)
+	s.imported = ticker + " " + string(text)
+	return 9, err
+}
+func (*service) Compare(_ context.Context, tickers ...string) (app.Comparison, error) {
+	var out app.Comparison
+	for _, t := range tickers {
+		if t != "EXM" {
+			out.Failed = append(out.Failed, app.Failure{Ticker: t, Reason: "no prices"})
+			continue
+		}
+		out.Companies = append(out.Companies, app.Analysis{
+			Company: app.Company{Ticker: t}, Price: 12.5, Lean: app.Lean{Summary: "neutral: nothing is proven"},
+			Outlooks: []app.Outlook{{Years: 5, Low: -0.1, High: 0.2}},
+		})
 	}
-	return app.Analysis{Notice: app.Notice, Company: app.Company{Ticker: ticker, Name: "Example Corp"}}, nil
+	return out, nil
 }
-func (service) Compare(context.Context, ...string) (app.Comparison, error) {
-	return app.Comparison{Basis: "steadiness"}, nil
+func (*service) Kinds() []app.Kind {
+	return []app.Kind{{Name: "returns", Title: "Average return"}, {Name: "chaos", Title: "Chaos and memory"}}
 }
-func (service) Evidence() app.Evidence { return app.Evidence{Summary: "0 of 45 tests"} }
-func (service) Review(context.Context) (app.Review, error) {
+func (s *service) CalculateAll(_ context.Context, subject string, kinds ...string) (done []app.Calculation, failed []string) {
+	if len(kinds) == 0 {
+		return nil, []string{"all of them failed"}
+	}
+	s.calculated = append(s.calculated, app.Calculation{Kind: kinds[0], Subject: subject, Evidence: "describes the past"})
+	return s.calculated, nil
+}
+func (s *service) Calculations(_ context.Context, subject string) ([]app.Calculation, error) {
+	if subject != "EXM" {
+		return nil, nil
+	}
+	return s.calculated, nil
+}
+func (s *service) Notes(_ context.Context, subject string) ([]app.Note, error) {
+	if subject != app.USMarket {
+		return nil, nil
+	}
+	return s.notes, nil
+}
+func (*service) Evidence() app.Evidence { return app.Evidence{Tested: 48, Summary: "0 of 48 tests"} }
+func (*service) Review(context.Context) (app.Review, error) {
 	return app.Review{Waiting: 3}, nil
 }
 
 // screen drives the interface as a terminal would.
 type screen struct {
-	t     *testing.T
-	model tea.Model
-	quit  bool
+	t       *testing.T
+	service *service
+	model   tea.Model
+	quit    bool
 }
 
 func open(t *testing.T) *screen {
 	t.Helper()
-	s := &screen{t: t, model: tui.New(context.Background(), newService())}
+	fake := newService()
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return s
@@ -61,7 +103,7 @@ func open(t *testing.T) *screen {
 func (s *screen) send(msg tea.Msg) {
 	var cmd tea.Cmd
 	s.model, cmd = s.model.Update(msg)
-	if _, key := msg.(tea.KeyPressMsg); key && strings.Contains(s.text(), "SEC number: ") {
+	if strings.Contains(s.text(), "enter confirm") {
 		return // the command only blinks the cursor
 	}
 	s.finish(cmd)
@@ -75,16 +117,17 @@ func (s *screen) finish(cmd tea.Cmd) {
 	}
 	switch msg := cmd().(type) {
 	case tea.BatchMsg:
-		s.finish(msg[0]) // the use case; the second is the spinner
+		s.finish(msg[0]) // the work; the others are timers
 	case tea.QuitMsg:
 		s.quit = true
+	case spinner.TickMsg:
 	default:
 		s.send(msg)
 	}
 }
 
 func (s *screen) press(keys ...string) {
-	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown}
+	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "left": tea.KeyLeft, "tab": tea.KeyTab}
 	for _, k := range keys {
 		if code, ok := special[k]; ok {
 			s.send(tea.KeyPressMsg{Code: code})
@@ -98,48 +141,122 @@ func (s *screen) press(keys ...string) {
 
 func (s *screen) text() string { return ansi.Strip(s.model.View().Content) }
 
-func (s *screen) shows(want string) {
+func (s *screen) shows(wanted ...string) {
 	s.t.Helper()
 	text := s.text()
-	if !strings.HasPrefix(text, app.Notice) {
+	if !strings.HasPrefix(strings.Join(strings.Fields(text), " "), app.Notice) {
 		s.t.Errorf("the screen does not begin with the notice:\n%s", text)
 	}
-	if !strings.Contains(text, want) {
-		s.t.Errorf("the screen lacks %q:\n%s", want, text)
+	for _, want := range wanted {
+		if !strings.Contains(text, want) {
+			s.t.Errorf("the screen lacks %q:\n%s", want, text)
+		}
 	}
 }
 
-func TestPages(t *testing.T) {
+func TestOpeningTheTreeDownToALeaf(t *testing.T) {
 	s := open(t)
-	s.shows("Example Corp")
-	for key, want := range map[string]string{
-		"c": "steadiness", "e": "0 of 45 tests", "p": "3 waiting", "u": "EXM prices",
-	} {
-		s.press(key)
-		s.shows(want)
-	}
-	s.press("esc")
-	s.shows("enter analyse")
-}
-
-func TestAnalyseTheChosenCompany(t *testing.T) {
-	s := open(t)
+	s.shows("Companies · 2", "US market", "Evidence · 0 of 48", "Past forecasts · 3 waiting", "Data")
 	s.press("enter")
-	s.shows("Problem: no prices")
-	s.press("down", "down", "down", "enter")
-	s.shows("Example Corp (EXM)")
+	s.shows("✗ BAD · Bad Corp", "● EXM · Example Corp", "$12.50 · neutral", "5 years · -10.0% to +20.0% a year")
+	s.press("/EXM", "enter", "enter", "down", "enter", "down")
+	s.shows("▾ Outlook", "Middle · +0.0%", "↑↓ move")
+	s.press("enter") // a leaf: its details get the arrow keys
+	s.shows("↑↓ scroll")
+	s.press("esc", "left", "left")
+	s.shows("▸ Outlook", "↑↓ move")
+}
+
+func TestTheReasonForAMissingForecastIsShown(t *testing.T) {
+	s := open(t)
+	s.press("/bad", "enter")
+	s.shows("No forecast", "no prices")
+}
+
+func TestFind(t *testing.T) {
+	s := open(t)
+	s.press("/corp", "enter")
+	s.shows("no prices") // the details of BAD
+	s.press("n")
+	s.shows("bearish") // those of EXM
+	s.press("/zebra", "enter")
+	s.shows("Nothing found")
 }
 
 func TestFollow(t *testing.T) {
 	s := open(t)
-	s.press("a", "enter")
+	s.press("a", "one two three", "enter")
 	s.shows("Type a ticker")
-	s.press("qed 42") // q is a letter here, not quit
+	s.press("a", "qed 42") // q is a letter here, not quit
 	s.shows("qed 42")
 	s.press("enter")
-	s.shows("Following New Corp")
+	s.shows("Following New Corp", "Companies · 3")
 	if s.quit {
 		t.Error("typing q ended the program")
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	s := open(t)
+	s.press("u")
+	s.shows("Updated", "1 of 1 sources updated")
+}
+
+func TestImport(t *testing.T) {
+	s := open(t)
+	s.press("i")
+	s.shows("Choose a company first")
+	file := filepath.Join(t.TempDir(), "p.csv")
+	if err := os.WriteFile(file, []byte("prices"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.press("/EXM", "enter", "i", file, "enter")
+	s.shows("EXM · 9 prices")
+	if s.service.imported != "EXM prices" {
+		t.Errorf("imported %q", s.service.imported)
+	}
+	s.press("i", file+"x", "enter")
+	s.shows("Problem: ", "no such file")
+}
+
+func TestRunACalculation(t *testing.T) {
+	s := open(t)
+	s.press("r")
+	s.shows("Choose a company")
+	s.press("/EXM", "enter", "r")
+	s.shows("Problem: all of them failed")
+	s.press("/average", "enter", "r")
+	s.shows("Calculations · 1 of 2")
+	s.press("/average", "enter")
+	for range 9 { // the US market has the same calculations
+		if strings.Contains(s.text(), "Trust · describes the past") {
+			return
+		}
+		s.press("n")
+	}
+	s.shows("Trust · describes the past")
+}
+
+func TestWhatAgentsStoreAppears(t *testing.T) {
+	fake := newService()
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	batch, ok := s.model.Init()().(tea.BatchMsg)
+	if !ok || len(batch) != 3 {
+		t.Fatal("opening does not start a timer")
+	}
+	s.finish(batch[0])
+	fake.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
+	due, cmd := s.model.Update(batch[2]())
+	s.model, _ = due.Update(cmd())
+	s.press("/rates", "enter")
+	s.shows("Source · https://example.com")
+}
+
+func TestOneWorkAtATime(t *testing.T) {
+	m := tea.Model(tui.New(context.Background(), newService(), 0)) // still opening
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'u', Text: "u"})
+	if cmd != nil || !strings.Contains(next.View().Content, "Wait until") {
+		t.Error("a second piece of work started before the first ended")
 	}
 }
 
@@ -151,32 +268,24 @@ func TestQuit(t *testing.T) {
 	}
 }
 
-func TestKeysWaitForTheWorkToEnd(t *testing.T) {
-	m := tui.New(context.Background(), newService()) // still opening
-	next, cmd := m.Update(tea.KeyPressMsg{Code: 'u', Text: "u"})
-	if cmd != nil || !strings.Contains(next.View().Content, "Opening") {
-		t.Error("a second piece of work started before the first ended")
-	}
-}
-
-func TestNarrowScreenShowsTheWholeNoticeAndProblem(t *testing.T) {
+func TestTheScreenIsFilledExactly(t *testing.T) {
 	s := open(t)
-	s.send(tea.WindowSizeMsg{Width: 30, Height: 24})
-	s.press("enter")
-	text := s.text()
-	flat := strings.Join(strings.Fields(text), " ")
-	for _, want := range []string{app.Notice, "Problem: no prices", "a add", "q quit"} {
-		if !strings.Contains(flat, want) {
-			t.Errorf("the screen lacks %q:\n%s", want, text)
+	s.press("enter", "/bad", "enter")
+	for _, size := range []tea.WindowSizeMsg{{Width: 160, Height: 50}, {Width: 80, Height: 24}, {Width: 69, Height: 24}, {Width: 40, Height: 20}} {
+		s.send(size)
+		lines := strings.Split(s.text(), "\n")
+		if len(lines) != size.Height {
+			t.Errorf("%dx%d: %d rows\n%s", size.Width, size.Height, len(lines), s.text())
+		}
+		for _, l := range lines {
+			if ansi.StringWidth(l) > size.Width {
+				t.Errorf("%dx%d: %q is too wide", size.Width, size.Height, l)
+			}
+		}
+		if flat := strings.Join(strings.Fields(s.text()), " "); !strings.Contains(flat, app.Notice) || !strings.Contains(flat, "q quit") {
+			t.Errorf("%dx%d: the notice or the help is cut\n%s", size.Width, size.Height, s.text())
 		}
 	}
-	if rows := strings.Count(text, "\n") + 1; rows != 24 {
-		t.Errorf("the screen has %d rows, want 24", rows)
-	}
-}
-
-func TestSmallScreen(t *testing.T) {
-	s := open(t)
 	for _, size := range []tea.WindowSizeMsg{{Width: 1, Height: 1}, {}, {Width: 20, Height: 8}} {
 		s.send(size)
 		_ = s.model.View() // must not panic
