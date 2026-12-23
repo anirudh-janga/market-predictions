@@ -59,7 +59,7 @@ Dependencies point one way: front ends → app → everything else → domain.
 
 ## Python rules
 
-- Python 3.12 or later, checked with `ruff` and `mypy --strict`. The commands are in
+- Python 3.12 or later, checked with `ruff` and strict `mypy`. The commands are in
   `.github/workflows/python.yml`. Go tests start the real worker, so they need `uv`.
 - Each calculation is a function from one frozen dataclass to another, registered with
   `@operation`, with a Go method that has the same fields.

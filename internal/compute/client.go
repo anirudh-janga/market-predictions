@@ -84,7 +84,7 @@ type response struct {
 // call runs one calculation and decodes its output into a value of type Out.
 func call[Out any](ctx context.Context, c *Client, op string, input any) (Out, error) {
 	var out Out
-	raw, err := c.roundTrip(ctx, op, input)
+	raw, err := c.roundTrip(ctx, op, withoutNil(input))
 	if err != nil {
 		return out, fmt.Errorf("calculate %s: %w", op, err)
 	}

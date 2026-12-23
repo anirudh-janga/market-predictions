@@ -55,3 +55,19 @@ func matchesStruct(raw json.RawMessage, t reflect.Type, where string) error {
 	}
 	return errors.Join(unknown...)
 }
+
+// withoutNil returns a copy of an input in which slices that are nil are empty instead,
+// because nil would be sent as null.
+func withoutNil(input any) any {
+	if reflect.TypeOf(input).Kind() != reflect.Struct {
+		return input
+	}
+	clone := reflect.New(reflect.TypeOf(input)).Elem()
+	clone.Set(reflect.ValueOf(input))
+	for i := range clone.NumField() {
+		if f := clone.Field(i); f.Kind() == reflect.Slice && f.IsNil() {
+			f.Set(reflect.MakeSlice(f.Type(), 0, 0))
+		}
+	}
+	return clone.Interface()
+}

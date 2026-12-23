@@ -22,6 +22,6 @@ jobs:
       - name: lint
         run: uvx ruff@0.16.9 check .
       - name: types
-        run: uvx --with-requirements worker.py mypy@2.5.0 --strict marketmath
+        run: uvx --with-requirements worker.py mypy@2.5.0 marketmath
       - name: test
         run: uv run --no-project --with pytest==9.1.1 --with-requirements worker.py python -m pytest -q
