@@ -14,6 +14,9 @@ either.
 
 Make sure that the `bin` directory of `go env GOPATH` is in your `PATH`.
 
+To install from a checkout of the repository instead, run `make install`. It puts `market` in
+`~/.local/bin`; for another directory, use `make install BINDIR=/some/directory`.
+
 The command used to be called `marketpred`. If you have that one, install `market` and delete the
 old file. The plugin, the settings and the data directory keep the old name, so your data stays.
 If you installed the plugin, update it, because it starts the program by name. If you wrote the
