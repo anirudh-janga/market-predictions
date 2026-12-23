@@ -21,6 +21,8 @@ const (
 	LogVolatility36 model.Feature = "log-volatility-36" // of monthly market returns
 	Entropy         model.Feature = "permutation-entropy"
 	Hurst           model.Feature = "dfa-exponent"
+
+	ExpectedVolatility model.Feature = "expected-log-volatility" // from a model of changing volatility
 )
 
 const numDeciles = 10
@@ -176,9 +178,11 @@ func Risk(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
 	}, nil
 }
 
+// riskMemory is how many months of returns a forecast of risk needs.
+const riskMemory = 120
+
 func riskCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
-	const memory = 120
-	returns, ok := MarketReturns(r, t, memory)
+	returns, ok := MarketReturns(r, t, riskMemory)
 	if !ok {
 		return nil, false, nil
 	}
@@ -186,7 +190,7 @@ func riskCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	sizes := make([]float64, memory)
+	sizes := make([]float64, riskMemory)
 	for i, x := range returns {
 		sizes[i] = math.Abs(x)
 	}
@@ -195,7 +199,7 @@ func riskCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
 		return nil, false, err
 	}
 	c, err := model.NewCase("us-market", map[model.Feature]float64{
-		LogVolatility36: math.Log(stats.StdDev(returns[memory-36:])),
+		LogVolatility36: math.Log(stats.StdDev(returns[riskMemory-36:])),
 		Entropy:         entropy,
 		Hurst:           hurst,
 	})

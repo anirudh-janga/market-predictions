@@ -65,7 +65,7 @@ func TestEvidenceCountsFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := service(t, open(t), published, exchange{}, newClock()).Evidence()
-	if e.Tested != 45 || e.Supported != 0 || len(e.Findings) != 45 || !strings.Contains(e.Summary, "chaos theory") {
+	if e.Tested != 48 || e.Supported != 0 || len(e.Findings) != 48 || !strings.Contains(e.Summary, "chaos theory") {
 		t.Errorf("tested %d, supported %d, summary %q", e.Tested, e.Supported, e.Summary)
 	}
 }

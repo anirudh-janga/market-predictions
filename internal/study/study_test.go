@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
+	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -94,6 +96,15 @@ func studies(t *testing.T, src study.Source) map[string]study.Study {
 	add("crowding", crowding, err)
 	risk, err := study.Risk(ctx, src, domain.OneYear)
 	add("risk", risk, err)
+	average := func(_ context.Context, returns []float64, months []int) ([]float64, bool, error) {
+		return slices.Repeat([]float64{stats.StdDev(returns)}, len(months)), true, nil
+	}
+	volatility, err := study.ForecastVolatility(ctx, src, start.Add(months), average)
+	if err != nil {
+		t.Fatal(err)
+	}
+	with, err := study.RiskWith(ctx, src, domain.OneYear, volatility)
+	add("risk with volatility", with, err)
 	return out
 }
 

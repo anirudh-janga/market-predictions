@@ -1,14 +1,14 @@
 # What the evidence shows
 
-**No model here has been shown to predict long-term returns or risk.** Fifteen models were
-tested at one, three and five years. All 45 tests end in grade D, "not supported".
+**No model here has been shown to predict long-term returns or risk.** Sixteen models were
+tested at one, three and five years. All 48 tests end in grade D, "not supported".
 
 This includes every idea from chaos theory and game theory.
 
 The rules were written down before any result was seen, in
 [PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The
 holdout is every forecast made from 2007 on whose outcome is known. It was run once, on
-2026-12-22. The data ends in 2026-10, except for the six market models: Shiller's file ends in
+2026-12-22. A volatility model was registered and tested a day later. The data ends in 2026-10, except for the six market models: Shiller's file ends in
 2023-09.
 
 ## What happened
@@ -24,6 +24,9 @@ holdout is every forecast made from 2007 on whose outcome is known. It was run o
   (p = 0.165). Entropy and long memory failed to improve forecasts of risk in development.
   Entropy did better in the holdout at three and five years, which the rules do not let us
   count either.
+- **Changing volatility.** The usual model of volatility that rises after falls and then
+  settles (GJR-GARCH) did not improve on a forecast from the past three years' volatility. It
+  failed development at every horizon, so its holdout was not run. It fitted in every month.
 - **Game theory.** Hedge and minimax regret combined four market models, and could not find
   skill that the four did not have. Crowding pointed the expected way in the holdout but was
   too weak to tell from luck.
@@ -88,6 +91,9 @@ range held the outcome.
 | hurst | 3 | -2.5% | 1.000 | -5.2% | 0.970 | 5 | 81% | D |
 | entropy | 5 | -64.6% | 1.000 | +3.6% | 0.019 | 2 | 100% | D |
 | hurst | 5 | +5.2% | 1.000 | -15.5% | 0.934 | 2 | 73% | D |
+| garch | 1 | -0.2% | 1.000 | not run | | | | D |
+| garch | 3 | +1.1% | 1.000 | not run | | | | D |
+| garch | 5 | -1.6% | 1.000 | not run | | | | D |
 
 The deciles each idea favours, against the US market from 2007-02, after assumed costs; and the
 long-short premium outside the US from 1990:
@@ -122,6 +128,7 @@ the 0.90 required.
 
     go run ./cmd/study refresh
     go run ./cmd/study -results /tmp/results.json develop
+    go run ./cmd/study -results /tmp/volatility.json volatility
 
 Data: [Kenneth R. French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
 and [Robert J. Shiller](http://www.econ.yale.edu/~shiller/data.htm). It is downloaded, not
