@@ -62,7 +62,7 @@ func same(t *testing.T, what string, python, golang float64) {
 
 // TestSameAsGo compares with the Go code behind the published evidence.
 func TestSameAsGo(t *testing.T) {
-	c, ctx := realWorker(t), context.Background()
+	c, ctx := shared, context.Background()
 	for _, x := range [][]float64{
 		persistent(400, 0.9), persistent(400, 1), logistic(400),
 		changed(persistent(400, 0.7), math.Round), // many equal distances
@@ -94,7 +94,7 @@ func TestSameAsGo(t *testing.T) {
 
 func TestSurrogatesLikeGo(t *testing.T) {
 	x, count := persistent(300, 0.8), 99
-	python := must[Nonlinearity](t)(realWorker(t).Nonlinearity(context.Background(), NonlinearityInput{x, 3, 13, 10, 6, count, 1}))
+	python := must[Nonlinearity](t)(shared.Nonlinearity(context.Background(), NonlinearityInput{x, 3, 13, 10, 6, count, 1}))
 	source := must[*chaos.Surrogates](t)(chaos.NewSurrogates(x, 1))
 	misses := make([]float64, count)
 	for i := range misses {
@@ -109,7 +109,7 @@ func TestSurrogatesLikeGo(t *testing.T) {
 }
 
 func TestUnitsDoNotMatter(t *testing.T) {
-	c, ctx := realWorker(t), context.Background()
+	c, ctx := shared, context.Background()
 	x := persistent(400, 0.7)
 	dollars := changed(x, func(v float64) float64 { return 5e13 * (1 + 0.03*v) })
 	small, large := must[Reversion](t)(c.Reversion(ctx, ReversionInput{x})), must[Reversion](t)(c.Reversion(ctx, ReversionInput{dollars}))
@@ -125,19 +125,19 @@ func TestUnitsDoNotMatter(t *testing.T) {
 func TestReversionNeedsVariationBeforeTheEnd(t *testing.T) {
 	x := changed(make([]float64, 41), func(float64) float64 { return 1 })
 	x[40] = 0.5
-	if got, err := realWorker(t).Reversion(context.Background(), ReversionInput{x}); !errors.Is(err, ErrInput) {
+	if got, err := shared.Reversion(context.Background(), ReversionInput{x}); !errors.Is(err, ErrInput) {
 		t.Errorf("got %+v, %v; want ErrInput", got, err)
 	}
 }
 
 func TestRegressionWithoutPredictors(t *testing.T) {
 	x := persistent(100, 0)
-	got := must[Regression](t)(realWorker(t).Regression(context.Background(), RegressionInput{Outcome: x, Lags: 3}))
+	got := must[Regression](t)(shared.Regression(context.Background(), RegressionInput{Outcome: x, Lags: 3}))
 	same(t, "intercept", got.Coefficients[0], stats.Mean(x))
 }
 
 func TestRegressionFindsKnownEffects(t *testing.T) {
-	c := realWorker(t)
+	c := shared
 	rng := rand.New(rand.NewPCG(1, 2))
 	a, b, y := make([]float64, 2000), make([]float64, 2000), make([]float64, 2000)
 	for i := range y {
@@ -155,6 +155,19 @@ func TestRegressionFindsKnownEffects(t *testing.T) {
 	}
 }
 
+func TestVolatilityAndSimulation(t *testing.T) {
+	c, ctx := shared, context.Background()
+	returns := changed(persistent(240, 0), func(v float64) float64 { return 0.04 * v })
+	volatility := must[Volatility](t)(c.Volatility(ctx, VolatilityInput{returns, []int{12, 60}}))
+	if len(volatility.Expected) != 2 || math.Abs(volatility.Expected[1]-0.04) > 0.01 {
+		t.Errorf("got %+v, want about 0.04", volatility)
+	}
+	simulation := must[Simulation](t)(c.Simulation(ctx, SimulationInput{returns, 0, 60, 2000, 1}))
+	if len(simulation.Bands) != 5 || math.Abs(simulation.Loss-0.5) > 0.1 {
+		t.Errorf("got %+v, want five bands and a loss in about half", simulation)
+	}
+}
+
 // TestShapes compares the fields of each calculation in Go and in Python.
 func TestShapes(t *testing.T) {
 	expected := map[string][2]any{
@@ -165,8 +178,10 @@ func TestShapes(t *testing.T) {
 		"permutation_entropy": {EntropyInput{}, Entropy{}},
 		"long_memory":         {MemoryInput{}, Memory{}},
 		"nonlinearity":        {NonlinearityInput{}, Nonlinearity{}},
+		"volatility":          {VolatilityInput{}, Volatility{}},
+		"simulation":          {SimulationInput{}, Simulation{}},
 	}
-	offered := must[Description](t)(realWorker(t).Describe(context.Background())).Operations
+	offered := must[Description](t)(shared.Describe(context.Background())).Operations
 	if len(offered) != len(expected) {
 		t.Errorf("Python offers %d calculations, Go knows %d", len(offered), len(expected))
 	}

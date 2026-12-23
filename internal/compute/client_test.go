@@ -15,13 +15,18 @@ import (
 // scriptDir is shared, because uv prepares the packages anew for each place.
 var scriptDir string
 
+// shared is a real worker for tests that only calculate, because starting one takes seconds.
+var shared *Client
+
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "compute")
 	if err != nil {
 		panic(err)
 	}
 	scriptDir = dir
+	shared = NewClient(Python(scriptDir, ""))
 	code := m.Run()
+	shared.Close()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
 }

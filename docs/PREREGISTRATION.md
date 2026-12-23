@@ -180,6 +180,8 @@ their figures.
   monthly US market returns known at t, at least 120. The mean is estimated with the rest.
 - **Failures.** If the fit does not converge, or its persistence is 1 or more, g is the log
   standard deviation of all returns known at t. The number of such months is reported.
+  Clarified on 2026-12-23, while writing the code and before any result: "1 or more" means
+  above 0.999999, because the search stops at 1 give or take rounding.
 - **Everything else** is as registered: data, baseline, windows, tuning, metrics and grades.
 - **Holdout.** Run once, and only for horizons that pass development. The holdout period has
   been seen by its author, so the grade is at most C.
