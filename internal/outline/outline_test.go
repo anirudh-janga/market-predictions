@@ -34,9 +34,16 @@ func state() outline.State {
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 1}, Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 3}, Grade: "D", GradeText: "not supported"},
 		}},
-		Review:  app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Years: 1}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
-		Sources: []app.Refreshed{{Dataset: "Shiller", Added: 3}, {Dataset: "EXM prices", Error: "no answer"}},
-		Busy:    map[string]bool{"NEW": true},
+		Review: app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Years: 1}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
+		Status: app.Status{
+			Sources: []app.Source{
+				{Refreshed: app.Refreshed{Dataset: "Shiller", Added: 3}, Tried: "2026-06-30", Updated: "2026-06-30"},
+				{Refreshed: app.Refreshed{Dataset: "EXM prices", Error: "no answer"}, Tried: "2026-06-30", Updated: "2026-06-18"},
+				{Refreshed: app.Refreshed{Dataset: "NEW prices"}},
+			},
+			Data: app.Freshness{Sources: 3, Failed: 1, Untried: 1},
+		},
+		Busy: map[string]bool{"NEW": true},
 	}
 }
 
@@ -56,7 +63,7 @@ func TestTree(t *testing.T) {
 		"▾ ● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "5 years · -10.0% to +20.0% a year",
 		"● value · for", "evidence D/C", "● Average return", "○ Chaos and memory", "Calculations · 1 of 2",
 		"✗ BAD · Bad Corp", "◐ NEW · New Corp",
-		"Evidence · 0 of 2 supported", "✗ garch · risk", "Past forecasts · 1 waiting", "✗ EXM prices", "1 of 2 sources updated",
+		"Evidence · 0 of 2 supported", "✗ garch · risk", "Past forecasts · 1 waiting", "✗ EXM prices", "1 of 3 sources updated", "○ NEW prices",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tree lacks %q", want)
@@ -82,7 +89,9 @@ func TestDetails(t *testing.T) {
 		"us-market/notes/1":                  "Again.\n\nSource · https://example.com",
 		"evidence/garch/3":                   "Not run on the held-back data",
 		"past/EXM/2024-01-01 1":              "Price growth · +3.0% a year",
-		"data/EXM prices":                    "no answer",
+		"data/EXM prices":                    "no answer\n\nLast updated · 2026-06-18",
+		"data/Shiller":                       "Updated · 2026-06-30",
+		"data/NEW prices":                    "press u",
 	} {
 		if title, text := o.Detail(strings.Split(path, "/")); title == "" || !strings.Contains(text, want) {
 			t.Errorf("%s shows %q and\n%s\nwant %q", path, title, text, want)

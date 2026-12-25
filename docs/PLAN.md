@@ -216,6 +216,7 @@ interface shows it as soon as it is in the database.
 | 42 | tmux launcher | Builds the right command for each agent; tested against a real tmux server |
 | 43 | Starting agents from the interface | Pick agent, job and company; new results appear without a restart |
 | 44 | Command line and guide | Cover calculations, ingestion and agent runs |
+| 45 | Last result per source | "Data" in the tree shows it, with the day of the last update, also after a restart |
 
 ## Not planned
 

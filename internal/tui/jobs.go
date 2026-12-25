@@ -33,6 +33,7 @@ type Service interface {
 	Notes(ctx context.Context, subject string) ([]app.Note, error)
 	Evidence() app.Evidence
 	Review(ctx context.Context) (app.Review, error)
+	Status(ctx context.Context) (app.Status, error)
 }
 
 // change updates what is known. It copies maps, because earlier states share them.
@@ -80,6 +81,10 @@ func (j jobs) read() (news, error) {
 	if err != nil {
 		return news{}, err
 	}
+	status, err := j.service.Status(j.ctx)
+	if err != nil {
+		return news{}, err
+	}
 	calculations, notes := map[string][]app.Calculation{}, map[string][]app.Note{}
 	for _, s := range append(tickers(companies), app.USMarket) {
 		if calculations[s], err = j.service.Calculations(j.ctx, s); err != nil {
@@ -93,7 +98,7 @@ func (j jobs) read() (news, error) {
 	return news{func(s outline.State) outline.State {
 		s.Companies, s.Review, s.Calculations, s.Notes = companies, review, calculations, notes
 		s.Kinds, s.Evidence = j.service.Kinds(), j.service.Evidence()
-		s.Agents = agents
+		s.Agents, s.Status = agents, status
 		return s
 	}, marks, companies}, nil
 }
@@ -200,11 +205,7 @@ func (j jobs) follow(ticker, cik string) tea.Cmd {
 func (j jobs) refresh() tea.Cmd {
 	return func() tea.Msg {
 		sources, err := j.service.Refresh(j.ctx)
-		update := func(s outline.State) outline.State {
-			s.Sources = sources
-			return s
-		}
-		return j.done(update, "Updated · see Data for each source", err, updated(sources)...)
+		return j.done(nil, "Updated · see Data for each source", err, updated(sources)...)
 	}
 }
 
