@@ -43,6 +43,12 @@ func (s *service) Follow(_ context.Context, ticker, cik string) (app.Company, er
 	return c, nil
 }
 func (s *service) Companies(context.Context) ([]app.Company, error) { return s.companies, nil }
+func (*service) Browse() ([]app.Sector, error) {
+	return []app.Sector{{Name: "Technology", Groups: []app.Group{
+		{Name: "Chips", Companies: []app.Candidate{{Company: app.Company{Ticker: "CHP", Name: "Chip Maker", CIK: "0000000042"}, About: "Makes chips"}}},
+		{Name: "Software", Companies: []app.Candidate{{Company: app.Company{Ticker: "SFT", Name: "Soft Maker", CIK: "0000000043"}, About: "Writes software"}}},
+	}}}, nil
+}
 func (s *service) Refresh(context.Context) ([]app.Refreshed, error) {
 	return s.sources, nil
 }
@@ -227,6 +233,26 @@ func TestFollow(t *testing.T) {
 	s.shows("Following New Corp", "Companies · 3")
 	if s.quit {
 		t.Error("typing q ended the program")
+	}
+}
+
+func TestFollowFromTheListToChooseFrom(t *testing.T) {
+	s := open(t)
+	s.press("down", "enter", "down", "enter")
+	s.shows("▾ Browse companies", "▾ Technology · 0 of 2 followed", "▸ Chips · 0 of 1 followed")
+	s.press("a") // no company is selected
+	s.shows("Ticker and SEC number")
+	s.press("esc", "down", "enter", "down")
+	s.shows("○ CHP · Chip Maker", "Makes chips", "Press a to follow")
+	s.press("a")
+	s.shows("Following New Corp", "Companies · 3", "● CHP · Chip Maker", "Technology · 1 of 2 followed", "You follow this company")
+	if got := s.service.companies[2]; got.Ticker != "CHP" || got.CIK != "0000000042" {
+		t.Errorf("followed %+v", got)
+	}
+	s.press("a")
+	s.shows("You already follow Chip Maker")
+	if n := len(s.service.companies); n != 3 {
+		t.Errorf("%d companies are followed, want 3", n)
 	}
 }
 

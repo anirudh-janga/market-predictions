@@ -95,7 +95,7 @@ All are done. Each is one pull request, or a few where it grew. "Done" always in
 ## Part two: Python calculations, agent tools, one-screen interface
 
 Asked for by the owner on 2026-12-23. All stories are done except 40, which was dropped for the
-reason given below.
+reason given below. Story 45 was asked for on 2026-12-25.
 
 ### Calculations in Python
 
@@ -216,6 +216,7 @@ interface shows it as soon as it is in the database.
 | 42 | tmux launcher | Builds the right command for each agent; tested against a real tmux server |
 | 43 | Starting agents from the interface | Pick agent, job and company; new results appear without a restart |
 | 44 | Command line and guide | Cover calculations, ingestion and agent runs |
+| 45 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
 
 ## Not planned
 

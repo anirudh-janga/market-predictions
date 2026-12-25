@@ -50,13 +50,17 @@ are beside it, or below it in a narrow window.
 | ↑ ↓ | Move |
 | enter | Open or close a branch; on a leaf, read its details |
 | esc | Back |
-| `a` | Follow a company |
+| `a` | Follow the company selected under Browse companies; elsewhere, type which |
 | `u` | Update all data, and keep a forecast of each company that was updated |
 | `i` | Import a file of prices for the selected company, and keep a forecast of it |
 | `r` | Run the selected item: a calculation, an agent's job, or all calculations for a company, which also keeps a forecast of it |
 | `g` | Go to the agents |
 | `/` | Find; `n` goes to the next match |
 | `q` | Quit |
+
+**Browse companies** lists well-known technology companies by group, such as Chips or Software.
+Choose one and press `a` to follow it, then `u` to fetch its data. `●` marks those you follow. Being
+listed says nothing about how a company may do.
 
 `●` ready, `◐` working, `○` no data, `✗` failed. Opening the interface keeps no
 forecast. The first one kept each day is final, so press `u` before `r`. What
