@@ -19,9 +19,19 @@ To install from a checkout of the repository instead, run `make install`. It put
 
 The command used to be called `marketpred`. If you have that one, install `market` and delete the
 old file. The plugin, the settings and the data directory keep the old name, so your data stays.
-If you installed the plugin, update it, because it starts the program by name. If you wrote the
-server into an agent's settings yourself, such as `opencode.json`, change the command there to
-`market`.
+
+The plugin starts the program by name, so update it too if you installed it:
+
+- **Claude Code**: run both commands, then restart it. Without the first, the second finds
+  nothing new.
+
+      claude plugin marketplace update market-predictions
+      claude plugin update marketpred@market-predictions
+
+- **Antigravity CLI**: update your clone and run `agy plugin install ./plugin` in it again.
+
+If you wrote the server into an agent's settings yourself, such as `opencode.json`, change the
+command there to `market`.
 
 ## First forecast
 
