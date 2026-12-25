@@ -62,6 +62,9 @@ are beside it, or below it in a narrow window.
 forecast. The first one kept each day is final, so press `u` before `r`. What
 an agent or another terminal stores appears within a few seconds.
 
+"Data" in the tree has the last result for each source, and the day when it was last updated.
+Importing a file of prices does not count as an update.
+
 ## Calculations
 
     market calculate AAPL             # or us-market

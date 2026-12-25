@@ -146,7 +146,7 @@ func (t tools) refresh(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (
 	if err == nil {
 		return nil, refreshOutput{done}, nil
 	}
-	for _, r := range done { // every source failed; the agent should see how
+	for _, r := range done { // usually every source failed; the agent should see how
 		err = fmt.Errorf("%w\n%s: %s", err, r.Dataset, r.Error)
 	}
 	return nil, refreshOutput{}, err
