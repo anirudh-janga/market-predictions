@@ -122,7 +122,7 @@ func TestRefreshSurvivesAnExchangeThatIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := fmt.Sprint(got); len(got) != 2 || got[0].Added == 0 || got[1].Error != "no answer" {
+	if text := fmt.Sprint(got); len(got) != 2 || got[0].Added == 0 || got[1].Error != "no answer; a price file can be imported instead" {
 		t.Errorf("got %s; want accounts, and prices with an error", text)
 	}
 	if _, err := s.ImportPrices(ctx, "EMX", strings.NewReader("date,close\n2026-06-01,10\n")); !errors.Is(err, domain.ErrNotFound) {
