@@ -85,6 +85,10 @@ func (service) Notes(_ context.Context, subject string) ([]app.Note, error) {
 	return []app.Note{{Subject: subject, Made: "2026-06-30", Source: "https://example.com", Text: "Sales grew.\nCosts too."}}, nil
 }
 
+func (service) Opinions(_ context.Context, ticker string) ([]app.Opinion, error) {
+	return []app.Opinion{{Ticker: ticker, Made: "2026-06-30", Author: "claude-code", Lean: "neutral", Text: "Nothing stands out."}}, nil
+}
+
 func run(t *testing.T, s service, args ...string) (string, error) {
 	t.Helper()
 	var out strings.Builder
@@ -96,7 +100,7 @@ func run(t *testing.T, s service, args ...string) (string, error) {
 }
 
 func TestResultsBeginWithTheNotice(t *testing.T) {
-	for _, args := range [][]string{{"analyse", "EXM"}, {"compare"}, {"evidence"}, {"review"}, {"calculate", "EXM"}, {"notes", "EXM"}, {"help"}} {
+	for _, args := range [][]string{{"analyse", "EXM"}, {"compare"}, {"evidence"}, {"review"}, {"calculate", "EXM"}, {"notes", "EXM"}, {"opinions", "EXM"}, {"help"}} {
 		out, err := run(t, service{}, args...)
 		if err != nil || !strings.HasPrefix(out, app.Notice) {
 			t.Errorf("%v: %v, output begins %.80q", args, err, out)
@@ -129,7 +133,7 @@ func TestCalculationText(t *testing.T) {
 func TestJSON(t *testing.T) {
 	for _, args := range [][]string{
 		{"follow", "EXM", "--cik", "42"}, {"companies"}, {"refresh"}, {"analyse", "EXM"},
-		{"compare", "EXM"}, {"evidence"}, {"review"}, {"calculate", "EXM"}, {"notes", "EXM"},
+		{"compare", "EXM"}, {"evidence"}, {"review"}, {"calculate", "EXM"}, {"notes", "EXM"}, {"opinions", "EXM"},
 	} {
 		out, err := run(t, service{}, append(args, "--json")...)
 		if err != nil || !json.Valid([]byte(out)) {

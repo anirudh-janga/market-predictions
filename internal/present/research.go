@@ -45,3 +45,18 @@ func Notes(all []app.Note) string {
 	}
 	return p.String()
 }
+
+// Opinions lays out what agents concluded about a company.
+func Opinions(all []app.Opinion) string {
+	var p page
+	p.line("%s", app.Notice)
+	if len(all) == 0 {
+		p.line("\nNo opinions yet. An agent that researches the company can add one.")
+		return p.String()
+	}
+	p.line("\nOpinions of agents, untested. No forecast uses them.")
+	for _, o := range all {
+		p.line("\n%s · %s · %s\n  %s", o.Made, o.Author, o.Lean, strings.ReplaceAll(o.Text, "\n", "\n  "))
+	}
+	return p.String()
+}

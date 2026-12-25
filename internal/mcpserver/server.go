@@ -28,6 +28,7 @@ type Service interface {
 	Calculations(ctx context.Context, subject string) ([]app.Calculation, error)
 	AddNote(ctx context.Context, subject, text, source string) (bool, error)
 	Notes(ctx context.Context, subject string) ([]app.Note, error)
+	AddOpinion(ctx context.Context, ticker, lean, text, author string) (bool, error)
 }
 
 const instructions = app.Notice + `
@@ -38,12 +39,13 @@ on, say so, give the range and not only the middle, and repeat the caveats. Do n
 a result as a reason to buy or sell.
 
 Usual order: follow_company once, refresh_data at most once a day, then analyse_company or
-compare_companies. If refresh_data reports no prices, ask the user for a CSV file of closing
-prices and pass its path to import_prices_file; do not make prices up.
+compare_companies. If refresh_data reports no prices, download closing prices from a source
+that allows it, or ask the user for a CSV file, and pass the file's path to import_prices_file.
+Do not make prices up.
 
 list_calculations and run_calculations cover statistics, volatility, chaos measures and
-simulations. add_note keeps what you found elsewhere, with its source. Neither changes a
-forecast.`
+simulations. add_note keeps what you found elsewhere, with its source, and add_opinion your own
+conclusion. None of them changes a forecast.`
 
 // New returns a server with one tool for each use case. Ending the context ends any that
 // is running.
@@ -66,7 +68,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 	}, t.refresh)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "import_prices",
-		Description: "Store daily closing prices of a followed company from CSV text, for when they cannot be downloaded. Replaces stored prices of the same days, and rescales older ones if the new prices show a split. Use only real prices that the user supplied.",
+		Description: "Store daily closing prices of a followed company from CSV text, for when they cannot be downloaded. Replaces stored prices of the same days, and rescales older ones if the new prices show a split. Use only real prices, from the user or downloaded from a source that allows it.",
 		Annotations: replaces(),
 	}, t.importPrices)
 	mcp.AddTool(server, &mcp.Tool{

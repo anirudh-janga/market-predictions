@@ -46,6 +46,7 @@ a new window. See the [user guide](docs/GUIDE.md).
 | `market review` | Compare past forecasts with what happened |
 | `market calculate SUBJECT [KIND...]` | Run `returns`, `volatility`, `chaos` or `simulation`; all if none is named |
 | `market notes SUBJECT` | List what agents noted |
+| `market opinions TICKER` | List what agents concluded about a company |
 | `market mcp` | Serve AI agents over the Model Context Protocol, on standard input and output |
 | `market completion SHELL` | Print a completion script for `bash`, `zsh`, `fish` or `powershell` |
 | `market help [COMMAND]` | Explain a command; the same as `--help` after it |
@@ -71,6 +72,7 @@ with `--json`.
 | `run_calculations` | Run calculations on a followed company or the US market, and keep the results |
 | `add_note` | Keep a finding about a followed company or the US market, with its source |
 | `list_notes` | List the notes on a company or the US market, newest first |
+| `add_opinion` | Keep the agent's own conclusion about a followed company, beside the forecast |
 
 ## Privacy
 

@@ -70,6 +70,13 @@ func (service) Notes(_ context.Context, subject string) ([]app.Note, error) {
 	return []app.Note{{Subject: subject, Made: "2026-06-30", Source: "https://example.com", Text: "Sales grew.\nCosts too."}}, nil
 }
 
+func (service) AddOpinion(_ context.Context, _, _, _, author string) (bool, error) {
+	if author != "test" { // the name the client gives in connectUntil
+		return false, errors.New("author " + author)
+	}
+	return true, nil
+}
+
 func connect(t *testing.T, s mcpserver.Service) *mcp.ClientSession {
 	t.Helper()
 	return connectUntil(context.Background(), t, s)
@@ -130,14 +137,15 @@ func TestEveryToolAnswers(t *testing.T) {
 		"run_calculations":   {map[string]any{"subject": "EXM"}, "too few months"},
 		"add_note":           {map[string]any{"subject": "EXM", "text": "x", "source": "https://example.com"}, "added"},
 		"list_notes":         {map[string]any{"subject": "EXM"}, "Sales grew"},
+		"add_opinion":        {map[string]any{"ticker": "EXM", "lean": "neutral", "text": "x"}, `added\":true`},
 	} {
 		if text, failed := call(t, c, tool, test.args); failed || !strings.Contains(text, test.want) {
 			t.Errorf("%s: failed = %v, answer %s; want it to contain %q", tool, failed, text, test.want)
 		}
 	}
 	listed, err := c.ListTools(context.Background(), nil)
-	if err != nil || len(listed.Tools) != 12 {
-		t.Errorf("got %d tools, %v; want 12", len(listed.Tools), err)
+	if err != nil || len(listed.Tools) != 13 {
+		t.Errorf("got %d tools, %v; want 13", len(listed.Tools), err)
 	}
 }
 

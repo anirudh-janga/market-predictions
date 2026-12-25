@@ -67,6 +67,7 @@ an agent or another terminal stores appears within a few seconds.
     market calculate AAPL             # or us-market
     market calculate AAPL volatility  # one kind
     market notes AAPL                 # what agents noted, with sources
+    market opinions AAPL              # what agents concluded
 
 The kinds are returns, volatility, chaos and simulation. They need ten,
 five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
@@ -83,9 +84,17 @@ year after the first forecast. Add `--json` to any command for use in scripts.
 
 ## With an AI agent
 
-The plugin holds three skills: daily refresh, analyse a company, and explain the evidence. It
-starts `market mcp`, whose tools fetch and import data, run calculations, and keep notes
-with their source. Everything lands in the same database.
+The plugin holds four skills: daily refresh, research a company, analyse a company, and explain
+the evidence. It starts `market mcp`, whose tools fetch and import data, run calculations, and
+keep notes with their source. Everything lands in the same database.
+
+**Research a company** combines the models with the agent's own analysis. The agent fetches
+what is missing, such as prices, and stores it. It runs the calculations and the forecast,
+reads filings and news, and keeps a written opinion: bearish, neutral or bullish, with reasons.
+The opinion stands beside the forecast and never changes it, because no test shows that agents
+can predict returns. Like forecasts, opinions are never changed or deleted.
+
+Many sources of prices need an account. The agent asks you if it finds none that works without.
 
 ### From the interface
 
@@ -122,7 +131,7 @@ for permission as it always does: no option to skip that is ever added.
 | Agent | Checked | Not checked |
 |---|---|---|
 | Claude Code | The plugin passes `claude plugin validate --strict` | A whole job |
-| OpenCode | It lists the three skills and connects to the server | A whole job |
+| OpenCode | It lists the skills and connects to the server | A whole job |
 | Antigravity | Nothing: written from its [documentation](https://antigravity.google/docs/build-plugins/) | Everything |
 
 Any other agent that speaks the Model Context Protocol can start `market mcp`.

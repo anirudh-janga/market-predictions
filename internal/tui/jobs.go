@@ -31,6 +31,7 @@ type Service interface {
 	CalculateAll(ctx context.Context, subject string, kinds ...string) (done []app.Calculation, failed []string)
 	Calculations(ctx context.Context, subject string) ([]app.Calculation, error)
 	Notes(ctx context.Context, subject string) ([]app.Note, error)
+	Opinions(ctx context.Context, ticker string) ([]app.Opinion, error)
 	Evidence() app.Evidence
 	Review(ctx context.Context) (app.Review, error)
 }
@@ -89,11 +90,17 @@ func (j jobs) read() (news, error) {
 			return news{}, err
 		}
 	}
+	opinions := map[string][]app.Opinion{}
+	for _, t := range tickers(companies) {
+		if opinions[t], err = j.service.Opinions(j.ctx, t); err != nil {
+			return news{}, err
+		}
+	}
 	agents := j.agents()
 	return news{func(s outline.State) outline.State {
 		s.Companies, s.Review, s.Calculations, s.Notes = companies, review, calculations, notes
 		s.Kinds, s.Evidence = j.service.Kinds(), j.service.Evidence()
-		s.Agents = agents
+		s.Agents, s.Opinions = agents, opinions
 		return s
 	}, marks, companies}, nil
 }

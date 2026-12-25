@@ -47,9 +47,31 @@ func (s State) company(c app.Company) item {
 	} else {
 		out.detail = []string{"SEC number · " + c.CIK, "", "Not analysed yet."}
 	}
-	out.children = append(out.children, s.calculations(c.Ticker), s.notes(c.Ticker), s.agents(companySkills()))
+	if all := s.Opinions[c.Ticker]; len(all) > 0 {
+		out.notes = append(out.notes, "agent · "+all[0].Lean+" · untested")
+		out.detail = append(out.detail, "", "Opinion of an agent · "+opinionTitle(all[0])+" · untested")
+	}
+	out.children = append(out.children, s.calculations(c.Ticker), s.notes(c.Ticker), s.opinions(c.Ticker), s.agents(companySkills()))
 	return out
 }
+
+// opinions lists what agents concluded, apart from what the models say.
+func (s State) opinions(ticker string) item {
+	kept := s.Opinions[ticker]
+	out := item{id: Opinions, title: fmt.Sprintf("Opinions of agents · %d", len(kept))}
+	if len(kept) == 0 {
+		out.detail = []string{"An agent that researches the company leaves its opinion here. No forecast uses it."}
+	}
+	for i, o := range kept {
+		out.children = append(out.children, item{
+			id: fmt.Sprint(len(kept) - i), title: opinionTitle(o), // counted from the end, as notes are
+			detail: []string{o.Text, "", "Untested. No forecast uses it."},
+		})
+	}
+	return out
+}
+
+func opinionTitle(o app.Opinion) string { return o.Lean + " · " + o.Author + " · " + o.Made }
 
 func overview(a app.Analysis) []string {
 	lines := []string{

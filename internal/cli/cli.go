@@ -31,6 +31,7 @@ type Service interface {
 	Calculations(ctx context.Context, subject string) ([]app.Calculation, error)
 	AddNote(ctx context.Context, subject, text, source string) (bool, error)
 	Notes(ctx context.Context, subject string) ([]app.Note, error)
+	Opinions(ctx context.Context, ticker string) ([]app.Opinion, error)
 }
 
 // Opener returns the service. It is called only by commands that need it, so that asking
@@ -49,7 +50,7 @@ func New(open Opener, extra ...*cobra.Command) *cobra.Command {
 	}
 	c := commands{open: open}
 	root.PersistentFlags().BoolVar(&c.json, "json", false, "print JSON")
-	root.AddCommand(c.follow(), c.companies(), c.refresh(), c.importPrices(), c.analyse(), c.compare(), c.evidence(), c.review(), c.calculate(), c.notes())
+	root.AddCommand(c.follow(), c.companies(), c.refresh(), c.importPrices(), c.analyse(), c.compare(), c.evidence(), c.review(), c.calculate(), c.notes(), c.opinions())
 	root.AddCommand(extra...)
 	return root
 }

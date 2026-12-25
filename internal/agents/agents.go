@@ -54,18 +54,21 @@ type Task struct {
 	tickers []domain.Ticker
 }
 
-const analyse = "analyse-company"
+const (
+	analyse  = "analyse-company"
+	research = "research-company"
+)
 
 // Skills returns the names of the plugin's skills.
-func Skills() []string { return []string{"daily-refresh", analyse, "explain-evidence"} }
+func Skills() []string { return []string{"daily-refresh", analyse, research, "explain-evidence"} }
 
-// NewTask returns a task. Tickers are optional, except to analyse a company.
+// NewTask returns a task. Tickers are optional, except to analyse or research a company.
 func NewTask(skill string, tickers ...domain.Ticker) (Task, error) {
 	if !slices.Contains(Skills(), skill) {
 		return Task{}, fmt.Errorf("there is no skill %q", skill)
 	}
-	if skill == analyse && len(tickers) == 0 {
-		return Task{}, fmt.Errorf("say which company to analyse")
+	if (skill == analyse || skill == research) && len(tickers) == 0 {
+		return Task{}, fmt.Errorf("say which company to %s", strings.TrimSuffix(skill, "-company"))
 	}
 	return Task{skill, slices.Clone(tickers)}, nil
 }
