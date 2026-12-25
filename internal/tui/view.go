@@ -77,7 +77,22 @@ func (m Model) bottom() string {
 	default:
 		lines = append(lines, m.input.View())
 	}
-	return strings.Join(lines, "\n") + "\n" + m.wrap(quietStyle, m.help())
+	return strings.Join(lines, "\n") + "\n" + m.legend()
+}
+
+// legend breaks lines between keys, so that each stays beside what it does.
+func (m Model) legend() string {
+	const gap = " · "
+	keys := strings.Split(m.help(), gap)
+	text, line := keys[0], keys[0]
+	for _, key := range keys[1:] {
+		if ansi.StringWidth(line+gap+key) > m.width {
+			text, line = text+"\n"+key, key
+			continue
+		}
+		text, line = text+gap+key, line+gap+key
+	}
+	return m.wrap(quietStyle, text)
 }
 
 func (m Model) wrap(style lipgloss.Style, text string) string {
