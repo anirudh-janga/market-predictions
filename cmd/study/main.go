@@ -107,7 +107,7 @@ func volatility(ctx context.Context, db *store.Store, path string) error {
 	if err != nil {
 		return err
 	}
-	client := compute.NewClient(compute.Python(filepath.Join(cache, "marketpred"), os.Getenv("MARKETPRED_PYTHON")))
+	client := compute.NewClient(compute.Python(filepath.Join(cache, "marketpred"), os.Getenv("MARKETPRED_PYTHON")), compute.Installed(os.Getenv("MARKETPRED_PYTHON")))
 	defer client.Close()
 	forecast := func(ctx context.Context, returns []float64, months []int) ([]float64, bool, error) {
 		v, err := client.Volatility(ctx, compute.VolatilityInput{Returns: returns, Months: months})

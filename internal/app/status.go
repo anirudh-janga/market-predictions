@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
 
@@ -13,20 +14,24 @@ type Source struct {
 	Updated string // day of the last one that worked; empty if none is known
 }
 
-// Freshness counts the sources by how their last update went.
+// Freshness says how old the downloaded data is.
 type Freshness struct {
 	Sources int
 	Failed  int // sources of which the last update failed
 	Untried int // sources with no known update
+	Known   bool
+	Days    int // since the update of the source that has waited longest, if any is known
 }
 
-// Status is the state of the data.
+// Status is the state of the data and of the worker.
 type Status struct {
 	Sources []Source // in the order in which they are updated
 	Data    Freshness
+	Worker  compute.State
 }
 
-// Status returns the state of every source in use.
+// Status returns the state of every source in use, and of the worker. It is cheap enough to
+// ask every few seconds, and starts nothing.
 func (s *Service) Status(ctx context.Context) (Status, error) {
 	listings, err := s.store.Companies(ctx)
 	if err != nil {
@@ -40,11 +45,11 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	for _, h := range kept {
 		known[h.Source()] = h
 	}
-	var out Status
+	out := Status{Worker: s.worker.State()}
 	for _, r := range s.sources(listings) {
 		h, tried := known[r.Dataset]
 		out.Sources = append(out.Sources, source(r, h, tried))
-		out.Data = out.Data.with(h, tried)
+		out.Data = out.Data.with(h, tried, s.today())
 	}
 	return out, nil
 }
@@ -78,7 +83,7 @@ func source(r Refreshed, h domain.History, tried bool) Source {
 	return out
 }
 
-func (f Freshness) with(h domain.History, tried bool) Freshness {
+func (f Freshness) with(h domain.History, tried bool, today domain.Date) Freshness {
 	f.Sources++
 	if !tried {
 		f.Untried++
@@ -86,6 +91,9 @@ func (f Freshness) with(h domain.History, tried bool) Freshness {
 	}
 	if h.Problem() != "" {
 		f.Failed++
+	}
+	if day, ok := h.Updated(); ok {
+		f.Known, f.Days = true, max(f.Days, today.DaysSince(day))
 	}
 	return f
 }

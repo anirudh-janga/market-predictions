@@ -57,7 +57,9 @@ func block(text string, width, height int) string {
 	return lipgloss.NewStyle().Width(width).MaxWidth(width).Height(height).MaxHeight(height).Render(text)
 }
 
-func (m Model) top() string { return m.wrap(noticeStyle, app.Notice) }
+func (m Model) top() string {
+	return m.wrap(noticeStyle, app.Notice) + "\n" + m.wrap(lipgloss.NewStyle(), m.state.StatusLine())
+}
 
 // maxStatus is the most lines that an outcome may take from the tree.
 const maxStatus = 3

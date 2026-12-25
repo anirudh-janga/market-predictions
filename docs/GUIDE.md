@@ -84,6 +84,12 @@ an agent stores appears within a few seconds.
 "Data" in the tree has the last result for each source, and the day when it was last updated.
 Importing a file of prices does not count as an update.
 
+The line under the notice says how old the data is, counted from the last successful update of
+the source that has waited longest, and how many sources failed last time. It also shows the
+worker, which runs the calculations and starts when one first needs it. "Not available" means
+that Python or uv is missing, and "failed" that the worker stopped. Run a calculation with `r`
+to try again and see the reason.
+
 ## Calculations
 
 Press `r` on a company to run all of its calculations, or on one of them to run only that. The

@@ -176,13 +176,6 @@ func source(r app.Source) item {
 	}
 }
 
-func freshness(f app.Freshness) tree.Status {
-	if f.Failed > 0 {
-		return tree.Failed
-	}
-	return tree.Ready
-}
-
 // gradeStatus shows a supported model as ready and an unsupported one as failed.
 func gradeStatus(letter string) tree.Status {
 	switch letter {

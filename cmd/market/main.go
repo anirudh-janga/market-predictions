@@ -80,7 +80,8 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 		return nil, err
 	}
 	// The interpreter is found, and the scripts unpacked, when a calculation first needs them.
-	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), os.Getenv("MARKETPRED_PYTHON")))
+	python := os.Getenv("MARKETPRED_PYTHON")
+	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), python), compute.Installed(python))
 	return newService(p.db, p.worker)
 }
 

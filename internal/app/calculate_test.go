@@ -23,6 +23,8 @@ type calculator struct {
 
 func worker() *calculator { return &calculator{} }
 
+func (*calculator) State() compute.State { return compute.Ready }
+
 func (c *calculator) saw(x []float64) error {
 	c.calls++
 	c.seen = x
