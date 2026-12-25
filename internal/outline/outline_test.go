@@ -93,6 +93,26 @@ func TestDetails(t *testing.T) {
 	}
 }
 
+func TestCandidate(t *testing.T) {
+	s := state()
+	s.Sectors = []app.Sector{{Name: "Technology", Groups: []app.Group{{Name: "Chips", Companies: []app.Candidate{
+		{Company: app.Company{Ticker: "EXM", Name: "Example"}}, {Company: app.Company{Ticker: "CHP", Name: "Chip Maker"}},
+	}}}}}
+	got := screen(outline.Build(s), tree.Path{"browse"}, tree.Path{"browse", "Technology"}, tree.Path{"browse", "Technology", "Chips"})
+	for _, want := range []string{"▾ Technology · 1 of 2 followed", "▾ Chips · 1 of 2 followed", "● EXM · Example", "○ CHP · Chip Maker"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the tree lacks %q:\n%s", want, got)
+		}
+	}
+	for path, want := range map[string]string{
+		"browse/Technology/Chips/CHP": "CHP", "browse/Technology/Chips": "", "browse/Technology/Software/CHP": "", "companies/EXM/notes/1": "",
+	} {
+		if c, ok := s.Candidate(strings.Split(path, "/")); c.Ticker != want || ok != (want != "") {
+			t.Errorf("%s is %q, %v; want %q", path, c.Ticker, ok, want)
+		}
+	}
+}
+
 func TestFind(t *testing.T) {
 	o := outline.Build(state())
 	first, ok := o.Find(nil, "GARCH")

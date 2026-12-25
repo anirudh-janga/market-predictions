@@ -12,7 +12,7 @@ import (
 func (s State) companies() item {
 	out := item{id: Companies, title: fmt.Sprintf("Companies · %d", len(s.Companies))}
 	if len(s.Companies) == 0 {
-		out.status, out.notes = tree.Empty, []string{"none yet · press a to follow one"}
+		out.status, out.notes = tree.Empty, []string{"none yet · see Browse companies"}
 	}
 	for _, c := range s.Companies {
 		out.children = append(out.children, s.company(c))

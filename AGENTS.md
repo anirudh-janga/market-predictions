@@ -26,6 +26,7 @@ trust.
 | `internal/domain` | Validated value types. Imports nothing from this module |
 | `internal/timeline` | Series that can only be read as of a date |
 | `internal/source/...` | One package per data publisher |
+| `internal/catalogue` | List of well-known companies to choose from, shipped with the program |
 | `internal/store` | SQLite. No other package sees SQL |
 | `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |

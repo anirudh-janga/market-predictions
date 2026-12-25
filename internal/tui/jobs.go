@@ -22,6 +22,7 @@ import (
 type Service interface {
 	Follow(ctx context.Context, ticker, cik string) (app.Company, error)
 	Companies(ctx context.Context) ([]app.Company, error)
+	Browse() ([]app.Sector, error)
 	Refresh(ctx context.Context) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -76,6 +77,10 @@ func (j jobs) read() (news, error) {
 	if err != nil {
 		return news{}, err
 	}
+	sectors, err := j.service.Browse()
+	if err != nil {
+		return news{}, err
+	}
 	review, err := j.service.Review(j.ctx)
 	if err != nil {
 		return news{}, err
@@ -93,7 +98,7 @@ func (j jobs) read() (news, error) {
 	return news{func(s outline.State) outline.State {
 		s.Companies, s.Review, s.Calculations, s.Notes = companies, review, calculations, notes
 		s.Kinds, s.Evidence = j.service.Kinds(), j.service.Evidence()
-		s.Agents = agents
+		s.Agents, s.Sectors = agents, sectors
 		return s
 	}, marks, companies}, nil
 }

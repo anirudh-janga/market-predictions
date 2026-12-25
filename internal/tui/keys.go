@@ -32,7 +32,7 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "q":
 		return m, tea.Quit
 	case "a":
-		return m.ask(whichCompany, "Ticker and SEC number: ", "AAPL 320193")
+		return m.follow()
 	case "u":
 		return m.start("Updating all data", m.jobs.refresh(), outline.Data)
 	case "i":
@@ -91,6 +91,19 @@ func (m Model) ask(q question, prompt, example string) (Model, tea.Cmd) {
 	m.input.Reset()
 	m.input.Prompt, m.input.Placeholder = prompt, example
 	return m, m.input.Focus()
+}
+
+// follow follows the company selected in the list to choose from. Anywhere else it asks which.
+func (m Model) follow() (Model, tea.Cmd) {
+	c, ok := m.state.Candidate(m.tree.Selected())
+	if !ok {
+		return m.ask(whichCompany, "Ticker and SEC number: ", "AAPL 320193")
+	}
+	if m.state.Follows(c.Ticker) {
+		m.hint = "You already follow " + c.Name
+		return m, nil
+	}
+	return m.start("Following "+c.Ticker, m.jobs.follow(c.Ticker, c.CIK))
 }
 
 func (m Model) askForFile() (Model, tea.Cmd) {

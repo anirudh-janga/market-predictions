@@ -21,7 +21,8 @@ and game theory, could be shown to predict long-term returns or risk. See
     market refresh
     market
 
-The last command opens one screen with everything in a tree. Volatility, chaos measures and
+The last command opens one screen with everything in a tree. To pick companies there instead, open
+**Browse companies**, choose one and press `a`. Volatility, chaos measures and
 simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
 
 AI agents can update the data, run calculations and keep notes through a plugin with skills and
