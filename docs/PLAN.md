@@ -216,6 +216,7 @@ interface shows it as soon as it is in the database.
 | 42 | tmux launcher | Builds the right command for each agent; tested against a real tmux server |
 | 43 | Starting agents from the interface | Pick agent, job and company; new results appear without a restart |
 | 44 | Command line and guide | Cover calculations, ingestion and agent runs |
+| 45 | Research by an agent | A skill, started for one company, fetches missing data and runs the models. The agent's opinion is kept beside the forecast, dated, marked untested, and used by no forecast |
 
 ## Not planned
 

@@ -29,7 +29,8 @@ func state() outline.State {
 		Calculations: map[string][]app.Calculation{"EXM": {{
 			Kind: "returns", Evidence: "describes the past", Lines: []app.Line{{Label: "Average", Text: "7.5% a year"}},
 		}}},
-		Notes: map[string][]app.Note{app.USMarket: {{Text: "Rates rose.\nAgain.", Source: "https://example.com", Made: "2026-06-30"}}},
+		Notes:    map[string][]app.Note{app.USMarket: {{Text: "Rates rose.\nAgain.", Source: "https://example.com", Made: "2026-06-30"}}},
+		Opinions: map[string][]app.Opinion{"EXM": {{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}, {Lean: "bullish"}}},
 		Evidence: app.Evidence{Tested: 2, Findings: []app.Finding{
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 1}, Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 3}, Grade: "D", GradeText: "not supported"},
@@ -53,7 +54,7 @@ func TestTree(t *testing.T) {
 	got := screen(outline.Build(state()), tree.Path{"companies"}, tree.Path{"companies", "EXM"}, tree.Path{"companies", "EXM", "reasons"},
 		tree.Path{"companies", "EXM", "calculations"}, tree.Path{"evidence"}, tree.Path{"data"})
 	for _, want := range []string{
-		"▾ ● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "5 years · -10.0% to +20.0% a year",
+		"▾ ● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "5 years · -10.0% to +20.0% a year", "agent · bearish · untested",
 		"● value · for", "evidence D/C", "● Average return", "○ Chaos and memory", "Calculations · 1 of 2",
 		"✗ BAD · Bad Corp", "◐ NEW · New Corp",
 		"Evidence · 0 of 2 supported", "✗ garch · risk", "Past forecasts · 1 waiting", "✗ EXM prices", "1 of 2 sources updated",
@@ -72,6 +73,7 @@ func TestDetails(t *testing.T) {
 	for path, want := range map[string]string{
 		"companies":                          "● EXM · Example Corp\n  $12.50",
 		"companies/EXM":                      "bearish",
+		"companies/EXM/opinions/2":           "Debt is rising.\n\nUntested",
 		"companies/BAD":                      "no prices",
 		"companies/NEW":                      "Not analysed yet",
 		"companies/EXM/outlook/5":            "Range · -10.0% to +20.0% a year",

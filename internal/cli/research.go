@@ -38,3 +38,16 @@ func (c *commands) notes() *cobra.Command {
 		}),
 	}
 }
+
+func (c *commands) opinions() *cobra.Command {
+	return &cobra.Command{
+		Use: "opinions TICKER", Short: "List what agents concluded about a company", Args: cobra.ExactArgs(1),
+		RunE: c.run(func(cmd *cobra.Command, s Service, args []string) error {
+			all, err := s.Opinions(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			return c.print(cmd, all, present.Opinions(all))
+		}),
+	}
+}

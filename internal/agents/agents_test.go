@@ -100,8 +100,10 @@ func TestTasksThatMakeNoSense(t *testing.T) {
 	if _, err := agents.NewTask("delete-everything"); err == nil {
 		t.Error("an unknown skill was accepted")
 	}
-	if _, err := agents.NewTask("analyse-company"); err == nil {
-		t.Error("an analysis of no company was accepted")
+	for _, skill := range []string{"analyse-company", "research-company"} {
+		if _, err := agents.NewTask(skill); err == nil {
+			t.Errorf("%s was accepted without a company", skill)
+		}
 	}
 }
 

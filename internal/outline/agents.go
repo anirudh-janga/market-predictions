@@ -17,8 +17,6 @@ const Agents = "agents"
 // skill is a job for an agent, as the plugin names it.
 type skill struct{ id, title, about string }
 
-const analyseCompany = "analyse-company"
-
 func sharedSkills() []skill {
 	return []skill{
 		{"daily-refresh", "Daily update", "Updates all data, looks for missing prices, and reports what changed for the companies you follow."},
@@ -27,7 +25,10 @@ func sharedSkills() []skill {
 }
 
 func companySkills() []skill {
-	return []skill{{analyseCompany, "Analyse this company", "Runs the analysis and calculations, reads the company's filings, and keeps what it finds as notes with their source."}}
+	return []skill{
+		{"research-company", "Research this company", "Fetches the data that is missing, stores it, and runs the models on it. Then reads filings and news, and keeps its own opinion beside the forecast."},
+		{"analyse-company", "Analyse this company", "Runs the analysis and calculations, reads the company's filings, and keeps what it finds as notes with their source."},
+	}
 }
 
 func (s State) agents(skills []skill) item {
