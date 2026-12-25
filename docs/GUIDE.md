@@ -42,13 +42,14 @@ server into an agent's settings yourself, such as `opencode.json`, change the co
 
 ## The interface
 
-`market` without a command opens it. Everything is in one tree. Details of the selected item
-are beside it, or below it in a narrow window.
+`market` without a command opens it. Everything is in one tree. Press `d` to read
+the details of the selected item, and `d` again to go back to the tree.
 
 | Key | Does |
 |---|---|
 | ↑ ↓ | Move |
 | enter | Open or close a branch; on a leaf, read its details |
+| `d` | Show the details of the selected item, or go back to the tree |
 | esc | Back |
 | `a` | Follow a company |
 | `u` | Update all data, and keep a forecast of each company that was updated |

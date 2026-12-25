@@ -194,24 +194,43 @@ func TestOpeningTheTreeDownToALeaf(t *testing.T) {
 	s.press("enter")
 	s.shows("✗ BAD · Bad Corp", "● EXM · Example Corp", "$12.50 · neutral", "5 years · -10.0% to +20.0% a year")
 	s.press("/EXM", "enter", "enter", "down", "enter", "down")
-	s.shows("▾ Outlook", "Middle · +0.0%", "↑↓ move")
-	s.press("enter") // a leaf: its details get the arrow keys
-	s.shows("↑↓ scroll")
+	s.shows("▾ Outlook", "↑↓ move")
+	s.press("enter") // a leaf: its details show
+	s.shows("↑↓ scroll", "Middle · +0.0%")
 	s.press("esc", "left", "left")
 	s.shows("▸ Outlook", "↑↓ move")
 }
 
 func TestTheReasonForAMissingForecastIsShown(t *testing.T) {
 	s := open(t)
-	s.press("/bad", "enter")
+	s.press("/bad", "enter", "d")
 	s.shows("No forecast", "no prices")
+}
+
+func TestDetailsReplaceTheTree(t *testing.T) {
+	const inTree, inDetails = "US market", "u updates all data"
+	s := open(t)
+	s.press("/bad", "enter")
+	s.shows(inTree, "d details")
+	if strings.Contains(s.text(), inDetails) {
+		t.Errorf("the details show before d is pressed:\n%s", s.text())
+	}
+	for _, back := range []string{"d", "esc"} {
+		s.press("d")
+		s.shows(inDetails, "d back")
+		if strings.Contains(s.text(), inTree) {
+			t.Errorf("the tree shows beside the details:\n%s", s.text())
+		}
+		s.press(back)
+		s.shows(inTree, "d details")
+	}
 }
 
 func TestFind(t *testing.T) {
 	s := open(t)
-	s.press("/corp", "enter")
+	s.press("/corp", "enter", "d")
 	s.shows("no prices") // the details of BAD
-	s.press("n")
+	s.press("n", "d")
 	s.shows("bearish") // those of EXM
 	s.press("/zebra", "enter")
 	s.shows("Nothing found")
@@ -247,7 +266,7 @@ func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
 	s := open(t)
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks.Inputs = "more" // by an agent, while the user's calculation runs
-	s.press("/average", "enter", "r", "/late", "enter")
+	s.press("/average", "enter", "r", "/late", "enter", "d")
 	s.shows("bearish")
 	if len(s.service.kept) != 0 {
 		t.Errorf("forecasts were kept of %q", s.service.kept)
@@ -286,12 +305,12 @@ func TestRunACalculation(t *testing.T) {
 	s.shows("Problem: all of them failed")
 	s.press("/average", "enter", "r")
 	s.shows("Calculations · 1 of 2")
-	s.press("/average", "enter")
+	s.press("/average", "enter", "d")
 	for range 9 { // the US market has the same calculations
 		if strings.Contains(s.text(), "Trust · describes the past") {
 			return
 		}
-		s.press("n")
+		s.press("n", "d")
 	}
 	s.shows("Trust · describes the past")
 }
@@ -318,13 +337,13 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
 	s.service.marks.Any++
 	look()
-	s.press("/rates", "enter")
+	s.press("/rates", "enter", "d")
 	s.shows("Source · https://example.com")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}
 	look()
-	s.press("/late", "enter")
+	s.press("/late", "enter", "d")
 	s.shows("bearish") // it was analysed
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
@@ -423,6 +442,14 @@ func TestQuit(t *testing.T) {
 func TestTheScreenIsFilledExactly(t *testing.T) {
 	s := open(t)
 	s.press("enter", "/bad", "enter")
+	fills(s)
+	s.press("d")
+	fills(s)
+}
+
+func fills(s *screen) {
+	t := s.t
+	t.Helper()
 	for _, size := range []tea.WindowSizeMsg{{Width: 160, Height: 50}, {Width: 80, Height: 24}, {Width: 69, Height: 24}, {Width: 40, Height: 20}} {
 		s.send(size)
 		lines := strings.Split(s.text(), "\n")

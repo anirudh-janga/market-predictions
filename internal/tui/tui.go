@@ -1,5 +1,5 @@
 // Package tui is the terminal user interface, built on Bubble Tea. One screen shows a tree
-// of everything the program knows, and the details of the selected item.
+// of everything the program knows or, on a key press, the details of the selected item.
 package tui
 
 import (
@@ -26,7 +26,7 @@ type Model struct {
 	outline outline.Outline
 	tree    tree.Model
 	details viewport.Model
-	reading bool // the arrow keys scroll the details
+	reading bool // the details show instead of the tree
 	asking  question
 	about   string     // the company whose file is asked for
 	offered agents.Run // the command to be confirmed
