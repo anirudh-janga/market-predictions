@@ -11,72 +11,45 @@ import (
 )
 
 var (
-	noticeStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
-	titleStyle   = lipgloss.NewStyle().Bold(true)
-	readingStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
-	quietStyle   = lipgloss.NewStyle().Faint(true)
+	noticeStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
+	titleStyle  = lipgloss.NewStyle().Bold(true)
+	quietStyle  = lipgloss.NewStyle().Faint(true)
 )
 
-// narrow is the width below which the details go under the tree and not beside it.
-const narrow = 70
-
-// layout is the space for each part of the screen.
-type layout struct {
-	stacked                   bool
-	treeWidth, treeHeight     int
-	detailWidth, detailHeight int // without the title
+// rows is what the lines at the top and bottom leave. Those wrap, so that the notice and
+// problems can always be read in full.
+func (m Model) rows() int {
+	return max(m.height-lipgloss.Height(m.top())-lipgloss.Height(m.bottom()), 1)
 }
 
-// layout shares out what the lines at the top and bottom leave. Those wrap, so that the
-// notice and problems can always be read in full.
-func (m Model) layout() layout {
-	rows := max(m.height-lipgloss.Height(m.top())-lipgloss.Height(m.bottom()), 1)
-	if m.width < narrow {
-		upper := max(rows*3/5, 1)
-		return layout{true, m.width, upper, m.width, max(rows-upper-1, 0)}
-	}
-	left := min(m.width*45/100, 60)
-	return layout{false, left, rows, m.width - left - 2, max(rows-1, 0)}
-}
-
-// fit gives the tree and the details their space, and the details their text.
+// fit gives the tree and the details the same space, as only one of them shows at a time,
+// and the details their text.
 func (m Model) fit() Model {
 	m.input.SetWidth(max(m.width-ansi.StringWidth(m.input.Prompt)-1, 1)) // the last column is for the cursor
-	l := m.layout()
-	m.tree = m.tree.SetSize(l.treeWidth, l.treeHeight)
+	rows := m.rows()
+	m.tree = m.tree.SetSize(m.width, rows)
 	_, text := m.outline.Detail(m.tree.Selected())
-	m.details.SetWidth(l.detailWidth)
-	m.details.SetHeight(l.detailHeight)
-	m.details.SetContent(ansi.Wrap(text, l.detailWidth, ""))
+	m.details.SetWidth(m.width)
+	m.details.SetHeight(rows - 1) // the title takes one
+	m.details.SetContent(ansi.Wrap(text, m.width, ""))
 	return m
 }
 
 // View draws the screen, with the notice first.
 func (m Model) View() tea.View {
-	l := m.layout()
-	items := block(m.tree.View(), l.treeWidth, l.treeHeight)
-	details := m.title(l.detailWidth)
-	if l.detailHeight > 0 {
-		details += "\n" + block(m.details.View(), l.detailWidth, l.detailHeight)
+	body := m.tree.View()
+	if m.reading {
+		body = m.title() + "\n" + m.details.View()
 	}
-	body := items + "\n" + details
-	if !l.stacked {
-		line := quietStyle.Render(strings.TrimSuffix(strings.Repeat("│ \n", l.treeHeight), "\n"))
-		body = lipgloss.JoinHorizontal(lipgloss.Top, items, line, details)
-	}
-	v := tea.NewView(m.top() + "\n" + body + "\n" + m.bottom())
+	v := tea.NewView(m.top() + "\n" + block(body, m.width, m.rows()) + "\n" + m.bottom())
 	v.AltScreen = true
 	v.WindowTitle = "market"
 	return v
 }
 
-func (m Model) title(width int) string {
+func (m Model) title() string {
 	title, _ := m.outline.Detail(m.tree.Selected())
-	style := titleStyle
-	if m.reading {
-		style = readingStyle
-	}
-	return style.Render(ansi.Truncate(title, width, "…"))
+	return titleStyle.Render(ansi.Truncate(title, m.width, "…"))
 }
 
 // block cuts or fills text to an exact size.
@@ -129,8 +102,8 @@ func (m Model) help() string {
 	case m.asking != nothing:
 		return "enter confirm · esc back"
 	case m.reading:
-		return "↑↓ scroll · esc back · r run · q quit"
+		return "↑↓ scroll · d back · r run · q quit"
 	default:
-		return "↑↓ move · enter open · a follow · u update · i import · r run · g agents · / find · q quit"
+		return "↑↓ move · enter open · d details · a follow · u update · i import · r run · g agents · / find · q quit"
 	}
 }

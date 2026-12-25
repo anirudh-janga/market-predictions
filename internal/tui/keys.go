@@ -65,7 +65,7 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 		return m.sel(m.tree.Move(10))
 	case "left", "h", "esc":
 		return m.sel(m.tree.Out())
-	case "tab":
+	case "d", "tab":
 		m.reading = true
 	case "enter", "right", "l":
 		next, isBranch := m.tree.Toggle()
@@ -76,7 +76,7 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 
 func (m Model) pressReading(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
-	case "esc", "tab", "left", "h", "enter":
+	case "d", "esc", "tab", "left", "h", "enter":
 		m.reading = false
 		return m, nil
 	}
