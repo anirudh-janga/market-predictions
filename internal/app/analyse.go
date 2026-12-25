@@ -204,6 +204,9 @@ func (s *Service) look(ctx context.Context, l domain.Listing, b background) (com
 		return company.Snapshot{}, err
 	}
 	prices, err := s.store.Quotes(ctx, l.Ticker(), b.day)
+	if errors.Is(err, domain.ErrNotFound) {
+		return company.Snapshot{}, fmt.Errorf("%w; refresh the data, or import a price file", err)
+	}
 	if err != nil {
 		return company.Snapshot{}, err
 	}

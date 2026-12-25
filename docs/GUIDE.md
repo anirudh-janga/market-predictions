@@ -40,6 +40,11 @@ server into an agent's settings yourself, such as `opencode.json`, change the co
 
       market import-prices AAPL prices.csv
 
+  Nasdaq may refuse to answer: it dropped every connection from the cloud machines used for
+  development. In a browser, the "Historical Data" page of a share on
+  [nasdaq.com](https://www.nasdaq.com/market-activity/stocks/aapl/historical) offers a CSV
+  file, whose format the import reads.
+
 ## The interface
 
 `market` without a command opens it. Everything is in one tree. Details of the selected item
@@ -146,8 +151,8 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
   accounts and prices of enough quality were found only for the US.
 - The tests were of portfolios. How much of an effect one company keeps is a judgement.
 - After a split, figures per share can be wrong until the next filing.
-- Downloads from Nasdaq were tested only against a local copy: it did not answer during
-  development.
+- Downloads from Nasdaq were tested only against a local copy: it drops connections from the
+  cloud machines used for development. Forecasts were tried on real prices from a file.
 - Shiller's file ended in September 2023 when last checked, so what depends on it is old.
 
 ## Settings
