@@ -145,26 +145,42 @@ func forecast(f app.Result, note string) item {
 
 func (s State) data() item {
 	out := item{id: Data, title: "Data", detail: []string{"Press u to update research data, accounts and prices."}}
-	failed := 0
-	for _, r := range s.Sources {
-		one := item{id: r.Dataset, title: fmt.Sprintf("%s · %d new", r.Dataset, r.Added), status: tree.Ready, detail: []string{fmt.Sprintf("%d figures are new or were revised.", r.Added)}}
-		if r.Error != "" {
-			failed++
-			one.title, one.status, one.detail = r.Dataset, tree.Failed, []string{"Could not be updated", r.Error}
-		}
-		out.children = append(out.children, one)
+	for _, r := range s.Status.Sources {
+		out.children = append(out.children, source(r))
 	}
-	if n := len(s.Sources); n > 0 {
-		out.status, out.detail = tree.Ready, nil
-		out.notes = []string{fmt.Sprintf("%d of %d sources updated", n-failed, n)}
-	}
-	if failed > 0 {
-		out.status = tree.Failed
+	if d := s.Status.Data; d.Untried < d.Sources {
+		out.status, out.detail = freshness(d), nil
+		out.notes = []string{fmt.Sprintf("%d of %d sources updated", d.Sources-d.Failed-d.Untried, d.Sources)}
 	}
 	if s.Busy[Data] {
 		out.status = tree.Working
 	}
 	return out
+}
+
+func source(r app.Source) item {
+	switch {
+	case r.Tried == "":
+		return item{id: r.Dataset, title: r.Dataset, status: tree.Empty, detail: []string{"No update known · press u"}}
+	case r.Error == "":
+		return item{
+			id: r.Dataset, title: fmt.Sprintf("%s · %d new", r.Dataset, r.Added), status: tree.Ready,
+			detail: []string{fmt.Sprintf("%d figures are new or were revised.", r.Added), "", "Updated · " + r.Updated},
+		}
+	default:
+		last := "Last updated · " + r.Updated
+		if r.Updated == "" {
+			last = "No earlier update known"
+		}
+		return item{id: r.Dataset, title: r.Dataset, status: tree.Failed, detail: []string{"Could not be updated on " + r.Tried, r.Error, "", last}}
+	}
+}
+
+func freshness(f app.Freshness) tree.Status {
+	if f.Failed > 0 {
+		return tree.Failed
+	}
+	return tree.Ready
 }
 
 // gradeStatus shows a supported model as ready and an unsupported one as failed.

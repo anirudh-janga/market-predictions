@@ -76,6 +76,9 @@ the details of the selected item, and `d` again to go back to the tree.
 forecast. The first one kept each day is final, so press `u` before `r`. What
 an agent stores appears within a few seconds.
 
+"Data" in the tree has the last result for each source, and the day when it was last updated.
+Importing a file of prices does not count as an update.
+
 ## Calculations
 
 Press `r` on a company to run all of its calculations, or on one of them to run only that. The
