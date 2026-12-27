@@ -21,7 +21,7 @@ type State struct {
 	Notes        map[string][]app.Note
 	Evidence     app.Evidence
 	Review       app.Review
-	Sources      []app.Refreshed // of the last update
+	Status       app.Status
 	Problem      string          // the last one, in full
 	Busy         map[string]bool // subjects being worked on; Data for the update
 }

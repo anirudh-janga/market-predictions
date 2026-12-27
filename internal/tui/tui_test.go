@@ -27,6 +27,7 @@ type service struct {
 	kept       []string // what forecasts were kept of
 	failure    string
 	sources    []app.Refreshed
+	status     app.Status
 }
 
 func newService() *service {
@@ -103,6 +104,8 @@ func (*service) Evidence() app.Evidence { return app.Evidence{Tested: 48, Summar
 func (*service) Review(context.Context) (app.Review, error) {
 	return app.Review{Waiting: 3}, nil
 }
+
+func (s *service) Status(context.Context) (app.Status, error) { return s.status, nil }
 
 // screen drives the interface as a terminal would.
 type screen struct {
@@ -263,7 +266,7 @@ func TestUpdateKeepsForecastsOnlyFromNewData(t *testing.T) {
 		{Dataset: "BAD prices", Ticker: "BAD", Error: "no answer"}, {Dataset: "EXM prices", Ticker: "EXM"},
 	}
 	s.press("u")
-	s.shows("Updated", "4 of 5 sources updated")
+	s.shows("Updated · see Data")
 	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
 		t.Errorf("forecasts were kept of %q, want EXM only, and not on opening", s.service.kept)
 	}
@@ -365,6 +368,14 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
 	}
+}
+
+func TestTheLastUpdateShowsAfterARestart(t *testing.T) {
+	s := &screen{t: t, service: newService()}
+	s.service.status = app.Status{Data: app.Freshness{Sources: 5, Failed: 1}}
+	s.model = tui.New(context.Background(), s.service, 0)
+	s.finish(s.model.Init())
+	s.shows("✗ Data", "4 of 5 sources updated")
 }
 
 func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {

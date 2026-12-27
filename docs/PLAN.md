@@ -20,7 +20,7 @@ Checked from a cloud container on 2026-12-22.
 | Shiller `ie_data.xls`, 1871 onwards | Works, but **the last row is 2023-09** | Market-level validation only |
 | SEC company facts, with filing dates | Works | Company fundamentals |
 | SEC ticker list (`www.sec.gov`) | Refused without a contact in the User-Agent | Ticker lookup when the user supplies one; CIK entry otherwise |
-| Nasdaq and Yahoo prices | **No usable response here** | Nasdaq adapter ships untested live; CSV import is the fallback |
+| Nasdaq and Yahoo prices | **No usable response here**; on 2026-12-25 all of nasdaq.com still dropped the connection | Nasdaq adapter ships untested live; CSV import is the fallback, tried with ten years of real IBM prices |
 
 Consequences, stated up front:
 
@@ -219,6 +219,7 @@ interface shows it as soon as it is in the database.
 | 42 | tmux launcher (removed) | Builds the right command for each agent; tested against a real tmux server |
 | 43 | Starting agents from the interface (removed) | Pick agent, job and company; new results appear without a restart |
 | 44 | Command line and guide | Cover calculations, ingestion and agent runs |
+| 45 | Last result per source | "Data" in the tree shows it, with the day of the last update, also after a restart |
 | 46 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
 
 ## Not planned
