@@ -19,6 +19,7 @@ type State struct {
 	Kinds        []app.Kind
 	Calculations map[string][]app.Calculation
 	Notes        map[string][]app.Note
+	Opinions     map[string][]app.Opinion // newest first
 	Evidence     app.Evidence
 	Review       app.Review
 	Status       app.Status
@@ -39,6 +40,7 @@ const (
 const (
 	Calculations = "calculations"
 	Notes        = "notes"
+	Opinions     = "opinions"
 )
 
 // Outline is the arranged state.

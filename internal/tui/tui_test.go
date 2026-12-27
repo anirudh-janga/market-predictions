@@ -22,6 +22,7 @@ type service struct {
 	companies  []app.Company
 	calculated []app.Calculation
 	notes      []app.Note
+	opinions   []app.Opinion
 	imported   string
 	marks      domain.Changes
 	kept       []string // what forecasts were kept of
@@ -99,6 +100,12 @@ func (s *service) Notes(_ context.Context, subject string) ([]app.Note, error) {
 		return nil, nil
 	}
 	return s.notes, nil
+}
+func (s *service) Opinions(_ context.Context, ticker string) ([]app.Opinion, error) {
+	if ticker != "EXM" {
+		return nil, nil
+	}
+	return s.opinions, nil
 }
 func (*service) Evidence() app.Evidence { return app.Evidence{Tested: 48, Summary: "0 of 48 tests"} }
 func (*service) Review(context.Context) (app.Review, error) {
@@ -364,6 +371,12 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	look()
 	s.press("/rates", "enter", "d")
 	s.shows("Source · https://example.com")
+
+	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}}
+	s.service.marks.Any++
+	look()
+	s.press("/bearish", "enter", "d")
+	s.shows("Debt is rising.", "Untested. No forecast uses it.")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}

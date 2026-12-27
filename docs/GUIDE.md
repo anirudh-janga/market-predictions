@@ -88,7 +88,7 @@ Importing a file of prices does not count as an update.
 
 Press `r` on a company to run all of its calculations, or on one of them to run only that. The
 US market has the same calculations. **Notes**, beside them, holds what agents noted, with
-sources.
+sources, and for a company **Opinions of agents** holds what they concluded.
 
 The kinds are returns, volatility, chaos and simulation. They need ten,
 five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
@@ -106,10 +106,18 @@ year after the first forecast. To have this done for you, ask an agent for a dai
 
 ## With an AI agent
 
-The plugin holds three skills: daily refresh, analyse a company, and explain the evidence. It
-starts `market mcp`, whose tools fetch and import data, run calculations, and keep notes
-with their source. Everything lands in the same database. Agents use these tools alone: there are
-no commands for them to run.
+The plugin holds four skills: daily refresh, research a company, analyse a company, and explain
+the evidence. It starts `market mcp`, whose tools fetch and import data, run calculations, and
+keep notes with their source. Everything lands in the same database. Agents
+use these tools alone: there are no commands for them to run.
+
+**Research a company** combines the models with the agent's own analysis. The agent fetches
+what is missing, such as prices, and stores it. It runs the calculations and the forecast,
+reads filings and news, and keeps a written opinion: bearish, neutral or bullish, with reasons.
+The opinion stands beside the forecast and never changes it, because no test shows that agents
+can predict returns. Like forecasts, opinions are never changed or deleted.
+
+Many sources of prices need an account. The agent asks you if it finds none that works without.
 
 You start the agent yourself. While the interface is open, what the agent stores appears there
 within a few seconds. Agents use your own account with their maker, which may cost money.
@@ -136,7 +144,7 @@ within a few seconds. Agents use your own account with their maker, which may co
 | Agent | Checked | Not checked |
 |---|---|---|
 | Claude Code | The plugin passes `claude plugin validate --strict` | A whole job |
-| OpenCode | It lists the three skills and connects to the server | A whole job |
+| OpenCode | It lists the skills and connects to the server | A whole job |
 | Antigravity | Nothing: written from its [documentation](https://antigravity.google/docs/build-plugins/) | Everything |
 
 Any other agent that speaks the Model Context Protocol can start `market mcp`.

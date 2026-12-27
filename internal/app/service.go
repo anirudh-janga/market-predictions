@@ -37,6 +37,8 @@ type Store interface {
 	Notes(ctx context.Context, subject string) ([]domain.Note, error)
 	SaveAttempts(ctx context.Context, attempts []domain.Attempt) error
 	Histories(ctx context.Context) ([]domain.History, error)
+	SaveOpinion(ctx context.Context, o domain.Opinion) (bool, error)
+	Opinions(ctx context.Context, t domain.Ticker) ([]domain.Opinion, error)
 }
 
 // Registry publishes company accounts.

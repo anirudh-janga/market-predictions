@@ -1,0 +1,51 @@
+package app
+
+import (
+	"context"
+
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+)
+
+// Opinion is an agent's conclusion about a company, shown beside the forecast. No forecast
+// uses it.
+type Opinion struct {
+	Ticker string `json:"ticker"`
+	Made   string `json:"made"`
+	Author string `json:"author"` // the program that the agent runs in
+	Lean   string `json:"lean"`   // bearish, neutral or bullish
+	Text   string `json:"text"`
+}
+
+// AddOpinion keeps an agent's conclusion about a followed company, and reports whether it
+// is new.
+func (s *Service) AddOpinion(ctx context.Context, ticker, lean, text, author string) (bool, error) {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return false, err
+	}
+	if _, err := s.followed(ctx, t); err != nil {
+		return false, err
+	}
+	o, err := domain.NewOpinion(t, lean, text, author, s.today())
+	if err != nil {
+		return false, err
+	}
+	return s.store.SaveOpinion(ctx, o)
+}
+
+// Opinions returns what agents concluded about a followed company, newest first.
+func (s *Service) Opinions(ctx context.Context, ticker string) ([]Opinion, error) {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.followed(ctx, t); err != nil {
+		return nil, err
+	}
+	kept, err := s.store.Opinions(ctx, t)
+	var out []Opinion
+	for _, o := range kept {
+		out = append(out, Opinion{o.Ticker().String(), o.Made().String(), o.Author(), o.Lean(), o.Text()})
+	}
+	return out, err
+}

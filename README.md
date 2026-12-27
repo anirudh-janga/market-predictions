@@ -64,6 +64,7 @@ Agents do everything through these tools. The plugin starts their server, `marke
 | `run_calculations` | Run calculations on a followed company or the US market, and keep the results |
 | `add_note` | Keep a finding about a followed company or the US market, with its source |
 | `list_notes` | List the notes on a company or the US market, newest first |
+| `add_opinion` | Keep the agent's own conclusion about a followed company, beside the forecast |
 
 ## Privacy
 

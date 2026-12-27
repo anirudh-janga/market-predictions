@@ -221,6 +221,7 @@ interface shows it as soon as it is in the database.
 | 44 | Command line and guide | Cover calculations, ingestion and agent runs |
 | 45 | Last result per source | "Data" in the tree shows it, with the day of the last update, also after a restart |
 | 46 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
+| 47 | Research by an agent | A skill for one company fetches missing data and runs the models. The agent's opinion is kept beside the forecast, dated, marked untested, and used by no forecast |
 
 ## Not planned
 
