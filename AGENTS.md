@@ -32,6 +32,7 @@ trust.
 | `internal/store` | SQLite. No other package sees SQL |
 | `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
+| `internal/forecast` | Applies the studied premiums to a company, as far as evidence supports them |
 | `internal/app` | The service. All use cases live here |
 | `internal/research` | Lists the research files that the commands download |
 | `internal/tui`, `internal/mcpserver` | Front ends. No business logic |

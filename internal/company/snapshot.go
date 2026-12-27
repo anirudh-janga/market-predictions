@@ -58,6 +58,17 @@ func Look(library timeline.Library, cik domain.CIK, quotes []domain.Quote, day d
 	return s, nil
 }
 
+// SharedSeries names the series that every snapshot reads beside the company's own.
+func SharedSeries() []timeline.Name {
+	names := []timeline.Name{series.MarketExcess, series.Bills}
+	for _, c := range characteristics() {
+		for percent := 10; percent <= 90; percent += 10 {
+			names = append(names, series.Breakpoint(c.premium, percent))
+		}
+	}
+	return names
+}
+
 func (s Snapshot) recent(i series.Item, maxMonths int) (domain.Month, float64, error) {
 	m, x, ok := s.reader.Latest(series.Account(s.cik, i))
 	if !ok {
