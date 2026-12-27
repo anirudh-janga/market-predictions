@@ -18,15 +18,15 @@ type Opinion struct {
 
 // AddOpinion keeps an agent's conclusion about a followed company, and reports whether it
 // is new.
-func (s *Service) AddOpinion(ctx context.Context, ticker, lean, text, author string) (bool, error) {
+func (s findings) AddOpinion(ctx context.Context, ticker, lean, text, author string) (bool, error) {
 	t, err := domain.NewTicker(ticker)
 	if err != nil {
 		return false, err
 	}
-	if _, err := s.followed(ctx, t); err != nil {
+	if _, err := followed(ctx, s.store, t); err != nil {
 		return false, err
 	}
-	o, err := domain.NewOpinion(t, lean, text, author, s.today())
+	o, err := domain.NewOpinion(t, lean, text, author, s.clock.today())
 	if err != nil {
 		return false, err
 	}
@@ -34,12 +34,12 @@ func (s *Service) AddOpinion(ctx context.Context, ticker, lean, text, author str
 }
 
 // Opinions returns what agents concluded about a followed company, newest first.
-func (s *Service) Opinions(ctx context.Context, ticker string) ([]Opinion, error) {
+func (s findings) Opinions(ctx context.Context, ticker string) ([]Opinion, error) {
 	t, err := domain.NewTicker(ticker)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.followed(ctx, t); err != nil {
+	if _, err := followed(ctx, s.store, t); err != nil {
 		return nil, err
 	}
 	kept, err := s.store.Opinions(ctx, t)
