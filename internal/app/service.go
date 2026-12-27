@@ -204,10 +204,11 @@ func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]ti
 func (s *Service) refreshPrices(ctx context.Context, t domain.Ticker) Refreshed {
 	out := Refreshed{Dataset: t.String() + " prices", Ticker: t.String()}
 	prices, err := s.exchange.Fetch(ctx, t, s.today().AddMonths(-priceHistoryMonths), s.today())
-	if err == nil {
-		out.Added, err = s.store.SaveQuotes(ctx, t, prices)
-	}
 	if err != nil {
+		out.Error = err.Error() + "; a price file can be imported instead"
+		return out
+	}
+	if out.Added, err = s.store.SaveQuotes(ctx, t, prices); err != nil {
 		out.Error = err.Error()
 	}
 	return out

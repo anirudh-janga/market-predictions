@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -98,5 +99,19 @@ func TestAnalysisNeedsData(t *testing.T) {
 	}
 	if _, err := s.Analyse(ctx, "EXM"); err == nil {
 		t.Error("a company was analysed without research data")
+	}
+}
+
+func TestAnalysisWithoutPricesAdvisesToImportThem(t *testing.T) {
+	t.Parallel()
+	ctx, s := context.Background(), service(t, openWithResearch(t), evidence.Report{}, exchange{down: true}, newClock())
+	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Analyse(ctx, "EXM"); !errors.Is(err, domain.ErrNotFound) || !strings.Contains(err.Error(), "import a price file") {
+		t.Errorf("got %v; want advice to import a price file", err)
 	}
 }
