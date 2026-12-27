@@ -11,8 +11,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/model"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -23,9 +22,9 @@ const months = 400
 var start = domain.MonthOf(1950, time.January)
 
 // fake holds series made by a function of the month's index.
-type fake map[string]timeline.Series
+type fake map[timeline.Name]timeline.Series
 
-func (f fake) Series(_ context.Context, name string) (timeline.Series, error) {
+func (f fake) Series(_ context.Context, name timeline.Name) (timeline.Series, error) {
 	s, ok := f[name]
 	if !ok {
 		return timeline.Series{}, fmt.Errorf("no series %s", name)
@@ -33,7 +32,7 @@ func (f fake) Series(_ context.Context, name string) (timeline.Series, error) {
 	return s, nil
 }
 
-func (f fake) add(t *testing.T, name string, lag int, value func(i int) float64) {
+func (f fake) add(t *testing.T, name timeline.Name, lag int, value func(i int) float64) {
 	t.Helper()
 	var obs []timeline.Observation
 	for i := range months {
@@ -66,15 +65,15 @@ func world(t *testing.T, changed int) fake {
 			return centre + spread*(x-0.5)
 		}
 	}
-	f.add(t, shiller.Price, 0, draw(0, 100, 20))
-	f.add(t, shiller.CPI, 1, draw(1, 10, 1))
-	f.add(t, shiller.Dividend, 6, draw(6, 4, 1))
-	f.add(t, shiller.Earnings, 6, draw(6, 8, 2))
+	f.add(t, series.StockPrice, 0, draw(0, 100, 20))
+	f.add(t, series.CPI, 1, draw(1, 10, 1))
+	f.add(t, series.Dividend, 6, draw(6, 4, 1))
+	f.add(t, series.Earnings, 6, draw(6, 8, 2))
 	for _, factor := range []string{"mkt-rf", "rf", "hml", "rmw", "cma", "wml"} {
-		f.add(t, french.FactorSeries("us", factor), 0, draw(0, 0.005, 0.05))
+		f.add(t, series.Factor("us", factor), 0, draw(0, 0.005, 0.05))
 	}
 	for d := 1; d <= 10; d++ {
-		f.add(t, french.DecileSeries("value", d), 0, draw(0, 0.01, 0.1))
+		f.add(t, series.Decile("value", d), 0, draw(0, 0.01, 0.1))
 	}
 	return f
 }
@@ -171,10 +170,10 @@ func near(t *testing.T, name string, got, want float64) {
 
 func TestMarketFiguresByHand(t *testing.T) {
 	f := fake{}
-	f.add(t, shiller.Price, 0, func(i int) float64 { return 100 * math.Exp(0.01*float64(i)) })
-	f.add(t, shiller.CPI, 1, func(i int) float64 { return 10 * math.Exp(0.002*float64(i)) })
-	f.add(t, shiller.Dividend, 6, func(int) float64 { return 1e-9 })
-	f.add(t, shiller.Earnings, 6, func(i int) float64 { return 5 * math.Exp(0.002*float64(i)) })
+	f.add(t, series.StockPrice, 0, func(i int) float64 { return 100 * math.Exp(0.01*float64(i)) })
+	f.add(t, series.CPI, 1, func(i int) float64 { return 10 * math.Exp(0.002*float64(i)) })
+	f.add(t, series.Dividend, 6, func(int) float64 { return 1e-9 })
+	f.add(t, series.Earnings, 6, func(i int) float64 { return 5 * math.Exp(0.002*float64(i)) })
 	s, err := study.Market(context.Background(), f, domain.OneYear)
 	if err != nil {
 		t.Fatal(err)
@@ -195,10 +194,10 @@ func TestMarketFiguresByHand(t *testing.T) {
 
 func TestCrossSectionMeasuresExcessOverTheMarket(t *testing.T) {
 	f := fake{}
-	f.add(t, french.FactorSeries("us", "mkt-rf"), 0, func(int) float64 { return 0.004 })
-	f.add(t, french.FactorSeries("us", "rf"), 0, func(int) float64 { return 0.001 })
+	f.add(t, series.MarketExcess, 0, func(int) float64 { return 0.004 })
+	f.add(t, series.Bills, 0, func(int) float64 { return 0.001 })
 	for d := 1; d <= 10; d++ {
-		f.add(t, french.DecileSeries("value", d), 0, func(int) float64 { return 0.01 })
+		f.add(t, series.Decile("value", d), 0, func(int) float64 { return 0.01 })
 	}
 	s, err := study.CrossSection(context.Background(), f, "value", domain.ThreeYears)
 	if err != nil {
@@ -217,8 +216,8 @@ func TestDecileScorePointsAtTheExpectedWinner(t *testing.T) {
 // the spread of their logs.
 func TestRiskIsTheSpreadOfSimpleReturns(t *testing.T) {
 	f := fake{}
-	f.add(t, french.FactorSeries("us", "mkt-rf"), 0, func(i int) float64 { return 0.35*float64(i%2) - 0.3 + 0.001*math.Sin(float64(i)) })
-	f.add(t, french.FactorSeries("us", "rf"), 0, func(int) float64 { return 0 })
+	f.add(t, series.MarketExcess, 0, func(i int) float64 { return 0.35*float64(i%2) - 0.3 + 0.001*math.Sin(float64(i)) })
+	f.add(t, series.Bills, 0, func(int) float64 { return 0 })
 	s, err := study.Risk(context.Background(), f, domain.OneYear)
 	if err != nil {
 		t.Fatal(err)

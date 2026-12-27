@@ -25,12 +25,14 @@ trust.
 | `cmd/study` | Developer tool that runs the registered studies |
 | `internal/domain` | Validated value types. Imports nothing from this module |
 | `internal/timeline` | Series that can only be read as of a date |
+| `internal/series` | Names of the stored series. Sources write under them, others read by them |
 | `internal/source/...` | One package per data publisher |
 | `internal/catalogue` | List of well-known companies to choose from, shipped with the program |
 | `internal/store` | SQLite. No other package sees SQL |
 | `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
 | `internal/app` | The service. All use cases live here |
+| `internal/research` | Lists the research files that the commands download |
 | `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
 | `internal/present` | Writes figures as short text for the interface |
 | `internal/tree` | Component that draws nested items. Knows nothing about the domain |
@@ -78,8 +80,8 @@ in the same pull request.
 - Export only what another package uses today.
 - A caller must not be able to tell which publisher, file format, database or process is
   behind a package. Test for it: could you replace that without editing a caller?
-- Only `cmd` and `app` import `internal/source/...`. `study`, `evidence` and `company` still
-  do, for the names of series; do not add to that.
+- Only `cmd`, `app` and `research` import `internal/source/...`. Everything else reads
+  stored series by the names in `internal/series`.
 - Turn text into `domain` types at the edge, in `app` or a source. Inner packages accept and
   return `domain` types or their own.
 - Errors are part of the API. Translate an error of a lower package if callers would

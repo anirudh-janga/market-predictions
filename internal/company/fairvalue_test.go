@@ -7,8 +7,8 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/series"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 // steady is a company with seven years of accounts, a price that follows the market
@@ -26,9 +26,9 @@ func steady() world {
 		}
 		excess[m], bills[m] = 0.02*math.Sin(float64(m.Sub(lastYear))), 0.003
 	}
-	w.accounts[sec.Shares], w.accounts[sec.NetIncome] = shares, profits
-	w.market = map[string]map[domain.Month]float64{
-		french.FactorSeries("us", "mkt-rf"): excess, french.FactorSeries("us", "rf"): bills,
+	w.accounts[series.Shares], w.accounts[series.NetIncome] = shares, profits
+	w.market = map[timeline.Name]map[domain.Month]float64{
+		series.MarketExcess: excess, series.Bills: bills,
 	}
 	w.prices = func(m domain.Month) float64 {
 		if m.Sub(w.day.Month()) >= 0 {
@@ -68,16 +68,16 @@ func TestFairValuesByHand(t *testing.T) {
 // After a split of four for one, prices are restated and old share counts are not.
 func TestSplitDoesNotChangeFairValue(t *testing.T) {
 	w := steady()
-	for m := range w.accounts[sec.Shares] {
+	for m := range w.accounts[series.Shares] {
 		if m.Sub(lastYear.Add(-24)) >= 0 {
-			w.accounts[sec.Shares][m] = 40
+			w.accounts[series.Shares][m] = 40
 		}
 	}
 	equity := map[domain.Month]float64{}
-	for m := range w.accounts[sec.NetIncome] {
+	for m := range w.accounts[series.NetIncome] {
 		equity[m] = 500
 	}
-	w.accounts[sec.Equity] = equity
+	w.accounts[series.Equity] = equity
 	before := w.prices
 	w.prices = func(m domain.Month) float64 { return before(m) / 4 }
 	got, _ := values(t, w, risky(t, 1, 0.3))
@@ -88,18 +88,18 @@ func TestSplitDoesNotChangeFairValue(t *testing.T) {
 func TestMergerIsNotTakenForASplit(t *testing.T) {
 	w := steady()
 	equity := map[domain.Month]float64{}
-	for m := range w.accounts[sec.NetIncome] {
+	for m := range w.accounts[series.NetIncome] {
 		equity[m] = 500
 		if m.Sub(lastYear.Add(-24)) >= 0 {
 			equity[m] = 1000
 		}
 	}
-	for m := range w.accounts[sec.Shares] {
+	for m := range w.accounts[series.Shares] {
 		if m.Sub(lastYear.Add(-24)) >= 0 {
-			w.accounts[sec.Shares][m] = 20
+			w.accounts[series.Shares][m] = 20
 		}
 	}
-	w.accounts[sec.Equity] = equity
+	w.accounts[series.Equity] = equity
 	if _, missing := values(t, w, risky(t, 1, 0.3)); missing[company.PastMultiple] == nil {
 		t.Error("past ratios were restated for a merger as if it were a split")
 	}
@@ -108,12 +108,12 @@ func TestMergerIsNotTakenForASplit(t *testing.T) {
 func TestModelsThatDoNotFitAreLeftOut(t *testing.T) {
 	r := risky(t, 1, 0.3)
 	shrunk := steady()
-	shrunk.accounts[sec.Equity] = map[domain.Month]float64{lastYear: 70, lastYear.Add(-12): 60} // buybacks
+	shrunk.accounts[series.Equity] = map[domain.Month]float64{lastYear: 70, lastYear.Add(-12): 60} // buybacks
 	if _, missing := values(t, shrunk, r); missing["residual income"] == nil {
 		t.Error("residual income was used on a book value shrunk by buybacks")
 	}
 	loss := steady()
-	loss.accounts[sec.NetIncome][lastYear] = -5
+	loss.accounts[series.NetIncome][lastYear] = -5
 	if _, missing := values(t, loss, r); missing["own past P/E"] == nil {
 		t.Error("a P/E was applied to a loss")
 	}

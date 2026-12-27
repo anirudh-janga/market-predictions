@@ -8,32 +8,14 @@ import (
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
-
-// Item is a line of the accounts.
-type Item string
-
-// The items read. All but Shares are from annual accounts, in dollars.
-const (
-	Equity    Item = "equity"
-	Assets    Item = "assets"
-	NetIncome Item = "net-income"
-	Interest  Item = "interest"
-	Operating Item = "operating-income"
-	Shares    Item = "shares" // outstanding, from annual and quarterly reports
-)
-
-// Items lists every item read.
-func Items() []Item { return []Item{Equity, Assets, NetIncome, Interest, Operating, Shares} }
-
-// SeriesName names an item of a company in the store.
-func SeriesName(c domain.CIK, i Item) string { return fmt.Sprintf("company/%s/%s", c, i) }
 
 // line says where an item is found. Companies use different tags, and change them, so
 // each month takes whichever was filed first, and among those the first tag in the list.
 type line struct {
-	item     Item
+	item     series.Item
 	taxonomy string
 	unit     string
 	duration bool // over a year, rather than at one date
@@ -41,13 +23,15 @@ type line struct {
 }
 
 func lines() []line {
-	usd := func(i Item, duration bool, tags ...string) line { return line{i, "us-gaap", "USD", duration, tags} }
+	usd := func(i series.Item, duration bool, tags ...string) line {
+		return line{i, "us-gaap", "USD", duration, tags}
+	}
 	return []line{
-		usd(Equity, false, "StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
-		usd(Assets, false, "Assets"),
-		usd(NetIncome, true, "NetIncomeLoss", "ProfitLoss"),
-		usd(Interest, true, "InterestExpense", "InterestExpenseNonoperating"),
-		usd(Operating, true, "OperatingIncomeLoss"),
+		usd(series.Equity, false, "StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
+		usd(series.Assets, false, "Assets"),
+		usd(series.NetIncome, true, "NetIncomeLoss", "ProfitLoss"),
+		usd(series.Interest, true, "InterestExpense", "InterestExpenseNonoperating"),
+		usd(series.Operating, true, "OperatingIncomeLoss"),
 	}
 }
 
@@ -68,7 +52,7 @@ var ErrForeignRules = errors.New("the company does not report under US accountin
 // Accounts returns every item as a series of observations. Each figure is the one first
 // filed, public from the day it was filed: later restatements are ignored, because nobody
 // could have acted on them.
-func (c *Client) Accounts(ctx context.Context, cik domain.CIK) (map[Item][]timeline.Observation, error) {
+func (c *Client) Accounts(ctx context.Context, cik domain.CIK) (map[series.Item][]timeline.Observation, error) {
 	var body struct{ Facts taxonomies }
 	if err := c.get(ctx, fmt.Sprintf("%s/api/xbrl/companyfacts/CIK%s.json", c.dataURL, cik), &body); err != nil {
 		return nil, fmt.Errorf("accounts of %s: %w", cik, err)
@@ -76,7 +60,7 @@ func (c *Client) Accounts(ctx context.Context, cik domain.CIK) (map[Item][]timel
 	if len(body.Facts["us-gaap"]) == 0 {
 		return nil, fmt.Errorf("accounts of %s: %w", cik, ErrForeignRules)
 	}
-	out := map[Item][]timeline.Observation{}
+	out := map[series.Item][]timeline.Observation{}
 	for _, l := range lines() {
 		obs, err := body.Facts.collect(l, fact.annual)
 		if err != nil {
@@ -85,7 +69,7 @@ func (c *Client) Accounts(ctx context.Context, cik domain.CIK) (map[Item][]timel
 		out[l.item] = obs
 	}
 	var err error
-	if out[Shares], err = body.Facts.shares(); err != nil {
+	if out[series.Shares], err = body.Facts.shares(); err != nil {
 		return nil, fmt.Errorf("accounts of %s: shares: %w", cik, err)
 	}
 	return out, nil
@@ -100,11 +84,11 @@ const maxCoverGap = 12
 // is used.
 func (t taxonomies) shares() ([]timeline.Observation, error) {
 	some := func(f fact, _ bool) bool { return f.Val > 0 } // some covers say 0 by mistake
-	out, err := t.collect(line{Shares, "dei", "shares", false, []string{"EntityCommonStockSharesOutstanding"}}, some)
+	out, err := t.collect(line{series.Shares, "dei", "shares", false, []string{"EntityCommonStockSharesOutstanding"}}, some)
 	if err != nil {
 		return nil, err
 	}
-	average, err := t.collect(line{Shares, "us-gaap", "shares", true,
+	average, err := t.collect(line{series.Shares, "us-gaap", "shares", true,
 		[]string{"WeightedAverageNumberOfDilutedSharesOutstanding"}}, some)
 	if err != nil || len(out) == 0 {
 		return average, err

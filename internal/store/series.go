@@ -16,7 +16,7 @@ import (
 // A figure that differs from the stored one is a revision. It is added beside the original
 // as public from the day it was retrieved, because that is the first day this program
 // could have known it.
-func (s *Store) SaveObservations(ctx context.Context, name string, obs []timeline.Observation, retrieved domain.Date) (int, error) {
+func (s *Store) SaveObservations(ctx context.Context, name timeline.Name, obs []timeline.Observation, retrieved domain.Date) (int, error) {
 	if m, repeated := repeatedMonth(obs); repeated {
 		return 0, fmt.Errorf("save series %s: %s appears twice", name, m)
 	}
@@ -70,7 +70,7 @@ func repeatedMonth(obs []timeline.Observation) (domain.Month, bool) {
 	return domain.Month{}, false
 }
 
-func seriesID(ctx context.Context, tx *sql.Tx, name string) (int64, error) {
+func seriesID(ctx context.Context, tx *sql.Tx, name timeline.Name) (int64, error) {
 	if _, err := tx.ExecContext(ctx, "INSERT INTO series (name) VALUES (?) ON CONFLICT DO NOTHING", name); err != nil {
 		return 0, err
 	}
@@ -100,7 +100,7 @@ func latestValues(ctx context.Context, tx *sql.Tx, seriesID int64) (map[string]f
 }
 
 // Series returns a stored series, or ErrNotFound.
-func (s *Store) Series(ctx context.Context, name string) (timeline.Series, error) {
+func (s *Store) Series(ctx context.Context, name timeline.Name) (timeline.Series, error) {
 	obs, err := s.observations(ctx, name)
 	if err != nil {
 		return timeline.Series{}, fmt.Errorf("load series %s: %w", name, err)
@@ -111,7 +111,7 @@ func (s *Store) Series(ctx context.Context, name string) (timeline.Series, error
 	return timeline.NewSeries(name, obs)
 }
 
-func (s *Store) observations(ctx context.Context, name string) ([]timeline.Observation, error) {
+func (s *Store) observations(ctx context.Context, name timeline.Name) ([]timeline.Observation, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT o.month, o.public, o.value FROM observation o
 		 JOIN series s ON s.id = o.series_id WHERE s.name = ? ORDER BY o.month, o.public`, name)

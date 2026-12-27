@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 )
 
 const (
@@ -98,7 +99,7 @@ func parseDeciles(lines []string, sort string) (Observations, error) {
 			if i < first {
 				continue
 			}
-			if err := out.observe(DecileSeries(sort, i-first+1), r.month, x); err != nil {
+			if err := out.observe(series.Decile(sort, i-first+1), r.month, x); err != nil {
 				return nil, err
 			}
 		}
@@ -118,13 +119,13 @@ func parseFactors(lines []string, market string, only []string) (Observations, e
 			if len(only) > 0 && !slices.Contains(only, factor) {
 				continue
 			}
-			if err := out.observe(FactorSeries(market, factor), r.month, x); err != nil {
+			if err := out.observe(series.Factor(market, factor), r.month, x); err != nil {
 				return nil, err
 			}
 		}
 	}
 	for _, factor := range only {
-		if len(out[FactorSeries(market, factor)]) == 0 {
+		if len(out[series.Factor(market, factor)]) == 0 {
 			return nil, fmt.Errorf("factor %s is missing", factor)
 		}
 	}
@@ -160,7 +161,7 @@ func parseBreakpoints(lines []string, sort string, counts int) (Observations, er
 			if err != nil {
 				return nil, fmt.Errorf("%s: breakpoint %q: %w", m, s, err)
 			}
-			if err := out.observe(BreakpointSeries(sort, 5*(i+1)), m, x); err != nil {
+			if err := out.observe(series.Breakpoint(sort, 5*(i+1)), m, x); err != nil {
 				return nil, err
 			}
 		}

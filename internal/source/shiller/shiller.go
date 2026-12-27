@@ -15,6 +15,7 @@ import (
 	"github.com/extrame/xls"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
@@ -23,29 +24,21 @@ const DefaultURL = "http://www.econ.yale.edu/~shiller/data/ie_data.xls"
 
 const maxWorkbook = 32 << 20
 
-// The series in the workbook.
-const (
-	Price    = "shiller/price"    // average of daily closes in the month
-	Dividend = "shiller/dividend" // per share, annual rate
-	Earnings = "shiller/earnings" // per share, trailing year
-	CPI      = "shiller/cpi"
-)
-
 // column says where a series is and how long after its month it became public. Dividends
 // and earnings are interpolated between quarters, so a month's figure depends on a quarter
 // that ends up to two months later and is reported some months after that.
 type column struct {
-	name         string
+	name         timeline.Name
 	index        int
 	monthsToWait int
 }
 
 func columns() []column {
-	return []column{{Price, 1, 0}, {Dividend, 2, 6}, {Earnings, 3, 6}, {CPI, 4, 1}}
+	return []column{{series.StockPrice, 1, 0}, {series.Dividend, 2, 6}, {series.Earnings, 3, 6}, {series.CPI, 4, 1}}
 }
 
 // Fetch downloads the workbook at url and returns the observations of each series.
-func Fetch(ctx context.Context, h *http.Client, url string) (map[string][]timeline.Observation, error) {
+func Fetch(ctx context.Context, h *http.Client, url string) (map[timeline.Name][]timeline.Observation, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("download Shiller data: %w", err)
@@ -114,8 +107,8 @@ func sheetRows(sheet *xls.WorkSheet) [][]string {
 
 // Parse reads rows of date, price, dividend, earnings and CPI. Rows whose first cell is
 // not a date are notes and headings. Figures not yet published are blank.
-func Parse(rows [][]string) (map[string][]timeline.Observation, error) {
-	out := map[string][]timeline.Observation{}
+func Parse(rows [][]string) (map[timeline.Name][]timeline.Observation, error) {
+	out := map[timeline.Name][]timeline.Observation{}
 	var last domain.Month
 	for _, row := range rows {
 		if len(row) == 0 {
@@ -141,7 +134,7 @@ func Parse(rows [][]string) (map[string][]timeline.Observation, error) {
 	return out, nil
 }
 
-func addRow(out map[string][]timeline.Observation, m domain.Month, row []string) error {
+func addRow(out map[timeline.Name][]timeline.Observation, m domain.Month, row []string) error {
 	for _, c := range columns() {
 		if c.index >= len(row) || strings.TrimSpace(row[c.index]) == "" {
 			continue

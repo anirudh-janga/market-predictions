@@ -9,7 +9,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 )
 
@@ -25,8 +25,8 @@ func TestVolatilityStudy(t *testing.T) {
 	}
 	data := fake{}
 	first, last := domain.MonthOf(1926, time.July), domain.MonthOf(2026, time.June)
-	data.add(t, french.FactorSeries("us", "mkt-rf"), first, last, market)
-	data.add(t, french.FactorSeries("us", "rf"), first, last, func() float64 { return 0 })
+	data.add(t, series.MarketExcess, first, last, market)
+	data.add(t, series.Bills, first, last, func() float64 { return 0 })
 	published, err := evidence.First()
 	if err != nil {
 		t.Fatal(err)

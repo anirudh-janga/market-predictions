@@ -9,7 +9,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/game"
 	"github.com/anirudh-janga/market-predictions/internal/model"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 )
@@ -34,7 +34,7 @@ func intervalLevel() domain.Probability {
 // It never computes a score for a later outcome.
 func Develop(ctx context.Context, src study.Source) (Report, error) {
 	var out Report
-	all, err := trials(french.Sorts())
+	all, err := trials(series.Sorts())
 	if err != nil {
 		return Report{}, err
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -27,9 +28,9 @@ func TestPublicationLags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, public := range map[string]string{
-		shiller.Price: "2023-09-30", shiller.CPI: "2023-10-31",
-		shiller.Earnings: "2024-03-31", shiller.Dividend: "2024-03-31",
+	for name, public := range map[timeline.Name]string{
+		series.StockPrice: "2023-09-30", series.CPI: "2023-10-31",
+		series.Earnings: "2024-03-31", series.Dividend: "2024-03-31",
 	} {
 		if first := got[name][0]; first.Public().String() != public {
 			t.Errorf("%s for September became public on %s, want %s", name, first.Public(), public)
@@ -42,7 +43,7 @@ func TestParseReadsFormattedAndBlankCells(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prices, err := timeline.NewSeries(shiller.Price, got[shiller.Price])
+	prices, err := timeline.NewSeries(series.StockPrice, got[series.StockPrice])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,10 +51,10 @@ func TestParseReadsFormattedAndBlankCells(t *testing.T) {
 	if first.String() != "2023-09" || last.String() != "2023-11" {
 		t.Errorf("prices run from %s to %s", first, last)
 	}
-	if x := got[shiller.Price][0].Value(); x != 4100.5 {
+	if x := got[series.StockPrice][0].Value(); x != 4100.5 {
 		t.Errorf("first price = %v", x)
 	}
-	if n := len(got[shiller.Earnings]); n != 1 {
+	if n := len(got[series.Earnings]); n != 1 {
 		t.Errorf("%d earnings figures, want 1: blanks are not zeros", n)
 	}
 }

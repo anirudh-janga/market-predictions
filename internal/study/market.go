@@ -7,7 +7,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/model"
-	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -31,7 +31,7 @@ const (
 
 // Market asks what real return US stocks earn after inflation and dividends, from 1871.
 func Market(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
-	lib, first, last, err := load(ctx, src, shiller.Price, shiller.Dividend, shiller.Earnings, shiller.CPI)
+	lib, first, last, err := load(ctx, src, series.StockPrice, series.Dividend, series.Earnings, series.CPI)
 	if err != nil {
 		return Study{}, fmt.Errorf("market study: %w", err)
 	}
@@ -46,7 +46,7 @@ func Market(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
 
 func marketCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
 	const years = 4
-	prices, ok := r.Window(shiller.Price, t, 12*years+1)
+	prices, ok := r.Window(series.StockPrice, t, 12*years+1)
 	if !ok {
 		return nil, false, nil
 	}
@@ -69,9 +69,9 @@ func marketCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) 
 // cape returns the log of price over ten years of average earnings, both after inflation.
 func cape(r timeline.Reader, t domain.Month, price float64) (float64, bool) {
 	const decade = 120
-	cpi, okCPI := r.At(shiller.CPI, t.Add(-cpiLag))
-	earnings, okEarnings := r.Window(shiller.Earnings, t.Add(-earningsLag), decade)
-	deflators, okDeflators := r.Window(shiller.CPI, t.Add(-earningsLag), decade)
+	cpi, okCPI := r.At(series.CPI, t.Add(-cpiLag))
+	earnings, okEarnings := r.Window(series.Earnings, t.Add(-earningsLag), decade)
+	deflators, okDeflators := r.Window(series.CPI, t.Add(-earningsLag), decade)
 	if !okCPI || !okEarnings || !okDeflators {
 		return 0, false
 	}
@@ -94,9 +94,9 @@ func logChanges(levels []float64) []float64 {
 // inflation, over the months that follow from.
 func realReturn(r timeline.Reader, from domain.Month, months int) ([]float64, bool) {
 	end := from.Add(months)
-	prices, okPrices := r.Window(shiller.Price, end, months+1)
-	dividends, okDividends := r.Window(shiller.Dividend, end, months)
-	cpi, okCPI := r.Window(shiller.CPI, end, months+1)
+	prices, okPrices := r.Window(series.StockPrice, end, months+1)
+	dividends, okDividends := r.Window(series.Dividend, end, months)
+	cpi, okCPI := r.Window(series.CPI, end, months+1)
 	if !okPrices || !okDividends || !okCPI {
 		return nil, false
 	}

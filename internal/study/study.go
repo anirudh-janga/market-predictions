@@ -15,7 +15,7 @@ import (
 
 // Source provides stored series by name.
 type Source interface {
-	Series(ctx context.Context, name string) (timeline.Series, error)
+	Series(ctx context.Context, name timeline.Name) (timeline.Series, error)
 }
 
 // Study is a question put to the data: which cases to forecast, and how each turned out.
@@ -77,7 +77,7 @@ func (s Study) CasesAt(t domain.Month) ([]model.Case, bool, error) {
 }
 
 // load reads the named series and the span of months in which all of them have data.
-func load(ctx context.Context, src Source, names ...string) (lib timeline.Library, first, last domain.Month, err error) {
+func load(ctx context.Context, src Source, names ...timeline.Name) (lib timeline.Library, first, last domain.Month, err error) {
 	series := make([]timeline.Series, len(names))
 	for i, name := range names {
 		if series[i], err = src.Series(ctx, name); err != nil {

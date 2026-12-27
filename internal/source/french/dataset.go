@@ -9,11 +9,12 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 // Observations maps the name of a series to its observations.
-type Observations map[string][]timeline.Observation
+type Observations map[timeline.Name][]timeline.Observation
 
 // Dataset is one file of the library and how to read it.
 type Dataset struct {
@@ -23,27 +24,6 @@ type Dataset struct {
 
 // Name returns the library's name for the file.
 func (d Dataset) Name() string { return d.file }
-
-// Sorts lists the characteristics by which US companies are sorted into deciles.
-func Sorts() []string {
-	return []string{"value", "profitability", "investment", "momentum", "variance", "beta"}
-}
-
-// Regions lists the markets outside the US with factor data.
-func Regions() []string { return []string{"europe", "japan", "asia-pacific", "emerging"} }
-
-// DecileSeries names the monthly return of decile d, from 1 (lowest) to 10 (highest).
-func DecileSeries(sort string, d int) string { return fmt.Sprintf("us/%s/decile-%d", sort, d) }
-
-// FactorSeries names the monthly return of a factor in a market: "us" or a region. The
-// factors are mkt-rf, smb, hml, rmw, cma, wml and rf.
-func FactorSeries(market, factor string) string { return market + "/factor/" + factor }
-
-// BreakpointSeries names the value below which the given percentage of NYSE companies fall.
-// Percentages run from 5 to 95 in steps of 5.
-func BreakpointSeries(sort string, percent int) string {
-	return fmt.Sprintf("us/%s/breakpoint-%d", sort, percent)
-}
 
 // Datasets lists every file this program uses.
 func Datasets() []Dataset {
@@ -67,7 +47,7 @@ func Datasets() []Dataset {
 	regional := map[string]string{
 		"europe": "Europe", "japan": "Japan", "asia-pacific": "Asia_Pacific_ex_Japan", "emerging": "Emerging",
 	}
-	for _, region := range Regions() {
+	for _, region := range series.Regions() {
 		momentum := regional[region] + "_Mom_Factor"
 		if region == "emerging" {
 			momentum = "Emerging_MOM_Factor"
@@ -92,7 +72,7 @@ func breakpoints(file, sort string, counts int) Dataset {
 
 // observe records a figure as public when its month ended: returns are visible in the
 // market that day, and breakpoints rank companies on prices and accounts already public.
-func (o Observations) observe(name string, m domain.Month, value float64) error {
+func (o Observations) observe(name timeline.Name, m domain.Month, value float64) error {
 	obs, err := timeline.Observe(m, value, m.End())
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)

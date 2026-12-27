@@ -3,8 +3,7 @@ package company
 import (
 	"fmt"
 
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 )
 
@@ -72,7 +71,7 @@ func (s Snapshot) rank(c characteristic) (Rank, error) {
 	if err != nil {
 		return Rank{}, err
 	}
-	month, _, ok := s.reader.Latest(french.BreakpointSeries(c.sort, 10))
+	month, _, ok := s.reader.Latest(series.Breakpoint(c.sort, 10))
 	if !ok {
 		return Rank{}, fmt.Errorf("the ranking of US companies has not been downloaded")
 	}
@@ -81,7 +80,7 @@ func (s Snapshot) rank(c characteristic) (Rank, error) {
 	}
 	decile := 1
 	for percent := 10; percent <= 90; percent += 10 {
-		limit, ok := s.reader.At(french.BreakpointSeries(c.sort, percent), month)
+		limit, ok := s.reader.At(series.Breakpoint(c.sort, percent), month)
 		if !ok {
 			return Rank{}, fmt.Errorf("the ranking of US companies for %s is incomplete", month)
 		}
@@ -105,17 +104,17 @@ func (s Snapshot) operatingProfitability() (float64, error) {
 	if s.equity <= 0 {
 		return 0, fmt.Errorf("the book value is negative")
 	}
-	operating, ok := s.annual(sec.Operating, 0)
+	operating, ok := s.annual(series.Operating, 0)
 	if !ok {
 		return 0, fmt.Errorf("the company does not report operating income")
 	}
-	interest, _ := s.annual(sec.Interest, 0)
+	interest, _ := s.annual(series.Interest, 0)
 	return 100 * (operating - interest) / s.equity, nil
 }
 
 func (s Snapshot) assetGrowth() (float64, error) {
-	now, okNow := s.annual(sec.Assets, 0)
-	before, okBefore := s.annual(sec.Assets, 1)
+	now, okNow := s.annual(series.Assets, 0)
+	before, okBefore := s.annual(series.Assets, 1)
 	if !okNow || !okBefore || before <= 0 {
 		return 0, fmt.Errorf("two years of total assets are needed")
 	}

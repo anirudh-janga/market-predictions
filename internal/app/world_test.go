@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/store"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 var thisMonth = domain.MonthOf(2026, time.June)
@@ -58,19 +58,19 @@ func fillWithResearch(db *store.Store) error {
 	noise := func(mean, sd float64) func() float64 { return func() float64 { return mean + sd*rng.NormFloat64() } }
 	constant := func(x float64) func() float64 { return func() float64 { return x } }
 	price := 100.0
-	all := map[string]func() float64{
-		shiller.Price:                       func() float64 { price *= math.Exp(0.005 + 0.04*rng.NormFloat64()); return price },
-		shiller.CPI:                         constant(10),
-		shiller.Dividend:                    constant(1),
-		shiller.Earnings:                    constant(5),
-		french.FactorSeries("us", "rf"):     constant(0.003),
-		french.FactorSeries("us", "mkt-rf"): noise(0.005, 0.04),
+	all := map[timeline.Name]func() float64{
+		series.StockPrice:   func() float64 { price *= math.Exp(0.005 + 0.04*rng.NormFloat64()); return price },
+		series.CPI:          constant(10),
+		series.Dividend:     constant(1),
+		series.Earnings:     constant(5),
+		series.Bills:        constant(0.003),
+		series.MarketExcess: noise(0.005, 0.04),
 	}
 	for _, sort := range []string{"value", "profitability", "investment", "momentum"} {
 		for d := 1; d <= 10; d++ {
-			all[french.DecileSeries(sort, d)] = noise(0.008+0.001*float64(d), 0.02)
+			all[series.Decile(sort, d)] = noise(0.008+0.001*float64(d), 0.02)
 			if d < 10 {
-				all[french.BreakpointSeries(sort, 10*d)] = constant(float64(d) * map[bool]float64{true: 0.1, false: 10}[sort == "value"])
+				all[series.Breakpoint(sort, 10*d)] = constant(float64(d) * map[bool]float64{true: 0.1, false: 10}[sort == "value"])
 			}
 		}
 	}

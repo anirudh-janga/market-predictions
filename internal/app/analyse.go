@@ -11,8 +11,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/model"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -189,15 +188,15 @@ func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background, ke
 // look gathers the company's own series beside those shared by all.
 func (s *Service) look(ctx context.Context, l domain.Listing, b background) (company.Snapshot, error) {
 	all := slices.Clone(b.shared)
-	for _, i := range sec.Items() {
-		series, err := s.store.Series(ctx, sec.SeriesName(l.CIK(), i))
+	for _, i := range series.Items() {
+		kept, err := s.store.Series(ctx, series.Account(l.CIK(), i))
 		if errors.Is(err, domain.ErrNotFound) {
 			continue // the snapshot names what it lacks
 		}
 		if err != nil {
 			return company.Snapshot{}, err
 		}
-		all = append(all, series)
+		all = append(all, kept)
 	}
 	library, err := timeline.NewLibrary(all...)
 	if err != nil {
@@ -334,21 +333,21 @@ func rankedSorts() []string { return []string{"value", "profitability", "investm
 
 func (s *Service) background(ctx context.Context) (background, error) {
 	b := background{day: s.today(), markets: map[domain.Horizon]company.Market{}, effects: map[premium]float64{}}
-	names := []string{french.FactorSeries("us", "mkt-rf"), french.FactorSeries("us", "rf")}
+	names := []timeline.Name{series.MarketExcess, series.Bills}
 	for _, sort := range rankedSorts() {
 		for percent := 10; percent <= 90; percent += 10 {
-			names = append(names, french.BreakpointSeries(sort, percent))
+			names = append(names, series.Breakpoint(sort, percent))
 		}
 	}
 	for _, name := range names {
-		series, err := s.store.Series(ctx, name)
+		kept, err := s.store.Series(ctx, name)
 		if errors.Is(err, domain.ErrNotFound) {
 			return background{}, fmt.Errorf("the research data is incomplete, refresh first: %w", err)
 		}
 		if err != nil {
 			return background{}, err
 		}
-		b.shared = append(b.shared, series)
+		b.shared = append(b.shared, kept)
 	}
 	for _, h := range domain.Horizons() {
 		if err := s.fit(ctx, h, &b); err != nil {

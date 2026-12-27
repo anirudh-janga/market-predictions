@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
 )
 
@@ -76,12 +77,12 @@ func TestAccountsAreAsFirstFiled(t *testing.T) {
 		month, public string
 		value         float64
 	}
-	for item, want := range map[sec.Item][]figure{
-		sec.Equity:    {{"2023-09", "2023-11-03", 50}, {"2024-09", "2024-11-01", 60}},     // not the restated 55, nor a quarter
-		sec.NetIncome: {{"2024-09", "2024-11-01", 12}},                                    // not the last quarter
-		sec.Interest:  {{"2023-09", "2023-11-03", 7}, {"2024-09", "2024-11-01", 9}},       // first filed, whatever the tag
-		sec.Shares:    {{"2022-10", "2022-11-01", 1000}, {"2024-09", "2024-11-01", 1020}}, // the average, once covers stop
-		sec.Assets:    nil,
+	for item, want := range map[series.Item][]figure{
+		series.Equity:    {{"2023-09", "2023-11-03", 50}, {"2024-09", "2024-11-01", 60}},     // not the restated 55, nor a quarter
+		series.NetIncome: {{"2024-09", "2024-11-01", 12}},                                    // not the last quarter
+		series.Interest:  {{"2023-09", "2023-11-03", 7}, {"2024-09", "2024-11-01", 9}},       // first filed, whatever the tag
+		series.Shares:    {{"2022-10", "2022-11-01", 1000}, {"2024-09", "2024-11-01", 1020}}, // the average, once covers stop
+		series.Assets:    nil,
 	} {
 		var got []figure
 		for _, o := range accounts[item] {

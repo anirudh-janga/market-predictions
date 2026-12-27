@@ -6,7 +6,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 )
@@ -33,7 +33,7 @@ func (r Risk) Own() float64 { return r.own }
 // Risk measures the company against the US market, over up to five years ending with the
 // last month for which market returns are known.
 func (s Snapshot) Risk() (Risk, error) {
-	last, _, ok := s.reader.Latest(french.FactorSeries("us", "mkt-rf"))
+	last, _, ok := s.reader.Latest(series.MarketExcess)
 	if !ok {
 		return Risk{}, fmt.Errorf("market returns have not been downloaded")
 	}

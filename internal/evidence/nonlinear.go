@@ -8,7 +8,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/chaos"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -70,11 +70,11 @@ func describe(x []float64) (predictionError, lyapunov float64, err error) {
 
 // scaledReturns divides each log return by the volatility of the twelve months before it.
 func scaledReturns(ctx context.Context, src study.Source, first, last domain.Month) ([]float64, error) {
-	excess, err := src.Series(ctx, french.FactorSeries("us", "mkt-rf"))
+	excess, err := src.Series(ctx, series.MarketExcess)
 	if err != nil {
 		return nil, err
 	}
-	bills, err := src.Series(ctx, french.FactorSeries("us", "rf"))
+	bills, err := src.Series(ctx, series.Bills)
 	if err != nil {
 		return nil, err
 	}

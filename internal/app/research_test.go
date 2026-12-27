@@ -11,7 +11,8 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/research"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 )
 
@@ -58,7 +59,7 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 	ctx, db := context.Background(), open(t)
 	today := domain.MonthOf(2026, time.December).End()
 	srv := library(t, "Japan_5_Factors", factorFile)
-	datasets := app.ResearchData(srv.Client(), srv.URL, srv.URL+"/missing.xls")
+	datasets := research.Datasets(srv.Client(), srv.URL, srv.URL+"/missing.xls")
 
 	first, err := app.RefreshSeries(ctx, db, today, datasets)
 	if err != nil {
@@ -74,7 +75,7 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 	if added == 0 || failures != len(datasets)-1 {
 		t.Errorf("added %d figures with %d failures, want some and %d", added, failures, len(datasets)-1)
 	}
-	if _, err := db.Series(ctx, french.FactorSeries("japan", "hml")); err != nil {
+	if _, err := db.Series(ctx, series.Factor("japan", "hml")); err != nil {
 		t.Error(err)
 	}
 
@@ -92,7 +93,7 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 func TestRefreshFailsWhenNothingWorked(t *testing.T) {
 	srv := library(t, "unknown", "")
 	_, err := app.RefreshSeries(context.Background(), open(t), domain.MonthOf(2026, time.December).End(),
-		app.ResearchData(srv.Client(), srv.URL, srv.URL+"/missing.xls"))
+		research.Datasets(srv.Client(), srv.URL, srv.URL+"/missing.xls"))
 	if err == nil {
 		t.Error("a refresh that stored nothing reported success")
 	}

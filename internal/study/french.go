@@ -9,7 +9,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/game"
 	"github.com/anirudh-janga/market-predictions/internal/model"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -43,15 +43,14 @@ func RewardsLow(sort string) bool {
 }
 
 // MarketSeries names the series that MarketReturns reads.
-func MarketSeries() []string {
-	return []string{french.FactorSeries("us", "mkt-rf"), french.FactorSeries("us", "rf")}
+func MarketSeries() []timeline.Name {
+	return []timeline.Name{series.MarketExcess, series.Bills}
 }
 
 // MarketReturns returns the simple monthly returns of the US market, bills included.
 func MarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64, bool) {
-	names := MarketSeries()
-	excess, okExcess := r.Window(names[0], last, months)
-	bills, okBills := r.Window(names[1], last, months)
+	excess, okExcess := r.Window(series.MarketExcess, last, months)
+	bills, okBills := r.Window(series.Bills, last, months)
 	if !okExcess || !okBills {
 		return nil, false
 	}
@@ -65,7 +64,7 @@ func MarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64,
 func CrossSection(ctx context.Context, src Source, sort string, h domain.Horizon) (Study, error) {
 	names := MarketSeries()
 	for d := 1; d <= numDeciles; d++ {
-		names = append(names, french.DecileSeries(sort, d))
+		names = append(names, series.Decile(sort, d))
 	}
 	lib, first, last, err := load(ctx, src, names...)
 	if err != nil {
@@ -73,7 +72,7 @@ func CrossSection(ctx context.Context, src Source, sort string, h domain.Horizon
 	}
 	cases := make([]model.Case, numDeciles)
 	for i := range cases {
-		c, err := model.NewCase(names[2+i], map[model.Feature]float64{Score: DecileScore(sort, i+1)})
+		c, err := model.NewCase(string(names[2+i]), map[model.Feature]float64{Score: DecileScore(sort, i+1)})
 		if err != nil {
 			return Study{}, fmt.Errorf("%s study: %w", sort, err)
 		}
@@ -92,7 +91,7 @@ func CrossSection(ctx context.Context, src Source, sort string, h domain.Horizon
 }
 
 // excessGrowth returns each portfolio's average annual log return beyond the market's.
-func excessGrowth(r timeline.Reader, portfolios []string, from domain.Month, months int) ([]float64, bool) {
+func excessGrowth(r timeline.Reader, portfolios []timeline.Name, from domain.Month, months int) ([]float64, bool) {
 	market, ok := MarketReturns(r, from.Add(months), months)
 	if !ok {
 		return nil, false
@@ -111,9 +110,9 @@ func excessGrowth(r timeline.Reader, portfolios []string, from domain.Month, mon
 // Crowding asks whether US factors earn less after capital has flowed into them, with flows
 // inferred from past returns by the replicator equation.
 func Crowding(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
-	var names []string
+	var names []timeline.Name
 	for _, f := range []string{"hml", "rmw", "cma", "wml"} {
-		names = append(names, french.FactorSeries("us", f))
+		names = append(names, series.Factor("us", f))
 	}
 	lib, first, last, err := load(ctx, src, names...)
 	if err != nil {
@@ -134,7 +133,7 @@ func Crowding(ctx context.Context, src Source, h domain.Horizon) (Study, error) 
 	}, nil
 }
 
-func crowdingCases(r timeline.Reader, names []string, t domain.Month) ([]model.Case, bool, error) {
+func crowdingCases(r timeline.Reader, names []timeline.Name, t domain.Month) ([]model.Case, bool, error) {
 	growth, ok := totalGrowth(r, names, t, 60)
 	if !ok {
 		return nil, false, nil
@@ -142,7 +141,7 @@ func crowdingCases(r timeline.Reader, names []string, t domain.Month) ([]model.C
 	cases := make([]model.Case, len(names))
 	for i, share := range game.ReplicatorShares(growth) {
 		gain := share - 1/float64(len(names))
-		c, err := model.NewCase(names[i], map[model.Feature]float64{ShareGain: gain})
+		c, err := model.NewCase(string(names[i]), map[model.Feature]float64{ShareGain: gain})
 		if err != nil {
 			return nil, false, err
 		}
@@ -151,7 +150,7 @@ func crowdingCases(r timeline.Reader, names []string, t domain.Month) ([]model.C
 	return cases, true, nil
 }
 
-func totalGrowth(r timeline.Reader, names []string, last domain.Month, months int) ([]float64, bool) {
+func totalGrowth(r timeline.Reader, names []timeline.Name, last domain.Month, months int) ([]float64, bool) {
 	out := make([]float64, len(names))
 	for i, name := range names {
 		returns, ok := r.Window(name, last, months)

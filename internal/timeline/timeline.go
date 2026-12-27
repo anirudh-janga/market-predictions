@@ -43,16 +43,19 @@ func (o Observation) Value() float64 { return o.value }
 // Public returns the day the value became public.
 func (o Observation) Public() domain.Date { return o.public }
 
+// Name identifies a series.
+type Name string
+
 // Series is a monthly series with its publication history. A month may have several
 // observations when a figure was revised.
 type Series struct {
-	name string
+	name Name
 	obs  []Observation // ordered by month, then by publication
 }
 
 // NewSeries builds a series from observations in any order. It rejects two values for the
 // same month published on the same day, because neither could be preferred.
-func NewSeries(name string, obs []Observation) (Series, error) {
+func NewSeries(name Name, obs []Observation) (Series, error) {
 	if name == "" {
 		return Series{}, fmt.Errorf("a series needs a name")
 	}
@@ -73,7 +76,7 @@ func NewSeries(name string, obs []Observation) (Series, error) {
 }
 
 // Name returns the name of the series.
-func (s Series) Name() string { return s.name }
+func (s Series) Name() Name { return s.name }
 
 // Span returns the first and last month described. It reveals the extent of the data and
 // none of its values.
