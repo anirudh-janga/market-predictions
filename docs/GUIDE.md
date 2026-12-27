@@ -54,8 +54,7 @@ the details of the selected item, and `d` again to go back to the tree.
 | `a` | Follow a company |
 | `u` | Update all data, and keep a forecast of each company that was updated |
 | `i` | Import a file of prices for the selected company, and keep a forecast of it |
-| `r` | Run the selected item: a calculation, an agent's job, or all calculations for a company, which also keeps a forecast of it |
-| `g` | Go to the agents |
+| `r` | Run the selected item: a calculation, or all calculations for a company, which also keeps a forecast of it |
 | `/` | Find; `n` goes to the next match |
 | `q` | Quit |
 
@@ -88,20 +87,10 @@ The plugin holds three skills: daily refresh, analyse a company, and explain the
 starts `market mcp`, whose tools fetch and import data, run calculations, and keep notes
 with their source. Everything lands in the same database.
 
-### From the interface
+You start the agent yourself. While the interface is open, what the agent stores appears there
+within a few seconds. Agents use your own account with their maker, which may cost money.
 
-Start tmux, and `market` inside it. Press `g`, open an agent, choose a job and press `r`. You
-see the command, and enter starts it in a new window of the same session. The window also gets
-settings that are not shown: where the database and Python are and, for OpenCode, the skills
-and the MCP server. The agent asks
-for permission as it always does: no option to skip that is ever added.
-
-- tmux 3.2 or later is needed. No other terminal is supported.
-- Set `MARKETPRED_SEC_CONTACT` before you start tmux if agents should see it. It is not passed
-  on, because other programs could read it from the command.
-- Agents use your own account with their maker, which may cost money.
-
-### By hand
+### Set up an agent
 
 **Claude Code**
 

@@ -25,8 +25,8 @@ The last command opens one screen with everything in a tree. Volatility, chaos m
 simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
 
 AI agents can update the data, run calculations and keep notes through a plugin with skills and
-an MCP server. Inside tmux, press `g` to start Claude Code, OpenCode or Antigravity on a job in
-a new window. See the [user guide](docs/GUIDE.md).
+an MCP server. The [user guide](docs/GUIDE.md#with-an-ai-agent) says how to set it up in Claude
+Code, OpenCode and Antigravity.
 
 [The plan](docs/PLAN.md) lists how it was built, and [AGENTS.md](AGENTS.md) how to change it.
 
