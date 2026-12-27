@@ -33,6 +33,7 @@ trust.
 | `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
 | `internal/forecast` | Applies the studied premiums to a company, as far as evidence supports them |
+| `internal/verdict` | Settles a forecast with the prices that came after it |
 | `internal/app` | The service. All use cases live here |
 | `internal/research` | Lists the research files that the commands download |
 | `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
