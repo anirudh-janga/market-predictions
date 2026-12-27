@@ -5,13 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
-	"sort"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
+	"github.com/anirudh-janga/market-predictions/internal/verdict"
 )
 
 // Comparison sets followed companies side by side.
@@ -160,10 +159,6 @@ const (
 	statusNoPrice = "due, but there is no price"
 )
 
-// settleDays is how many days before the due day the price that settles a forecast may
-// be, and how long after it to wait for prices to arrive before giving up.
-const settleDays = 31
-
 // Review returns every forecast kept, judged if its time has come.
 func (s *Service) Review(ctx context.Context) (Review, error) {
 	forecasts, err := s.store.Forecasts(ctx)
@@ -182,57 +177,28 @@ func (s *Service) Review(ctx context.Context) (Review, error) {
 				return Review{}, err
 			}
 		}
-		out.add(s.judge(f, prices[t]))
+		out.add(f, verdict.On(f, prices[t], s.today()))
 	}
 	return out, nil
 }
 
-func (r *Review) add(item Result) {
-	r.Items = append(r.Items, item)
-	switch item.Status {
-	case statusJudged:
+func (r *Review) add(f domain.Forecast, v verdict.Verdict) {
+	out := Result{Ticker: f.Ticker().String(), Made: f.Made().String(), Due: f.Due().String(), Outlook: outlook(f)}
+	switch v.State() {
+	case verdict.Judged:
+		growth, _ := v.Growth()
+		inside := v.Inside()
+		out.Status, out.Growth, out.Inside = statusJudged, &growth, &inside
 		r.Judged++
-		if *item.Inside {
+		if inside {
 			r.Inside++
 		}
-	case statusNoPrice:
+	case verdict.NoPrice:
+		out.Status = statusNoPrice
 		r.NoPrice++
 	default:
+		out.Status = statusWaiting
 		r.Waiting++
 	}
-}
-
-// judge settles a forecast with the last price up to its due day, once a later price shows
-// that none is missing, so that a verdict does not change afterwards. The price at the
-// start is read again from the store, because a split since then restates it.
-func (s *Service) judge(f domain.Forecast, prices []domain.Quote) Result {
-	out := Result{
-		Ticker: f.Ticker().String(), Made: f.Made().String(), Due: f.Due().String(), Outlook: outlook(f), Status: statusWaiting,
-	}
-	if s.today().Before(f.Due()) {
-		return out
-	}
-	complete := len(prices) > 0 && !prices[len(prices)-1].Day().Before(f.Due())
-	if !complete && s.today().DaysSince(f.Due()) <= settleDays {
-		return out
-	}
-	first, okFirst := priceOn(prices, f.Quote().Day())
-	last, okLast := priceOn(prices, f.Due())
-	if !okFirst || !okLast {
-		out.Status = statusNoPrice
-		return out
-	}
-	growth := math.Pow(last/first, 1/float64(f.Horizon().Years())) - 1
-	inside := f.Range().Contains(growth)
-	out.Status, out.Growth, out.Inside = statusJudged, &growth, &inside
-	return out
-}
-
-// priceOn returns the last price up to a day, if there is one from the month before it.
-func priceOn(prices []domain.Quote, day domain.Date) (float64, bool) {
-	n := sort.Search(len(prices), func(i int) bool { return prices[i].Day().After(day) })
-	if n == 0 || day.DaysSince(prices[n-1].Day()) > settleDays {
-		return 0, false
-	}
-	return prices[n-1].Price().USD(), true
+	r.Items = append(r.Items, out)
 }
