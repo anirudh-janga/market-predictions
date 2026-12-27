@@ -3,6 +3,7 @@ package quotes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,7 +14,8 @@ import (
 )
 
 // DefaultNasdaqURL is the address behind the price tables on nasdaq.com. It is not a
-// documented service, so it may change or refuse without notice; ReadCSV is the fallback.
+// documented service, so it may change or refuse without notice. It dropped every connection
+// from the cloud machines used for development; ReadCSV is the fallback.
 const DefaultNasdaqURL = "https://api.nasdaq.com/api/quote"
 
 const maxResponse = 16 << 20
@@ -49,8 +51,11 @@ func (n *Nasdaq) fetch(ctx context.Context, t domain.Ticker, first, last domain.
 	}
 	req.Header.Set("Accept", "application/json")
 	resp, err := n.http.Do(req)
+	if failed, ok := errors.AsType[*url.Error](err); ok {
+		err = failed.Err // without the long address, which hides the reason
+	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("no answer: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {

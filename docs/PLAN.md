@@ -20,7 +20,7 @@ Checked from a cloud container on 2026-12-22.
 | Shiller `ie_data.xls`, 1871 onwards | Works, but **the last row is 2023-09** | Market-level validation only |
 | SEC company facts, with filing dates | Works | Company fundamentals |
 | SEC ticker list (`www.sec.gov`) | Refused without a contact in the User-Agent | Ticker lookup when the user supplies one; CIK entry otherwise |
-| Nasdaq and Yahoo prices | **No usable response here** | Nasdaq adapter ships untested live; CSV import is the fallback |
+| Nasdaq and Yahoo prices | **No usable response here**; on 2026-12-25 all of nasdaq.com still dropped the connection | Nasdaq adapter ships untested live; CSV import is the fallback, tried with ten years of real IBM prices |
 
 Consequences, stated up front:
 
