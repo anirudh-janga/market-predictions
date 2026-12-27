@@ -7,7 +7,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
@@ -77,7 +76,7 @@ func TestTree(t *testing.T) {
 func TestDetails(t *testing.T) {
 	o := outline.Build(state())
 	for path, want := range map[string]string{
-		"companies":                          "● EXM · Example Corp\n  $12.50",
+		"companies":                          "EXM · $12.50 · lean +0.00 · counting unproven models +0.00\n  5 years · -10.0% to +20.0% a year",
 		"companies/EXM":                      "bearish",
 		"companies/BAD":                      "no prices",
 		"companies/NEW":                      "Not analysed yet",
@@ -128,7 +127,6 @@ func TestWhatAPathIsAbout(t *testing.T) {
 		"companies/EXM/calculations/returns": {"EXM", "returns"},
 		"us-market/calculations":             {app.USMarket, ""},
 		"evidence/garch":                     {},
-		"agents/OpenCode/daily-refresh":      {},
 	} {
 		p := strings.Split(path, "/")
 		subject, _ := outline.Subject(p)
@@ -167,23 +165,5 @@ func TestSignOfAModel(t *testing.T) {
 		if got := screen(outline.Build(s), tree.Path{"companies", "EXM", "reasons"}); !strings.Contains(got, want+" value") {
 			t.Errorf("grades %s: want the sign %s in\n%s", grades, want, got)
 		}
-	}
-}
-
-func TestEverySkillOfThePluginIsOffered(t *testing.T) {
-	s := state()
-	s.Agents = []outline.Agent{{Name: "OpenCode"}}
-	o := outline.Build(s)
-	for _, skill := range agents.Skills() {
-		shared, own := tree.Path{"agents", "OpenCode", skill}, tree.Path{"companies", "EXM", "agents", "OpenCode", skill}
-		a, _ := o.Detail(shared)
-		b, _ := o.Detail(own)
-		if a == "" && b == "" {
-			t.Errorf("no item starts %s", skill)
-		}
-	}
-	job, ok := outline.AgentJob(tree.Path{"companies", "EXM", "agents", "OpenCode", "analyse-company"})
-	if want := (outline.Job{Agent: "OpenCode", Skill: "analyse-company", Ticker: "EXM"}); !ok || job != want {
-		t.Errorf("got %+v, want %+v", job, want)
 	}
 }

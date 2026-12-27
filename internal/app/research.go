@@ -1,4 +1,4 @@
-// Package app holds the use cases. The terminal, command-line and agent front ends all
+// Package app holds the use cases. The terminal and agent front ends both
 // call this service and add nothing but presentation.
 package app
 
