@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
@@ -24,23 +25,18 @@ const (
 	CPI        timeline.Name = "shiller/cpi"
 )
 
-// Sorts lists the characteristics by which US companies are sorted into deciles.
-func Sorts() []string {
-	return []string{"value", "profitability", "investment", "momentum", "variance", "beta"}
-}
-
 // Regions lists the markets outside the US with factor data.
 func Regions() []string { return []string{"europe", "japan", "asia-pacific", "emerging"} }
 
-// Decile names the monthly return of decile d, from 1 (lowest) to 10 (highest).
-func Decile(sort string, d int) timeline.Name {
-	return timeline.Name(fmt.Sprintf("us/%s/decile-%d", sort, d))
+// Decile names the monthly return of decile d of a sort, from 1 (lowest) to 10 (highest).
+func Decile(p premium.Premium, d int) timeline.Name {
+	return timeline.Name(fmt.Sprintf("us/%s/decile-%d", p, d))
 }
 
 // Breakpoint names the value below which the given percentage of NYSE companies fall.
 // Percentages run from 5 to 95 in steps of 5.
-func Breakpoint(sort string, percent int) timeline.Name {
-	return timeline.Name(fmt.Sprintf("us/%s/breakpoint-%d", sort, percent))
+func Breakpoint(p premium.Premium, percent int) timeline.Name {
+	return timeline.Name(fmt.Sprintf("us/%s/breakpoint-%d", p, percent))
 }
 
 // Factor names the monthly return of a factor in a market: "us" or a region. The factors

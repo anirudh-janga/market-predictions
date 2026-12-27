@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -28,21 +29,21 @@ func (d Dataset) Name() string { return d.file }
 // Datasets lists every file this program uses.
 func Datasets() []Dataset {
 	sets := []Dataset{
-		deciles("Portfolios_Formed_on_BE-ME", "value"),
-		deciles("Portfolios_Formed_on_OP", "profitability"),
-		deciles("Portfolios_Formed_on_INV", "investment"),
-		deciles("10_Portfolios_Prior_12_2", "momentum"),
-		deciles("Portfolios_Formed_on_VAR", "variance"),
-		deciles("Portfolios_Formed_on_BETA", "beta"),
+		deciles("Portfolios_Formed_on_BE-ME", premium.Value),
+		deciles("Portfolios_Formed_on_OP", premium.Profitability),
+		deciles("Portfolios_Formed_on_INV", premium.Investment),
+		deciles("10_Portfolios_Prior_12_2", premium.Momentum),
+		deciles("Portfolios_Formed_on_VAR", premium.Variance),
+		deciles("Portfolios_Formed_on_BETA", premium.Beta),
 		factors("F-F_Research_Data_Factors", "us"),
 		// The five-factor file repeats the market and size with a later start, so only the
 		// two factors it adds are read from it.
 		factors("F-F_Research_Data_5_Factors_2x3", "us", "rmw", "cma"),
 		factors("F-F_Momentum_Factor", "us"),
-		breakpoints("BE-ME_Breakpoints", "value", 2),
-		breakpoints("OP_Breakpoints", "profitability", 1),
-		breakpoints("INV_Breakpoints", "investment", 1),
-		breakpoints("Prior_2-12_Breakpoints", "momentum", 1),
+		breakpoints("BE-ME_Breakpoints", premium.Value, 2),
+		breakpoints("OP_Breakpoints", premium.Profitability, 1),
+		breakpoints("INV_Breakpoints", premium.Investment, 1),
+		breakpoints("Prior_2-12_Breakpoints", premium.Momentum, 1),
 	}
 	regional := map[string]string{
 		"europe": "Europe", "japan": "Japan", "asia-pacific": "Asia_Pacific_ex_Japan", "emerging": "Emerging",
@@ -57,8 +58,8 @@ func Datasets() []Dataset {
 	return sets
 }
 
-func deciles(file, sort string) Dataset {
-	return Dataset{file, func(lines []string) (Observations, error) { return parseDeciles(lines, sort) }}
+func deciles(file string, p premium.Premium) Dataset {
+	return Dataset{file, func(lines []string) (Observations, error) { return parseDeciles(lines, p) }}
 }
 
 func factors(file, market string, only ...string) Dataset {
@@ -66,8 +67,8 @@ func factors(file, market string, only ...string) Dataset {
 }
 
 // breakpoints describes a file whose rows give counts firm counts before the percentiles.
-func breakpoints(file, sort string, counts int) Dataset {
-	return Dataset{file, func(lines []string) (Observations, error) { return parseBreakpoints(lines, sort, counts) }}
+func breakpoints(file string, p premium.Premium, counts int) Dataset {
+	return Dataset{file, func(lines []string) (Observations, error) { return parseBreakpoints(lines, p, counts) }}
 }
 
 // observe records a figure as public when its month ended: returns are visible in the

@@ -104,16 +104,7 @@ type View struct {
 // that the study found for a portfolio with a score of +1; only the share of it that a
 // company can be expected to keep is used.
 func NewView(r Rank, perScore float64, g evidence.Grade, h domain.Horizon) View {
-	return View{r, perScore * r.Score() * kept(r.sort, h), g}
-}
-
-// kept returns the share of a portfolio's yearly premium applied to one company that is
-// held. The table is fixed in docs/PREREGISTRATION.md; it is a judgement, not an estimate.
-func kept(sort string, h domain.Horizon) float64 {
-	if sort == "momentum" {
-		return map[domain.Horizon]float64{domain.OneYear: 1.0 / 2, domain.ThreeYears: 1.0 / 6, domain.FiveYears: 1.0 / 10}[h]
-	}
-	return map[domain.Horizon]float64{domain.OneYear: 1, domain.ThreeYears: 0.77, domain.FiveYears: 0.61}[h]
+	return View{r, perScore * r.Score() * r.Premium().Kept(h), g}
 }
 
 // Rank returns the company's place on the characteristic.

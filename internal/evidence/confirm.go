@@ -8,6 +8,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/backtest"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
@@ -27,7 +28,7 @@ func Confirm(ctx context.Context, src study.Source, development Report) (Report,
 			return Report{}, fmt.Errorf("the holdout of %s was already run", f.Model)
 		}
 	}
-	all, err := trials(series.Sorts())
+	all, err := trials()
 	if err != nil {
 		return Report{}, err
 	}
@@ -88,52 +89,38 @@ func holdout(track backtest.Track, h domain.Horizon, d Development) (*Holdout, e
 	}, nil
 }
 
-// premium holds what the registration fixes for one sort beyond its forecasts.
-type premium struct {
-	sort   string
-	cost   float64 // assumed yearly cost of holding the favoured deciles
-	factor string  // the regional factor that replicates it, or empty
-}
-
-func premiums() []premium {
-	return []premium{
-		{"value", 0.006, "hml"}, {"profitability", 0.004, "rmw"}, {"investment", 0.012, "cma"},
-		{"momentum", 0.030, "wml"}, {"variance", 0.006, ""}, {"beta", 0.006, ""},
-	}
-}
-
 // addPremiumTests adds the economic test and the replication abroad, which do not depend
 // on the horizon.
 func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) error {
 	var returns [][]float64
 	var ratios []float64
-	for _, p := range premiums() {
-		r, err := p.netExcess(ctx, src)
+	for _, p := range premium.All() {
+		r, err := netExcess(ctx, src, p)
 		if err != nil {
-			return fmt.Errorf("economic test of %s: %w", p.sort, err)
+			return fmt.Errorf("economic test of %s: %w", p, err)
 		}
 		ratio, err := stats.SharpeRatio(r)
 		if err != nil {
-			return fmt.Errorf("economic test of %s: %w", p.sort, err)
+			return fmt.Errorf("economic test of %s: %w", p, err)
 		}
 		returns, ratios = append(returns, r), append(ratios, ratio)
 	}
-	for i, p := range premiums() {
+	for i, p := range premium.All() {
 		deflated, err := stats.DeflatedSharpe(returns[i], ratios)
 		if err != nil {
-			return fmt.Errorf("economic test of %s: %w", p.sort, err)
+			return fmt.Errorf("economic test of %s: %w", p, err)
 		}
-		abroad, err := p.replicate(ctx, src)
+		abroad, err := replicate(ctx, src, p)
 		if err != nil {
-			return fmt.Errorf("replication of %s: %w", p.sort, err)
+			return fmt.Errorf("replication of %s: %w", p, err)
 		}
 		for j := range findings {
-			if findings[j].Model != sortNames()[p.sort] {
+			if findings[j].Model != p.Model() {
 				continue
 			}
 			findings[j].Replication = abroad
 			findings[j].Economics = &Economics{
-				Months: len(returns[i]), AnnualCost: p.cost, AnnualExcess: 12 * stats.Mean(returns[i]),
+				Months: len(returns[i]), AnnualCost: p.Cost(), AnnualExcess: 12 * stats.Mean(returns[i]),
 				SharpeRatio: ratios[i] * math.Sqrt(12), DeflatedSharpe: deflated,
 			}
 		}
@@ -143,11 +130,11 @@ func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) 
 
 // netExcess returns the monthly return, beyond the market and after costs, of an equal
 // holding of the three deciles expected to do best, over the holdout.
-func (p premium) netExcess(ctx context.Context, src study.Source) ([]float64, error) {
+func netExcess(ctx context.Context, src study.Source, p premium.Premium) ([]float64, error) {
 	names := []timeline.Name{series.MarketExcess, series.Bills}
 	for d := 1; d <= 10; d++ {
-		if study.DecileScore(p.sort, d) > 0.5 {
-			names = append(names, series.Decile(p.sort, d))
+		if p.Score(d) > 0.5 {
+			names = append(names, series.Decile(p, d))
 		}
 	}
 	library, last, err := library(ctx, src, names)
@@ -172,7 +159,7 @@ func (p premium) netExcess(ctx context.Context, src study.Source) ([]float64, er
 		}
 	}
 	for i := range out {
-		out[i] -= market[i] + p.cost/12
+		out[i] -= market[i] + p.Cost()/12
 	}
 	return out, nil
 }
@@ -195,16 +182,17 @@ func library(ctx context.Context, src study.Source, names []timeline.Name) (time
 	return l, last, err
 }
 
-// replicate tests the long-short premium outside the US, or returns nil for a sort with no
+// replicate tests the long-short premium outside the US, or returns nil for one with no
 // published regional factor.
-func (p premium) replicate(ctx context.Context, src study.Source) (*Replication, error) {
-	if p.factor == "" {
+func replicate(ctx context.Context, src study.Source, p premium.Premium) (*Replication, error) {
+	factor, published := p.Factor()
+	if !published {
 		return nil, nil
 	}
 	monthly := map[domain.Month][]float64{}
 	var first, last domain.Month
 	for i, region := range series.Regions() {
-		s, err := src.Series(ctx, series.Factor(region, p.factor))
+		s, err := src.Series(ctx, series.Factor(region, factor))
 		if err != nil {
 			return nil, err
 		}

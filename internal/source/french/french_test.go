@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -82,9 +83,9 @@ func TestDeciles(t *testing.T) {
 		t.Fatal(err)
 	}
 	// August is missing for the outer deciles, and must not become a -99.99% return.
-	only(t, got[series.Decile("value", 1)], "1926-07", 0.01)
-	only(t, got[series.Decile("value", 10)], "1926-07", 0.10)
-	if n := len(got[series.Decile("value", 2)]); n != 2 {
+	only(t, got[series.Decile(premium.Value, 1)], "1926-07", 0.01)
+	only(t, got[series.Decile(premium.Value, 10)], "1926-07", 0.10)
+	if n := len(got[series.Decile(premium.Value, 2)]); n != 2 {
 		t.Errorf("decile 2 has %d months; the equal-weighted table may have been read", n)
 	}
 	if len(got) != 10 {
@@ -113,8 +114,8 @@ func TestBreakpointsDescribeJune(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	only(t, got[series.Breakpoint("value", 5)], "1926-06", 1)
-	only(t, got[series.Breakpoint("value", 95)], "1926-06", 19)
+	only(t, got[series.Breakpoint(premium.Value, 5)], "1926-06", 1)
+	only(t, got[series.Breakpoint(premium.Value, 95)], "1926-06", 19)
 
 	if _, err := fetch(t, "OP_Breakpoints", breakpointFile); err == nil {
 		t.Error("a file with an unexpected extra column was accepted")

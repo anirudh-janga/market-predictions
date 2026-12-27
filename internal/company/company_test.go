@@ -7,6 +7,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -77,13 +78,13 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 	}
 	// A tenth of companies lies below 10, two tenths below 20, and so on; for value the
 	// figures are a hundredth of that.
-	for _, sort := range []string{"value", "profitability", "investment", "momentum"} {
+	for _, p := range premium.ForCompanies() {
 		for percent := 10; percent <= 90; percent += 10 {
 			limit := float64(percent)
-			if sort == "value" {
+			if p == premium.Value {
 				limit /= 100
 			}
-			all = append(all, monthly(t, series.Breakpoint(sort, percent), map[domain.Month]float64{w.ranked: limit}, 0))
+			all = append(all, monthly(t, series.Breakpoint(p, percent), map[domain.Month]float64{w.ranked: limit}, 0))
 		}
 	}
 	library, err := timeline.NewLibrary(all...)
@@ -135,11 +136,11 @@ func TestRanks(t *testing.T) {
 		"momentum":      {100 * (105.0/94 - 1), 2, -7.0 / 9}, // from June to May
 	}
 	for _, r := range ranks {
-		w := want[r.Sort()]
-		near(t, r.Sort(), r.Value(), w.value)
-		near(t, r.Sort()+" score", r.Score(), w.score)
+		w := want[r.Premium().String()]
+		near(t, r.Premium().String(), r.Value(), w.value)
+		near(t, r.Premium().String()+" score", r.Score(), w.score)
 		if r.Decile() != w.decile {
-			t.Errorf("%s: decile %d, want %d", r.Sort(), r.Decile(), w.decile)
+			t.Errorf("%s: decile %d, want %d", r.Premium().String(), r.Decile(), w.decile)
 		}
 	}
 }

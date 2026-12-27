@@ -11,6 +11,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/model"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -234,8 +235,8 @@ func outlook(f domain.Forecast) Outlook {
 
 // summarise puts the supported lean into words, and says why when there is none.
 func (s *Service) summarise(supported float64, ranks []company.Rank) string {
-	measured := slices.ContainsFunc(ranks, func(r company.Rank) bool { return s.supports(r.Sort(), domain.Horizons()...) })
-	proven := slices.ContainsFunc(rankedSorts(), func(sort string) bool { return s.supports(sort, domain.Horizons()...) })
+	measured := slices.ContainsFunc(ranks, func(r company.Rank) bool { return s.supports(r.Premium(), domain.Horizons()...) })
+	proven := slices.ContainsFunc(premium.ForCompanies(), func(p premium.Premium) bool { return s.supports(p, domain.Horizons()...) })
 	switch {
 	case !proven:
 		return "neutral: no model here has shown that it can tell"
@@ -251,9 +252,9 @@ func (s *Service) summarise(supported float64, ranks []company.Rank) string {
 }
 
 // supports reports whether evidence supports a premium at any of the horizons.
-func (s *Service) supports(sort string, horizons ...domain.Horizon) bool {
+func (s *Service) supports(p premium.Premium, horizons ...domain.Horizon) bool {
 	return slices.ContainsFunc(horizons, func(h domain.Horizon) bool {
-		f, _ := s.evidence.Find(evidence.PremiumName(sort), h)
+		f, _ := s.evidence.Find(p.Model(), h)
 		return f.Grade().Weight() > 0
 	})
 }
@@ -268,8 +269,8 @@ func (s *Service) reasons(ranks []company.Rank, b background) []Reason {
 			side = "against"
 		}
 		reason := Reason{
-			Model: evidence.PremiumName(r.Sort()), Finding: finding(r), Side: side, Score: r.Score(), Decile: r.Decile(),
-			Effect: company.NewView(r, b.effects[premium{r.Sort(), domain.OneYear}], evidence.Untested, domain.OneYear).Effect(),
+			Model: r.Premium().Model(), Finding: r.String(), Side: side, Score: r.Score(), Decile: r.Decile(),
+			Effect: company.NewView(r, b.effects[claim{r.Premium(), domain.OneYear}], evidence.Untested, domain.OneYear).Effect(),
 		}
 		for _, h := range domain.Horizons() {
 			f, _ := s.evidence.Find(reason.Model, h)
@@ -278,17 +279,6 @@ func (s *Service) reasons(ranks []company.Rank, b background) []Reason {
 		out = append(out, reason)
 	}
 	return out
-}
-
-// finding puts a rank into words.
-func finding(r company.Rank) string {
-	text := map[string]string{
-		"value":         "book value is %.2f times the market value",
-		"profitability": "operating profit is %.0f%% of book value",
-		"investment":    "total assets changed by %.0f%% in a year",
-		"momentum":      "the price changed by %.0f%% in the year to last month",
-	}[r.Sort()]
-	return fmt.Sprintf(text+"; tenth %d of 10 among US companies", r.Value(), r.Decile())
 }
 
 func (a *Analysis) explainMissing(missing map[string]error) {
@@ -321,22 +311,21 @@ type background struct {
 	day     domain.Date
 	shared  []timeline.Series
 	markets map[domain.Horizon]company.Market
-	effects map[premium]float64 // yearly return beyond the market of a portfolio with score +1
+	effects map[claim]float64 // yearly return beyond the market of a portfolio with score +1
 }
 
-type premium struct {
-	sort    string
+// claim is a premium over one horizon.
+type claim struct {
+	premium premium.Premium
 	horizon domain.Horizon
 }
 
-func rankedSorts() []string { return []string{"value", "profitability", "investment", "momentum"} }
-
 func (s *Service) background(ctx context.Context) (background, error) {
-	b := background{day: s.today(), markets: map[domain.Horizon]company.Market{}, effects: map[premium]float64{}}
+	b := background{day: s.today(), markets: map[domain.Horizon]company.Market{}, effects: map[claim]float64{}}
 	names := []timeline.Name{series.MarketExcess, series.Bills}
-	for _, sort := range rankedSorts() {
+	for _, p := range premium.ForCompanies() {
 		for percent := 10; percent <= 90; percent += 10 {
-			names = append(names, series.Breakpoint(sort, percent))
+			names = append(names, series.Breakpoint(p, percent))
 		}
 	}
 	for _, name := range names {
@@ -370,16 +359,16 @@ func (s *Service) fit(ctx context.Context, h domain.Horizon, b *background) erro
 	if b.markets[h], err = company.NewMarket(h, history.KnownBy(b.day.LastFullMonth()).Outcomes()); err != nil {
 		return err
 	}
-	for _, sort := range rankedSorts() {
-		if b.effects[premium{sort, h}], err = s.effect(ctx, sort, h, b.day); err != nil {
-			return fmt.Errorf("%s: %w", sort, err)
+	for _, p := range premium.ForCompanies() {
+		if b.effects[claim{p, h}], err = s.effect(ctx, p, h, b.day); err != nil {
+			return fmt.Errorf("%s: %w", p, err)
 		}
 	}
 	return nil
 }
 
-func (s *Service) effect(ctx context.Context, sort string, h domain.Horizon, day domain.Date) (float64, error) {
-	deciles, err := study.CrossSection(ctx, s.store, sort, h)
+func (s *Service) effect(ctx context.Context, p premium.Premium, h domain.Horizon, day domain.Date) (float64, error) {
+	deciles, err := study.CrossSection(ctx, s.store, p, h)
 	if err != nil {
 		return 0, err
 	}
@@ -387,7 +376,7 @@ func (s *Service) effect(ctx context.Context, sort string, h domain.Horizon, day
 	if err != nil {
 		return 0, err
 	}
-	m, err := evidence.PremiumModel(sort)
+	m, err := evidence.PremiumModel(p)
 	if err != nil {
 		return 0, err
 	}
@@ -405,8 +394,8 @@ func (s *Service) effect(ctx context.Context, sort string, h domain.Horizon, day
 func (b background) views(ranks []company.Rank, h domain.Horizon, found evidence.Report) []company.View {
 	out := make([]company.View, len(ranks))
 	for i, r := range ranks {
-		f, _ := found.Find(evidence.PremiumName(r.Sort()), h) // a missing finding grades as untested
-		out[i] = company.NewView(r, b.effects[premium{r.Sort(), h}], f.Grade(), h)
+		f, _ := found.Find(r.Premium().Model(), h) // a missing finding grades as untested
+		out[i] = company.NewView(r, b.effects[claim{r.Premium(), h}], f.Grade(), h)
 	}
 	return out
 }
