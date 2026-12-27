@@ -40,7 +40,7 @@ func TestStatusSurvivesARestart(t *testing.T) {
 	}
 	clock.now = clock.now.Add(24 * time.Hour)
 	got := check(start(exchange{}), app.Freshness{Sources: 2, Failed: 1})
-	want := app.Source{Refreshed: app.Refreshed{Dataset: "EXM prices", Error: "no answer", Ticker: "EXM"}, Tried: "2026-07-05", Updated: "2026-06-30"}
+	want := app.Source{Refreshed: app.Refreshed{Dataset: "EXM prices", Error: "no answer; a price file can be imported instead", Ticker: "EXM"}, Tried: "2026-07-05", Updated: "2026-06-30"}
 	if len(got.Sources) != 2 || got.Sources[1] != want {
 		t.Errorf("got %+v, want the last to be %+v", got.Sources, want)
 	}

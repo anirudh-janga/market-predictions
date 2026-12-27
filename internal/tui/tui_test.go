@@ -253,9 +253,14 @@ func TestFollowFromTheListToChooseFrom(t *testing.T) {
 	s.press("a") // no company is selected
 	s.shows("Ticker and SEC number")
 	s.press("esc", "down", "enter", "down")
-	s.shows("○ CHP · Chip Maker", "Makes chips", "Press a to follow")
-	s.press("a")
-	s.shows("Following New Corp", "Companies · 3", "● CHP · Chip Maker", "Technology · 1 of 2 followed", "You follow this company")
+	s.shows("○ CHP · Chip Maker")
+	s.press("d")
+	s.shows("Makes chips", "Press a to follow")
+	s.press("d", "a")
+	s.shows("Following New Corp", "Companies · 3", "● CHP · Chip Maker", "Technology · 1 of 2 followed")
+	s.press("d")
+	s.shows("You follow this company")
+	s.press("d")
 	if got := s.service.companies[2]; got.Ticker != "CHP" || got.CIK != "0000000042" {
 		t.Errorf("followed %+v", got)
 	}
