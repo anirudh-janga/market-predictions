@@ -13,6 +13,7 @@ import (
 // State is what is known at a moment. Maps are by subject: a ticker or app.USMarket.
 type State struct {
 	Companies    []app.Company
+	Sectors      []app.Sector // with companies to choose from
 	Analyses     map[string]app.Analysis
 	Problems     map[string]string // why a company has no analysis
 	Kinds        []app.Kind
@@ -21,8 +22,7 @@ type State struct {
 	Opinions     map[string][]app.Opinion // newest first
 	Evidence     app.Evidence
 	Review       app.Review
-	Sources      []app.Refreshed // of the last update
-	Agents       []Agent
+	Status       app.Status
 	Problem      string          // the last one, in full
 	Busy         map[string]bool // subjects being worked on; Data for the update
 }
@@ -56,7 +56,7 @@ type item struct {
 
 // Build arranges the state.
 func Build(s State) Outline {
-	items := []item{s.companies(), s.market(), s.evidence(), s.past(), s.data(), s.agents(sharedSkills())}
+	items := []item{s.companies(), s.browse(), s.market(), s.evidence(), s.past(), s.data()}
 	if s.Problem != "" {
 		first, _, _ := strings.Cut(s.Problem, "\n")
 		items = append(items, item{id: "problem", title: "Problem", status: tree.Failed, notes: []string{first}, detail: []string{s.Problem}})

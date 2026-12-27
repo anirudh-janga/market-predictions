@@ -7,7 +7,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
@@ -35,9 +34,16 @@ func state() outline.State {
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 1}, Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Years: 3}, Grade: "D", GradeText: "not supported"},
 		}},
-		Review:  app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Years: 1}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
-		Sources: []app.Refreshed{{Dataset: "Shiller", Added: 3}, {Dataset: "EXM prices", Error: "no answer"}},
-		Busy:    map[string]bool{"NEW": true},
+		Review: app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Years: 1}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
+		Status: app.Status{
+			Sources: []app.Source{
+				{Refreshed: app.Refreshed{Dataset: "Shiller", Added: 3}, Tried: "2026-06-30", Updated: "2026-06-30"},
+				{Refreshed: app.Refreshed{Dataset: "EXM prices", Error: "no answer"}, Tried: "2026-06-30", Updated: "2026-06-18"},
+				{Refreshed: app.Refreshed{Dataset: "NEW prices"}},
+			},
+			Data: app.Freshness{Sources: 3, Failed: 1, Untried: 1},
+		},
+		Busy: map[string]bool{"NEW": true},
 	}
 }
 
@@ -57,7 +63,7 @@ func TestTree(t *testing.T) {
 		"▾ ● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "5 years · -10.0% to +20.0% a year", "agent · bearish · untested",
 		"● value · for", "evidence D/C", "● Average return", "○ Chaos and memory", "Calculations · 1 of 2",
 		"✗ BAD · Bad Corp", "◐ NEW · New Corp",
-		"Evidence · 0 of 2 supported", "✗ garch · risk", "Past forecasts · 1 waiting", "✗ EXM prices", "1 of 2 sources updated",
+		"Evidence · 0 of 2 supported", "✗ garch · risk", "Past forecasts · 1 waiting", "✗ EXM prices", "1 of 3 sources updated", "○ NEW prices",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tree lacks %q", want)
@@ -71,7 +77,7 @@ func TestTree(t *testing.T) {
 func TestDetails(t *testing.T) {
 	o := outline.Build(state())
 	for path, want := range map[string]string{
-		"companies":                          "● EXM · Example Corp\n  $12.50",
+		"companies":                          "EXM · $12.50 · lean +0.00 · counting unproven models +0.00\n  5 years · -10.0% to +20.0% a year",
 		"companies/EXM":                      "bearish",
 		"companies/EXM/opinions/2":           "Debt is rising.\n\nUntested",
 		"companies/BAD":                      "no prices",
@@ -84,7 +90,9 @@ func TestDetails(t *testing.T) {
 		"us-market/notes/1":                  "Again.\n\nSource · https://example.com",
 		"evidence/garch/3":                   "Not run on the held-back data",
 		"past/EXM/2024-01-01 1":              "Price growth · +3.0% a year",
-		"data/EXM prices":                    "no answer",
+		"data/EXM prices":                    "no answer\n\nLast updated · 2026-06-18",
+		"data/Shiller":                       "Updated · 2026-06-30",
+		"data/NEW prices":                    "press u",
 	} {
 		if title, text := o.Detail(strings.Split(path, "/")); title == "" || !strings.Contains(text, want) {
 			t.Errorf("%s shows %q and\n%s\nwant %q", path, title, text, want)
@@ -92,6 +100,26 @@ func TestDetails(t *testing.T) {
 	}
 	if title, text := o.Detail(tree.Path{"companies", "GONE"}); title != "" || text != "" {
 		t.Errorf("an item that is gone shows %q, %q", title, text)
+	}
+}
+
+func TestCandidate(t *testing.T) {
+	s := state()
+	s.Sectors = []app.Sector{{Name: "Technology", Groups: []app.Group{{Name: "Chips", Companies: []app.Candidate{
+		{Company: app.Company{Ticker: "EXM", Name: "Example"}}, {Company: app.Company{Ticker: "CHP", Name: "Chip Maker"}},
+	}}}}}
+	got := screen(outline.Build(s), tree.Path{"browse"}, tree.Path{"browse", "Technology"}, tree.Path{"browse", "Technology", "Chips"})
+	for _, want := range []string{"▾ Technology · 1 of 2 followed", "▾ Chips · 1 of 2 followed", "● EXM · Example", "○ CHP · Chip Maker"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the tree lacks %q:\n%s", want, got)
+		}
+	}
+	for path, want := range map[string]string{
+		"browse/Technology/Chips/CHP": "CHP", "browse/Technology/Chips": "", "browse/Technology/Software/CHP": "", "companies/EXM/notes/1": "",
+	} {
+		if c, ok := s.Candidate(strings.Split(path, "/")); c.Ticker != want || ok != (want != "") {
+			t.Errorf("%s is %q, %v; want %q", path, c.Ticker, ok, want)
+		}
 	}
 }
 
@@ -121,7 +149,6 @@ func TestWhatAPathIsAbout(t *testing.T) {
 		"companies/EXM/calculations/returns": {"EXM", "returns"},
 		"us-market/calculations":             {app.USMarket, ""},
 		"evidence/garch":                     {},
-		"agents/OpenCode/daily-refresh":      {},
 	} {
 		p := strings.Split(path, "/")
 		subject, _ := outline.Subject(p)
@@ -160,23 +187,5 @@ func TestSignOfAModel(t *testing.T) {
 		if got := screen(outline.Build(s), tree.Path{"companies", "EXM", "reasons"}); !strings.Contains(got, want+" value") {
 			t.Errorf("grades %s: want the sign %s in\n%s", grades, want, got)
 		}
-	}
-}
-
-func TestEverySkillOfThePluginIsOffered(t *testing.T) {
-	s := state()
-	s.Agents = []outline.Agent{{Name: "OpenCode"}}
-	o := outline.Build(s)
-	for _, skill := range agents.Skills() {
-		shared, own := tree.Path{"agents", "OpenCode", skill}, tree.Path{"companies", "EXM", "agents", "OpenCode", skill}
-		a, _ := o.Detail(shared)
-		b, _ := o.Detail(own)
-		if a == "" && b == "" {
-			t.Errorf("no item starts %s", skill)
-		}
-	}
-	job, ok := outline.AgentJob(tree.Path{"companies", "EXM", "agents", "OpenCode", "analyse-company"})
-	if want := (outline.Job{Agent: "OpenCode", Skill: "analyse-company", Ticker: "EXM"}); !ok || job != want {
-		t.Errorf("got %+v, want %+v", job, want)
 	}
 }

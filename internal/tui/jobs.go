@@ -22,6 +22,7 @@ import (
 type Service interface {
 	Follow(ctx context.Context, ticker, cik string) (app.Company, error)
 	Companies(ctx context.Context) ([]app.Company, error)
+	Browse() ([]app.Sector, error)
 	Refresh(ctx context.Context) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -34,6 +35,7 @@ type Service interface {
 	Opinions(ctx context.Context, ticker string) ([]app.Opinion, error)
 	Evidence() app.Evidence
 	Review(ctx context.Context) (app.Review, error)
+	Status(ctx context.Context) (app.Status, error)
 }
 
 // change updates what is known. It copies maps, because earlier states share them.
@@ -62,9 +64,8 @@ type news struct {
 
 // jobs turns use cases into commands.
 type jobs struct {
-	ctx      context.Context // of the program; Bubble Tea has no other way to end commands
-	service  Service
-	launcher Launcher
+	ctx     context.Context // of the program; Bubble Tea has no other way to end commands
+	service Service
 }
 
 // read reads everything that is kept.
@@ -77,7 +78,15 @@ func (j jobs) read() (news, error) {
 	if err != nil {
 		return news{}, err
 	}
+	sectors, err := j.service.Browse()
+	if err != nil {
+		return news{}, err
+	}
 	review, err := j.service.Review(j.ctx)
+	if err != nil {
+		return news{}, err
+	}
+	status, err := j.service.Status(j.ctx)
 	if err != nil {
 		return news{}, err
 	}
@@ -96,11 +105,11 @@ func (j jobs) read() (news, error) {
 			return news{}, err
 		}
 	}
-	agents := j.agents()
 	return news{func(s outline.State) outline.State {
 		s.Companies, s.Review, s.Calculations, s.Notes = companies, review, calculations, notes
 		s.Kinds, s.Evidence = j.service.Kinds(), j.service.Evidence()
-		s.Agents, s.Opinions = agents, opinions
+		s.Opinions, s.Status = opinions, status
+		s.Sectors = sectors
 		return s
 	}, marks, companies}, nil
 }
@@ -207,11 +216,7 @@ func (j jobs) follow(ticker, cik string) tea.Cmd {
 func (j jobs) refresh() tea.Cmd {
 	return func() tea.Msg {
 		sources, err := j.service.Refresh(j.ctx)
-		update := func(s outline.State) outline.State {
-			s.Sources = sources
-			return s
-		}
-		return j.done(update, "Updated · see Data for each source", err, updated(sources)...)
+		return j.done(nil, "Updated · see Data for each source", err, updated(sources)...)
 	}
 }
 

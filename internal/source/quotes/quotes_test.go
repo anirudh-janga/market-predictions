@@ -49,6 +49,9 @@ func TestNasdaq(t *testing.T) {
 	mux.HandleFunc("/NONE/historical", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"data":null,"status":{"rCode":400}}`))
 	})
+	mux.HandleFunc("/DROP/historical", func(http.ResponseWriter, *http.Request) {
+		panic(http.ErrAbortHandler) // what Nasdaq did to the machines used for development
+	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	client := quotes.NewNasdaq(srv.Client(), srv.URL)
@@ -69,5 +72,8 @@ func TestNasdaq(t *testing.T) {
 	}
 	if _, err := fetch("NONE"); err == nil {
 		t.Error("an unknown symbol gave no error")
+	}
+	if _, err := fetch("DROP"); err == nil || !strings.Contains(err.Error(), "no answer") || strings.Contains(err.Error(), srv.URL) {
+		t.Errorf("a dropped connection gave %v; want a short reason without the address", err)
 	}
 }

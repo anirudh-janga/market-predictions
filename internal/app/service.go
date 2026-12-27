@@ -35,6 +35,8 @@ type Store interface {
 	Changes(ctx context.Context) (domain.Changes, error)
 	SaveNote(ctx context.Context, n domain.Note) (bool, error)
 	Notes(ctx context.Context, subject string) ([]domain.Note, error)
+	SaveAttempts(ctx context.Context, attempts []domain.Attempt) error
+	Histories(ctx context.Context) ([]domain.History, error)
 	SaveOpinion(ctx context.Context, o domain.Opinion) (bool, error)
 	Opinions(ctx context.Context, t domain.Ticker) ([]domain.Opinion, error)
 }
@@ -166,8 +168,9 @@ func (s *Service) ImportPrices(ctx context.Context, ticker string, csv io.Reader
 const priceHistoryMonths = 126
 
 // Refresh downloads the research data and, for every followed company, accounts and
-// prices. Each source that fails is named in the result and does not stop the others; there
-// is an error only if every one failed.
+// prices, and keeps what it did for Status. Each source that fails is named in the result and
+// does not stop the others; there is an error only if every one failed, or the outcome could
+// not be kept.
 func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 	listings, err := s.store.Companies(ctx)
 	if err != nil {
@@ -175,7 +178,7 @@ func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 	}
 	datasets := slices.Clone(s.research)
 	for _, l := range listings {
-		datasets = append(datasets, Dataset{l.Ticker().String() + " accounts", func(ctx context.Context) (map[string][]timeline.Observation, error) {
+		datasets = append(datasets, Dataset{accountsOf(l.Ticker()), func(ctx context.Context) (map[string][]timeline.Observation, error) {
 			return s.accounts(ctx, l.CIK())
 		}})
 	}
@@ -186,7 +189,7 @@ func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 	for _, l := range listings {
 		out = append(out, s.refreshPrices(ctx, l.Ticker()))
 	}
-	return out, allFailed(out)
+	return out, errors.Join(allFailed(out), s.remember(ctx, out))
 }
 
 func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]timeline.Observation, error) {
@@ -204,12 +207,13 @@ func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]ti
 }
 
 func (s *Service) refreshPrices(ctx context.Context, t domain.Ticker) Refreshed {
-	out := Refreshed{Dataset: t.String() + " prices", Ticker: t.String()}
+	out := Refreshed{Dataset: pricesOf(t), Ticker: t.String()}
 	prices, err := s.exchange.Fetch(ctx, t, s.today().AddMonths(-priceHistoryMonths), s.today())
-	if err == nil {
-		out.Added, err = s.store.SaveQuotes(ctx, t, prices)
-	}
 	if err != nil {
+		out.Error = err.Error() + "; a price file can be imported instead"
+		return out
+	}
+	if out.Added, err = s.store.SaveQuotes(ctx, t, prices); err != nil {
 		out.Error = err.Error()
 	}
 	return out

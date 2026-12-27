@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/anirudh-janga/market-predictions/internal/outline"
+	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
 // question is what the user is typing an answer to.
@@ -16,7 +18,6 @@ const (
 	whichCompany
 	whichFile
 	whichItem
-	whetherToStart
 )
 
 func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
@@ -32,16 +33,13 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "q":
 		return m, tea.Quit
 	case "a":
-		return m.ask(whichCompany, "Ticker and SEC number: ", "AAPL 320193")
+		return m.follow()
 	case "u":
 		return m.start("Updating all data", m.jobs.refresh(), outline.Data)
 	case "i":
 		return m.askForFile()
 	case "r":
 		return m.run()
-	case "g":
-		m.reading = false
-		return m.sel(m.tree.Reveal(outline.AgentsFor(m.tree.Selected()))), nil
 	case "/":
 		return m.ask(whichItem, "Find: ", "value")
 	case "n":
@@ -65,7 +63,7 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 		return m.sel(m.tree.Move(10))
 	case "left", "h", "esc":
 		return m.sel(m.tree.Out())
-	case "tab":
+	case "d", "tab":
 		m.reading = true
 	case "enter", "right", "l":
 		next, isBranch := m.tree.Toggle()
@@ -76,7 +74,7 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 
 func (m Model) pressReading(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
-	case "esc", "tab", "left", "h", "enter":
+	case "d", "esc", "tab", "left", "h", "enter":
 		m.reading = false
 		return m, nil
 	}
@@ -91,6 +89,19 @@ func (m Model) ask(q question, prompt, example string) (Model, tea.Cmd) {
 	m.input.Reset()
 	m.input.Prompt, m.input.Placeholder = prompt, example
 	return m, m.input.Focus()
+}
+
+// follow follows the company selected in the list to choose from. Anywhere else it asks which.
+func (m Model) follow() (Model, tea.Cmd) {
+	c, ok := m.state.Candidate(m.tree.Selected())
+	if !ok {
+		return m.ask(whichCompany, "Ticker and SEC number: ", "AAPL 320193")
+	}
+	if m.state.Follows(c.Ticker) {
+		m.hint = "You already follow " + c.Name
+		return m, nil
+	}
+	return m.start("Following "+c.Ticker, m.jobs.follow(c.Ticker, c.CIK))
 }
 
 func (m Model) askForFile() (Model, tea.Cmd) {
@@ -108,13 +119,7 @@ func (m Model) pressAnswering(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "esc":
 		return m.stopAsking(), nil
 	case "enter":
-		if m.asking == whetherToStart {
-			return m.startAgent()
-		}
 		return m.answer(strings.TrimSpace(m.input.Value()))
-	}
-	if m.asking == whetherToStart {
-		return m, nil
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(key)
@@ -150,15 +155,11 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 }
 
 // run works out what the selected item is about: one calculation, or all of them, and a new
-// forecast if it is a company. For a job of an agent it asks before starting it.
+// forecast if it is a company. For the list of companies it makes a forecast of each.
 func (m Model) run() (Model, tea.Cmd) {
 	path := m.tree.Selected()
-	if job, ok := outline.AgentJob(path); ok {
-		return m.offerAgent(job), nil
-	}
-	if outline.AmongAgents(path) { // r must not run the company's calculations instead
-		m.hint = "Choose an agent and one of its jobs first"
-		return m, nil
+	if all := tickers(m.state.Companies); slices.Equal(path, tree.Path{outline.Companies}) && len(all) > 0 {
+		return m.start("Analysing", m.jobs.analyse(all, nil), all...)
 	}
 	subject, ok := outline.Subject(path)
 	if !ok {
