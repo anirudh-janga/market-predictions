@@ -1,0 +1,118 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"io"
+	"maps"
+	"slices"
+
+	"github.com/anirudh-janga/market-predictions/internal/compute"
+	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
+	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
+)
+
+type updateStore interface {
+	companyFinder
+	SeriesStore
+	Companies(ctx context.Context) ([]domain.Listing, error)
+	SaveQuotes(ctx context.Context, t domain.Ticker, quotes []domain.Quote) (int, error)
+	SaveAttempts(ctx context.Context, attempts []domain.Attempt) error
+	Histories(ctx context.Context) ([]domain.History, error)
+}
+
+type accountRegistry interface {
+	Accounts(ctx context.Context, cik domain.CIK) (map[series.Item][]timeline.Observation, error)
+}
+
+// Exchange publishes share prices.
+type Exchange interface {
+	Fetch(ctx context.Context, t domain.Ticker, first, last domain.Date) ([]domain.Quote, error)
+}
+
+// stateful tells whether calculations can run.
+type stateful interface{ State() compute.State }
+
+// updates holds the use cases that bring in data and say how fresh it is.
+type updates struct {
+	store    updateStore
+	registry accountRegistry
+	exchange Exchange
+	worker   stateful
+	research []Dataset
+	clock    clock
+}
+
+// ImportPrices stores the prices of a followed company from a CSV file and returns how
+// many were new or changed.
+func (s updates) ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error) {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := followed(ctx, s.store, t); err != nil {
+		return 0, err
+	}
+	prices, err := quotes.ReadCSV(csv)
+	if err != nil {
+		return 0, err
+	}
+	return s.store.SaveQuotes(ctx, t, prices)
+}
+
+// priceHistory is how far back prices are fetched: enough for ten years of past ratios.
+const priceHistoryMonths = 126
+
+// Refresh downloads the research data and, for every followed company, accounts and
+// prices, and keeps what it did for Status. Each source that fails is named in the result and
+// does not stop the others; there is an error only if every one failed, or the outcome could
+// not be kept.
+func (s updates) Refresh(ctx context.Context) ([]Refreshed, error) {
+	listings, err := s.store.Companies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	datasets := slices.Clone(s.research)
+	for _, l := range listings {
+		datasets = append(datasets, Dataset{accountsOf(l.Ticker()), func(ctx context.Context) (map[timeline.Name][]timeline.Observation, error) {
+			return s.accounts(ctx, l.CIK())
+		}})
+	}
+	out := refreshAll(ctx, s.store, s.clock.today(), datasets)
+	for i, l := range listings {
+		out[len(s.research)+i].Ticker = l.Ticker().String()
+	}
+	for _, l := range listings {
+		out = append(out, s.refreshPrices(ctx, l.Ticker()))
+	}
+	return out, errors.Join(allFailed(out), s.remember(ctx, out))
+}
+
+func (s updates) accounts(ctx context.Context, cik domain.CIK) (map[timeline.Name][]timeline.Observation, error) {
+	items, err := s.registry.Accounts(ctx, cik)
+	if err != nil {
+		return nil, err
+	}
+	out := map[timeline.Name][]timeline.Observation{}
+	for _, i := range slices.Sorted(maps.Keys(items)) {
+		if len(items[i]) > 0 {
+			out[series.Account(cik, i)] = items[i]
+		}
+	}
+	return out, nil
+}
+
+func (s updates) refreshPrices(ctx context.Context, t domain.Ticker) Refreshed {
+	out := Refreshed{Dataset: pricesOf(t), Ticker: t.String()}
+	prices, err := s.exchange.Fetch(ctx, t, s.clock.today().AddMonths(-priceHistoryMonths), s.clock.today())
+	if err != nil {
+		out.Error = err.Error() + "; a price file can be imported instead"
+		return out
+	}
+	if out.Added, err = s.store.SaveQuotes(ctx, t, prices); err != nil {
+		out.Error = err.Error()
+	}
+	return out
+}

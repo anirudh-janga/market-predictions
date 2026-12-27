@@ -16,6 +16,22 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
+type forecastStore interface {
+	companyFinder
+	Companies(ctx context.Context) ([]domain.Listing, error)
+	Series(ctx context.Context, name timeline.Name) (timeline.Series, error)
+	Quotes(ctx context.Context, t domain.Ticker, until domain.Date) ([]domain.Quote, error)
+	SaveForecasts(ctx context.Context, forecasts []domain.Forecast) (int, error)
+	Forecasts(ctx context.Context) ([]domain.Forecast, error)
+}
+
+// forecasts holds the use cases that make forecasts, compare them, and judge them later.
+type forecasts struct {
+	store    forecastStore
+	evidence evidence.Report
+	clock    clock
+}
+
 // Analysis is everything the program can say about a company on a day.
 type Analysis struct {
 	Notice      string    `json:"notice"`
@@ -111,7 +127,7 @@ type Risk struct {
 
 // Analyse forecasts a followed company from what is stored, and keeps the forecast for
 // later review.
-func (s *Service) Analyse(ctx context.Context, ticker string) (Analysis, error) {
+func (s forecasts) Analyse(ctx context.Context, ticker string) (Analysis, error) {
 	t, err := domain.NewTicker(ticker)
 	if err != nil {
 		return Analysis{}, err
@@ -124,8 +140,8 @@ func (s *Service) Analyse(ctx context.Context, ticker string) (Analysis, error) 
 }
 
 // analyse keeps the forecast only if asked, because the first one of a day is final.
-func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background, keep bool) (Analysis, error) {
-	l, err := s.followed(ctx, t)
+func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, keep bool) (Analysis, error) {
+	l, err := followed(ctx, s.store, t)
 	if err != nil {
 		return Analysis{}, err
 	}
@@ -179,7 +195,7 @@ func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background, ke
 }
 
 // look gathers the company's own series beside those shared by all.
-func (s *Service) look(ctx context.Context, l domain.Listing, b background) (company.Snapshot, error) {
+func (s forecasts) look(ctx context.Context, l domain.Listing, b background) (company.Snapshot, error) {
 	all := slices.Clone(b.shared)
 	for _, i := range series.Items() {
 		kept, err := s.store.Series(ctx, series.Account(l.CIK(), i))
@@ -214,7 +230,7 @@ func outlook(f domain.Forecast) Outlook {
 }
 
 // summarise puts the supported lean into words, and says why when there is none.
-func (s *Service) summarise(supported float64, ranks []company.Rank) string {
+func (s forecasts) summarise(supported float64, ranks []company.Rank) string {
 	measured := slices.ContainsFunc(ranks, func(r company.Rank) bool { return s.evidence.Supports(r.Premium(), domain.Horizons()...) })
 	proven := slices.ContainsFunc(premium.ForCompanies(), func(p premium.Premium) bool { return s.evidence.Supports(p, domain.Horizons()...) })
 	switch {
@@ -228,7 +244,7 @@ func (s *Service) summarise(supported float64, ranks []company.Rank) string {
 	}[forecast.DirectionOf(supported)]
 }
 
-func (s *Service) reasons(ranks []company.Rank, b background) []Reason {
+func (s forecasts) reasons(ranks []company.Rank, b background) []Reason {
 	sides := map[forecast.Direction]string{forecast.Up: "for", forecast.Down: "against", forecast.Neither: "neutral"}
 	var out []Reason
 	for _, r := range ranks {
@@ -277,8 +293,8 @@ type background struct {
 	forecaster forecast.Forecaster
 }
 
-func (s *Service) background(ctx context.Context) (background, error) {
-	b := background{day: s.today()}
+func (s forecasts) background(ctx context.Context) (background, error) {
+	b := background{day: s.clock.today()}
 	for _, name := range company.SharedSeries() {
 		kept, err := s.store.Series(ctx, name)
 		if errors.Is(err, domain.ErrNotFound) {

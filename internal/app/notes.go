@@ -6,6 +6,20 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
 
+type findingStore interface {
+	companyFinder
+	SaveNote(ctx context.Context, n domain.Note) (bool, error)
+	Notes(ctx context.Context, subject string) ([]domain.Note, error)
+	SaveOpinion(ctx context.Context, o domain.Opinion) (bool, error)
+	Opinions(ctx context.Context, t domain.Ticker) ([]domain.Opinion, error)
+}
+
+// findings holds the use cases for what agents found elsewhere and what they conclude.
+type findings struct {
+	store findingStore
+	clock clock
+}
+
 // Note is a finding from outside the program. No forecast uses it.
 type Note struct {
 	Subject string `json:"subject"`
@@ -16,12 +30,12 @@ type Note struct {
 
 // AddNote keeps a finding about a followed company or the market, and reports whether it
 // is new.
-func (s *Service) AddNote(ctx context.Context, subject, text, source string) (bool, error) {
-	subject, _, err := s.subject(ctx, subject)
+func (s findings) AddNote(ctx context.Context, subject, text, source string) (bool, error) {
+	subject, _, err := followedSubject(ctx, s.store, subject)
 	if err != nil {
 		return false, err
 	}
-	n, err := domain.NewNote(subject, text, source, s.today())
+	n, err := domain.NewNote(subject, text, source, s.clock.today())
 	if err != nil {
 		return false, err
 	}
@@ -29,8 +43,8 @@ func (s *Service) AddNote(ctx context.Context, subject, text, source string) (bo
 }
 
 // Notes returns what was noted about a company or the market, newest first.
-func (s *Service) Notes(ctx context.Context, subject string) ([]Note, error) {
-	subject, _, err := s.subject(ctx, subject)
+func (s findings) Notes(ctx context.Context, subject string) ([]Note, error) {
+	subject, _, err := followedSubject(ctx, s.store, subject)
 	if err != nil {
 		return nil, err
 	}

@@ -32,7 +32,7 @@ type Status struct {
 
 // Status returns the state of every source in use, and of the worker. It is cheap enough to
 // ask every few seconds, and starts nothing.
-func (s *Service) Status(ctx context.Context) (Status, error) {
+func (s updates) Status(ctx context.Context) (Status, error) {
 	listings, err := s.store.Companies(ctx)
 	if err != nil {
 		return Status{}, err
@@ -49,13 +49,13 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	for _, r := range s.sources(listings) {
 		h, tried := known[r.Dataset]
 		out.Sources = append(out.Sources, source(r, h, tried))
-		out.Data = out.Data.with(h, tried, s.today())
+		out.Data = out.Data.with(h, tried, s.clock.today())
 	}
 	return out, nil
 }
 
 // sources names everything that a refresh updates.
-func (s *Service) sources(listings []domain.Listing) []Refreshed {
+func (s updates) sources(listings []domain.Listing) []Refreshed {
 	var out []Refreshed
 	for _, d := range s.research {
 		out = append(out, Refreshed{Dataset: d.name})
@@ -100,13 +100,13 @@ func (f Freshness) with(h domain.History, tried bool, today domain.Date) Freshne
 
 // remember keeps what a refresh did. One that was interrupted is not kept, because its
 // failures say nothing about the sources.
-func (s *Service) remember(ctx context.Context, results []Refreshed) error {
+func (s updates) remember(ctx context.Context, results []Refreshed) error {
 	if ctx.Err() != nil {
 		return nil
 	}
 	var attempts []domain.Attempt
 	for _, r := range results {
-		a, err := domain.NewAttempt(r.Dataset, s.today(), r.Added, r.Error)
+		a, err := domain.NewAttempt(r.Dataset, s.clock.today(), r.Added, r.Error)
 		if err != nil {
 			return err
 		}

@@ -29,24 +29,24 @@ type Failure struct {
 
 // Compare analyses the given companies, or all that are followed, and orders them by the
 // chance of a gain over five years. It keeps the forecasts for review.
-func (s *Service) Compare(ctx context.Context, tickers ...string) (Comparison, error) {
+func (s forecasts) Compare(ctx context.Context, tickers ...string) (Comparison, error) {
 	return s.compare(ctx, true, tickers)
 }
 
 // Preview is Compare without keeping the forecasts.
-func (s *Service) Preview(ctx context.Context, tickers ...string) (Comparison, error) {
+func (s forecasts) Preview(ctx context.Context, tickers ...string) (Comparison, error) {
 	return s.compare(ctx, false, tickers)
 }
 
-func (s *Service) compare(ctx context.Context, keep bool, tickers []string) (Comparison, error) {
+func (s forecasts) compare(ctx context.Context, keep bool, tickers []string) (Comparison, error) {
 	out := Comparison{Notice: Notice, Basis: s.basis()}
 	if len(tickers) == 0 {
-		followed, err := s.Companies(ctx)
+		listings, err := s.store.Companies(ctx)
 		if err != nil {
 			return Comparison{}, err
 		}
-		for _, c := range followed {
-			tickers = append(tickers, c.Ticker)
+		for _, l := range listings {
+			tickers = append(tickers, l.Ticker().String())
 		}
 	}
 	b, err := s.background(ctx)
@@ -68,7 +68,7 @@ func (s *Service) compare(ctx context.Context, keep bool, tickers []string) (Com
 	return out, nil
 }
 
-func (s *Service) analyseNamed(ctx context.Context, name string, b background, keep bool) (Analysis, error) {
+func (s forecasts) analyseNamed(ctx context.Context, name string, b background, keep bool) (Analysis, error) {
 	t, err := domain.NewTicker(name)
 	if err != nil {
 		return Analysis{}, err
@@ -76,7 +76,7 @@ func (s *Service) analyseNamed(ctx context.Context, name string, b background, k
 	return s.analyse(ctx, t, b, keep)
 }
 
-func (s *Service) basis() string {
+func (s forecasts) basis() string {
 	const chance = "chance of a gain over five years"
 	supported := func(p premium.Premium) bool { return s.evidence.Supports(p, domain.FiveYears) }
 	if !slices.ContainsFunc(premium.ForCompanies(), supported) {
@@ -104,7 +104,7 @@ type Finding struct {
 }
 
 // Evidence returns the results of every model tested, failures included.
-func (s *Service) Evidence() Evidence {
+func (s forecasts) Evidence() Evidence {
 	out := Evidence{Notice: Notice, DataThrough: s.evidence.DataThrough, Structure: "not tested"}
 	for _, f := range s.evidence.Findings {
 		g := f.Grade()
@@ -160,7 +160,7 @@ const (
 )
 
 // Review returns every forecast kept, judged if its time has come.
-func (s *Service) Review(ctx context.Context) (Review, error) {
+func (s forecasts) Review(ctx context.Context) (Review, error) {
 	forecasts, err := s.store.Forecasts(ctx)
 	if err != nil {
 		return Review{}, err
@@ -172,12 +172,12 @@ func (s *Service) Review(ctx context.Context) (Review, error) {
 	prices := map[domain.Ticker][]domain.Quote{} // there can be thousands of forecasts for a company
 	for _, f := range forecasts {
 		t := f.Ticker()
-		if _, loaded := prices[t]; !loaded && !s.today().Before(f.Due()) {
-			if prices[t], err = s.store.Quotes(ctx, t, s.today()); err != nil && !errors.Is(err, domain.ErrNotFound) {
+		if _, loaded := prices[t]; !loaded && !s.clock.today().Before(f.Due()) {
+			if prices[t], err = s.store.Quotes(ctx, t, s.clock.today()); err != nil && !errors.Is(err, domain.ErrNotFound) {
 				return Review{}, err
 			}
 		}
-		out.add(f, verdict.On(f, prices[t], s.today()))
+		out.add(f, verdict.On(f, prices[t], s.clock.today()))
 	}
 	return out, nil
 }

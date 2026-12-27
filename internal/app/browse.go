@@ -25,7 +25,7 @@ type Candidate struct {
 }
 
 // Browse lists well-known companies to choose from, whether or not they are followed.
-func (s *Service) Browse() ([]Sector, error) {
+func (s companies) Browse() ([]Sector, error) {
 	entries, err := catalogue.Published()
 	if err != nil {
 		return nil, err
