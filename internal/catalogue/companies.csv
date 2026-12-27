@@ -1,0 +1,63 @@
+sector,group,ticker,cik,name,about
+Technology,Chips,NVDA,1045810,NVIDIA,Processors for graphics and artificial intelligence
+Technology,Chips,AVGO,1730168,Broadcom,Network and custom chips; also business software
+Technology,Chips,AMD,2488,Advanced Micro Devices,Processors for computers and data centres
+Technology,Chips,INTC,50863,Intel,Processors; also makes chips for others
+Technology,Chips,QCOM,804328,Qualcomm,Chips and patents for mobile phones
+Technology,Chips,TXN,97476,Texas Instruments,Analogue chips for industry and cars
+Technology,Chips,MU,723125,Micron Technology,Memory chips
+Technology,Chips,ADI,6281,Analog Devices,Chips that turn signals such as sound and heat into data
+Technology,Chips,MRVL,1835632,Marvell Technology,Chips for data centres and networks
+Technology,Chips,MCHP,827054,Microchip Technology,Small controllers for machines and cars
+Technology,Chips,ON,1097864,ON Semiconductor,Power and image chips for cars and industry
+Technology,Chips,MPWR,1280452,Monolithic Power Systems,Chips that manage power
+Technology,Chip equipment,AMAT,6951,Applied Materials,Machines that build up layers on chips
+Technology,Chip equipment,LRCX,707549,Lam Research,Machines that etch and clean chips
+Technology,Chip equipment,KLAC,319201,KLA,Machines that find faults in chips
+Technology,Chip equipment,TER,97210,Teradyne,Test equipment for chips; also robots
+Technology,Chip equipment,SNPS,883241,Synopsys,Software for designing chips
+Technology,Chip equipment,CDNS,813672,Cadence Design Systems,Software for designing chips
+Technology,Devices and storage,AAPL,320193,Apple,Phones and computers and the services sold on them
+Technology,Devices and storage,DELL,1571996,Dell Technologies,Computers and servers
+Technology,Devices and storage,HPQ,47217,HP,Personal computers and printers
+Technology,Devices and storage,HPE,1645590,Hewlett Packard Enterprise,Servers and networks for business
+Technology,Devices and storage,SMCI,1375365,Super Micro Computer,Servers for data centres
+Technology,Devices and storage,NTAP,1002047,NetApp,Data storage for business
+Technology,Devices and storage,WDC,106040,Western Digital,Hard drives
+Technology,Devices and storage,STX,1137789,Seagate Technology,Hard drives
+Technology,Software,MSFT,789019,Microsoft,Office software and Windows; also the Azure cloud
+Technology,Software,ORCL,1341439,Oracle,Databases and business software; also a cloud
+Technology,Software,CRM,1108524,Salesforce,Software for sales and customer service
+Technology,Software,ADBE,796343,Adobe,Software for design and documents
+Technology,Software,NOW,1373715,ServiceNow,Software that automates office work
+Technology,Software,INTU,896878,Intuit,Tax and bookkeeping software
+Technology,Software,ADSK,769397,Autodesk,Design software for buildings and products
+Technology,Software,WDAY,1327811,Workday,Software for staff and finance departments
+Technology,Software,PLTR,1321655,Palantir Technologies,Data analysis for governments and business
+Technology,Software,SNOW,1640147,Snowflake,Data storage and analysis in the cloud
+Technology,Software,DDOG,1561550,Datadog,Monitoring of software and servers
+Technology,Software,TEAM,1650372,Atlassian,Tools for software teams such as Jira
+Technology,Security,PANW,1327567,Palo Alto Networks,Firewalls and cloud security
+Technology,Security,CRWD,1535527,CrowdStrike,Protection of computers against attacks
+Technology,Security,FTNT,1262039,Fortinet,Firewalls and network security
+Technology,Security,ZS,1713683,Zscaler,Secure access to applications over the internet
+Technology,Security,NET,1477333,Cloudflare,Speeds up and protects websites
+Technology,Security,OKTA,1660134,Okta,Sign-in and identity
+Technology,Internet,GOOGL,1652044,Alphabet,Google search and YouTube; also a cloud
+Technology,Internet,META,1326801,Meta Platforms,Facebook and Instagram and WhatsApp
+Technology,Internet,AMZN,1018724,Amazon,Online shop and the AWS cloud
+Technology,Internet,NFLX,1065280,Netflix,Films and series by subscription
+Technology,Internet,UBER,1543151,Uber Technologies,Rides and deliveries
+Technology,Internet,ABNB,1559720,Airbnb,Booking of places to stay
+Technology,Internet,DASH,1792789,DoorDash,Food delivery
+Technology,Networks,CSCO,858877,Cisco Systems,Network equipment and security
+Technology,Networks,ANET,1596532,Arista Networks,Network switches for data centres
+Technology,Networks,MSI,68505,Motorola Solutions,Radios and software for police and emergency services
+Technology,Networks,CIEN,936395,Ciena,Equipment for fibre networks
+Technology,Networks,FFIV,1048695,F5,Delivery and protection of applications
+Technology,IT services,IBM,51143,IBM,Business software and advice; also mainframes
+Technology,IT services,ACN,1467373,Accenture,Advice and outsourcing
+Technology,IT services,CTSH,1058290,Cognizant,Outsourced software development
+Technology,IT services,IT,749251,Gartner,Research and advice on technology
+Technology,IT services,AKAM,1086222,Akamai Technologies,Content delivery and security for websites
+Technology,IT services,GDDY,1609711,GoDaddy,Web addresses and hosting for small firms

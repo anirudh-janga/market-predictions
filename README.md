@@ -19,10 +19,11 @@ and game theory, could be shown to predict long-term returns or risk. See
     go install github.com/anirudh-janga/market-predictions/cmd/market@latest
     market
 
-This opens one screen with everything in a tree. Press `a` and type `AAPL 320193` to follow Apple,
-by its ticker and SEC number, then `u` to download data and make a forecast. Volatility, chaos
-measures and simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up
-on first use.
+This opens one screen with everything in a tree. To follow a company, open **Browse companies**,
+choose one and press `a`. For any other, press `a` elsewhere and type its ticker and SEC number, such
+as `AAPL 320193`. Then press `u` to download data and make a forecast. Volatility, chaos measures
+and simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first
+use.
 
 AI agents can update the data, run calculations and keep notes through a plugin with skills and
 an MCP server. The [user guide](docs/GUIDE.md#with-an-ai-agent) says how to set it up in Claude
@@ -36,7 +37,7 @@ You do everything in the interface. There are no other commands to type.
 
 | Key | Does |
 |---|---|
-| `a` | Follow a company |
+| `a` | Follow the company selected under **Browse companies**; elsewhere, type which |
 | `u` | Update all data, and keep a forecast of each company that was updated |
 | `i` | Import a file of prices for the selected company |
 | `r` | Run the selected calculation, or everything for a company; on **Companies**, forecast them all |
