@@ -12,6 +12,7 @@ import (
 	"io"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,22 +30,25 @@ const protocolVersion = 1
 // Client starts the worker when it is first needed, and again after it failed. It is safe
 // for concurrent use; calculations run one after the other.
 type Client struct {
-	command Command
-	close   func()
-	closed  <-chan struct{}
-	turn    chan struct{} // holds a token while a calculation runs, which guards the rest
-	worker  *worker
-	calls   int
+	command   Command
+	installed func() bool
+	state     atomic.Int32 // a State, read while a calculation runs
+	close     func()
+	closed    <-chan struct{}
+	turn      chan struct{} // holds a token while a calculation runs, which guards the rest
+	worker    *worker
+	calls     int
 }
 
 // Command prepares the process of a worker.
 type Command func(context.Context) (*exec.Cmd, error)
 
-// NewClient returns a client for the worker that the command starts.
-func NewClient(command Command) *Client {
+// NewClient returns a client for the worker that the command starts. The check says whether
+// the command can be expected to work, before it is first used.
+func NewClient(command Command, installed func() bool) *Client {
 	closed := make(chan struct{})
 	return &Client{
-		command: command, turn: make(chan struct{}, 1),
+		command: command, installed: installed, turn: make(chan struct{}, 1),
 		closed: closed, close: sync.OnceFunc(func() { close(closed) }),
 	}
 }
@@ -117,7 +121,9 @@ func (c *Client) roundTrip(ctx context.Context, op string, input any) (json.RawM
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInput, err)
 	}
+	c.state.Store(int32(Busy))
 	answer, err := c.ask(ctx, append(line, '\n'))
+	c.settle(ctx, err)
 	if err != nil {
 		return nil, err
 	}

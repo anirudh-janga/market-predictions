@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/tui"
 )
@@ -394,6 +395,14 @@ func TestTheLastUpdateShowsAfterARestart(t *testing.T) {
 	s.model = tui.New(context.Background(), s.service, 0)
 	s.finish(s.model.Init())
 	s.shows("✗ Data", "4 of 5 sources updated")
+}
+
+func TestTheStatusIsCurrentWithoutNewData(t *testing.T) {
+	s, look := watching(t)
+	s.shows("○ data not updated yet · ○ worker starts when needed")
+	s.service.status = app.Status{Data: app.Freshness{Sources: 2, Known: true, Days: 3}, Worker: compute.Busy}
+	look()
+	s.shows("● data up to 3 days old · ◐ worker busy")
 }
 
 func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {

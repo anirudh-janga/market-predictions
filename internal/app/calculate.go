@@ -25,6 +25,7 @@ type Calculator interface {
 	Nonlinearity(context.Context, compute.NonlinearityInput) (compute.Nonlinearity, error)
 	Volatility(context.Context, compute.VolatilityInput) (compute.Volatility, error)
 	Simulation(context.Context, compute.SimulationInput) (compute.Simulation, error)
+	State() compute.State
 }
 
 // USMarket is the subject of calculations about the whole US market.

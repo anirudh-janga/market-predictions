@@ -156,7 +156,7 @@ will call the worker for it.
 
 ```
 An experiment, for fun. Not financial advice; ...
-● 3 companies · ● worker ready · ◐ refreshing 12/22 · 0 of 48 tests support a model
+● data up to 3 days old · ○ worker starts when needed
 ┌─ tree ──────────────────────┬─ details ─────────────────────────────┐
 │ ▾ Companies                 │ the chosen leaf, in full              │
 │   ▾ ● AAPL · Apple Inc.     │                                       │
@@ -222,6 +222,7 @@ interface shows it as soon as it is in the database.
 | 45 | Last result per source | "Data" in the tree shows it, with the day of the last update, also after a restart |
 | 46 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
 | 47 | Research by an agent | A skill for one company fetches missing data and runs the models. The agent's opinion is kept beside the forecast, dated, marked untested, and used by no forecast |
+| 48 | Status line for data and worker | It says how old the data is and whether the worker can calculate, without starting it |
 
 ## Not planned
 

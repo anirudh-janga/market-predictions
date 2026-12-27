@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
 	"github.com/anirudh-janga/market-predictions/internal/tree"
@@ -41,7 +42,7 @@ func state() outline.State {
 				{Refreshed: app.Refreshed{Dataset: "EXM prices", Error: "no answer"}, Tried: "2026-06-30", Updated: "2026-06-18"},
 				{Refreshed: app.Refreshed{Dataset: "NEW prices"}},
 			},
-			Data: app.Freshness{Sources: 3, Failed: 1, Untried: 1},
+			Data: app.Freshness{Sources: 3, Failed: 1, Untried: 1, Known: true, Days: 12},
 		},
 		Busy: map[string]bool{"NEW": true},
 	}
@@ -186,6 +187,25 @@ func TestSignOfAModel(t *testing.T) {
 		s.Analyses["EXM"] = a
 		if got := screen(outline.Build(s), tree.Path{"companies", "EXM", "reasons"}); !strings.Contains(got, want+" value") {
 			t.Errorf("grades %s: want the sign %s in\n%s", grades, want, got)
+		}
+	}
+}
+
+func TestStatusLine(t *testing.T) {
+	for _, c := range []struct {
+		data   app.Freshness
+		worker compute.State
+		want   string
+	}{
+		{app.Freshness{Sources: 3, Untried: 3}, compute.Unstarted, "○ data not updated yet · ○ worker starts when needed"},
+		{app.Freshness{Sources: 3, Known: true}, compute.Ready, "● data updated today · ● worker ready"},
+		{app.Freshness{Sources: 3, Known: true, Days: 1}, compute.Busy, "● data up to 1 day old · ◐ worker busy"},
+		{app.Freshness{Sources: 3, Failed: 1, Untried: 1, Known: true, Days: 12}, compute.Unavailable,
+			"✗ data up to 12 days old · 1 of 3 sources failed · 1 of 3 not updated yet · ✗ worker not available"},
+		{app.Freshness{Sources: 3, Failed: 3}, compute.Failed, "✗ data not updated yet · 3 of 3 sources failed · ✗ worker failed"},
+	} {
+		if got := (outline.State{Status: app.Status{Data: c.data, Worker: c.worker}}).StatusLine(); got != c.want {
+			t.Errorf("got  %s\nwant %s", got, c.want)
 		}
 	}
 }

@@ -133,14 +133,18 @@ func (j jobs) open() tea.Cmd {
 	return func() tea.Msg { return j.done(nil, "", nil) }
 }
 
-// look reads the store if it changed since the marks were made. Forecasts are worked out
-// again only if something they use has changed.
+// look reads the store if it changed since the marks were made, and otherwise only the
+// status, which also changes with time. Forecasts are worked out again only if something
+// they use has changed.
 func (j jobs) look(since domain.Changes, after int) tea.Cmd {
 	return func() tea.Msg {
 		nothing := looked{news{marks: since}, after}
 		now, err := j.service.Changes(j.ctx)
-		if err != nil || now == since {
+		if err != nil {
 			return nothing // a problem would show when the user next does something
+		}
+		if now == since {
+			return looked{news{change: j.status(), marks: since}, after}
 		}
 		n, err := j.read()
 		if err != nil {
@@ -150,6 +154,18 @@ func (j jobs) look(since domain.Changes, after int) tea.Cmd {
 			n.change = both(n.change, j.forecasts(j.service.Preview, tickers(n.companies)))
 		}
 		return looked{n, after}
+	}
+}
+
+// status returns the change that sets the status, or none if it cannot be read.
+func (j jobs) status() change {
+	status, err := j.service.Status(j.ctx)
+	if err != nil {
+		return nil
+	}
+	return func(s outline.State) outline.State {
+		s.Status = status
+		return s
 	}
 }
 
