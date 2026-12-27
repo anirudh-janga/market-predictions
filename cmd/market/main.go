@@ -1,25 +1,25 @@
-// Command market forecasts long-term company value, with the evidence.
+// Command market forecasts long-term company value, with the evidence. People use its
+// terminal interface, and AI agents the tools of its MCP server.
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/spf13/cobra"
 
-	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/app"
-	"github.com/anirudh-janga/market-predictions/internal/cli"
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/mcpserver"
@@ -32,29 +32,39 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "market:", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+const usage = app.Notice + `
+
+market        Open the terminal interface. Everything is done there.
+market mcp    Serve AI agents over the Model Context Protocol. Agents start this themselves.
+`
+
+func run(args []string, out io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	context.AfterFunc(ctx, stop) // a second interrupt ends the program at once
 
 	var p program
 	defer p.close()
-	open := func(ctx context.Context) (cli.Service, error) { return p.open(ctx) }
-	screen := p.interactive()
-	root := cli.New(open, screen, p.serveAgents())
-	if atTerminal() { // elsewhere, such as in a script, no command gives help
-		root.RunE = screen.RunE
+	switch command := strings.Join(args, " "); command {
+	case "":
+		return p.interactive(ctx)
+	case "mcp":
+		return p.serveAgents(ctx)
+	case "help", "-h", "--help":
+		_, err := io.WriteString(out, usage)
+		return err
+	default:
+		return fmt.Errorf("there is no command %q: run market alone, and do everything in its interface", command)
 	}
-	return root.ExecuteContext(ctx)
 }
 
-// program opens the database when a command first needs it.
+// program holds what a front end opened. Asking for help opens nothing.
 type program struct {
 	db     *store.Store
 	worker *compute.Client
@@ -77,62 +87,32 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 // lookEvery is how often the interface looks for results that agents have stored.
 const lookEvery = 3 * time.Second
 
-// interactive is the command that opens the terminal interface.
-func (p *program) interactive() *cobra.Command {
-	return &cobra.Command{
-		Use: "tui", Short: "Open the terminal interface; the same as giving no command at a terminal", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !atTerminal() {
-				return errors.New("the interface needs a terminal; see market --help for commands that do not")
-			}
-			service, err := p.open(cmd.Context())
-			if err != nil {
-				return err
-			}
-			launcher, err := newLauncher()
-			if err != nil {
-				return err
-			}
-			ctx, cancel := context.WithCancel(cmd.Context())
-			defer cancel() // stops a use case that is still running when the user quits
-			_, err = tea.NewProgram(tui.New(ctx, service, launcher, lookEvery), tea.WithContext(ctx)).Run()
-			return err
-		},
+// interactive opens the terminal interface.
+func (p *program) interactive(ctx context.Context) error {
+	if !atTerminal() {
+		return errors.New("the interface needs a terminal")
 	}
+	service, err := p.open(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel() // stops a use case that is still running when the user quits
+	_, err = tea.NewProgram(tui.New(ctx, service, lookEvery), tea.WithContext(ctx)).Run()
+	return err
 }
 
-// newLauncher returns a launcher whose agents use this very program and the same database.
-func newLauncher() (*agents.Launcher, error) {
-	path, err := databasePath()
+// serveAgents answers the AI agent that started this process.
+func (p *program) serveAgents(ctx context.Context) error {
+	service, err := p.open(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if path, err = filepath.Abs(path); err != nil { // the agent may run in another directory
-		return nil, err
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return nil, err
-	}
-	return agents.NewLauncher(filepath.Dir(path), self, path, os.Getenv), nil
+	return mcpserver.New(ctx, service, version()).Run(ctx, &mcp.StdioTransport{})
 }
 
 func atTerminal() bool {
 	return term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
-}
-
-// serveAgents is the command that AI agents start.
-func (p *program) serveAgents() *cobra.Command {
-	return &cobra.Command{
-		Use: "mcp", Short: "Serve AI agents over the Model Context Protocol, on standard input and output", Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			service, err := p.open(cmd.Context())
-			if err != nil {
-				return err
-			}
-			return mcpserver.New(cmd.Context(), service, version()).Run(cmd.Context(), &mcp.StdioTransport{})
-		},
-	}
 }
 
 // version is the module version that Go recorded in the program.
