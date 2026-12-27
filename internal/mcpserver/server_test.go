@@ -148,8 +148,8 @@ func TestEveryToolAnswers(t *testing.T) {
 		}
 	}
 	listed, err := c.ListTools(context.Background(), nil)
-	if err != nil || len(listed.Tools) != 13 {
-		t.Errorf("got %d tools, %v; want 13", len(listed.Tools), err)
+	if err != nil || len(listed.Tools) != 14 {
+		t.Errorf("got %d tools, %v; want 14", len(listed.Tools), err)
 	}
 }
 
