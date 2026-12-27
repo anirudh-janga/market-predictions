@@ -1,5 +1,5 @@
 // Package tui is the terminal user interface, built on Bubble Tea. One screen shows a tree
-// of everything the program knows, and the details of the selected item.
+// of everything the program knows or, on a key press, the details of the selected item.
 package tui
 
 import (
@@ -12,7 +12,6 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
 	"github.com/anirudh-janga/market-predictions/internal/tree"
@@ -26,10 +25,9 @@ type Model struct {
 	outline outline.Outline
 	tree    tree.Model
 	details viewport.Model
-	reading bool // the arrow keys scroll the details
+	reading bool // the details show instead of the tree
 	asking  question
-	about   string     // the company whose file is asked for
-	offered agents.Run // the command to be confirmed
+	about   string // the company whose file is asked for
 	input   textinput.Model
 	busy    spinner.Model
 	doing   string // what is being waited for; empty if nothing
@@ -44,9 +42,9 @@ type Model struct {
 
 // New returns the interface. Ending the context ends any work that is running. The
 // interval is how often to look for results that agents stored; zero means never.
-func New(ctx context.Context, s Service, l Launcher, every time.Duration) Model {
+func New(ctx context.Context, s Service, every time.Duration) Model {
 	m := Model{
-		jobs: jobs{ctx, s, l}, every: every, details: viewport.New(), input: textinput.New(),
+		jobs: jobs{ctx, s}, every: every, details: viewport.New(), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
 	m.doing = "Opening"
@@ -95,8 +93,6 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 		return m, m.lookLater()
 	case finished:
 		return m.finish(msg)
-	case started:
-		return m.showStarted(msg), nil
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg) // the cursor's blinking

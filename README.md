@@ -4,7 +4,7 @@
 > for financial benefit.** Its forecasts are often wrong, and the evidence behind each
 > model, including the models that failed, is shown next to every number.
 
-A terminal app, command line and MCP server that ask one question about a listed
+A terminal app, with an MCP server for AI agents, that asks one question about a listed
 company: *is it likely to be worth more over the next one, three and five years, and
 how much should anyone believe that answer?*
 
@@ -17,50 +17,42 @@ and game theory, could be shown to predict long-term returns or risk. See
 ## Start
 
     go install github.com/anirudh-janga/market-predictions/cmd/market@latest
-    market follow AAPL --cik 320193
-    market refresh
     market
 
-The last command opens one screen with everything in a tree. To pick companies there instead, open
-**Browse companies**, choose one and press `a`. Volatility, chaos measures and
-simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
+This opens one screen with everything in a tree. To follow a company, open **Browse companies**,
+choose one and press `a`. For any other, press `a` elsewhere and type its ticker and SEC number, such
+as `AAPL 320193`. Then press `u` to download data and make a forecast. Volatility, chaos measures
+and simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first
+use.
 
 AI agents can update the data, run calculations and keep notes through a plugin with skills and
-an MCP server. Inside tmux, press `g` to start Claude Code, OpenCode or Antigravity on a job in
-a new window. See the [user guide](docs/GUIDE.md).
+an MCP server. The [user guide](docs/GUIDE.md#with-an-ai-agent) says how to set it up in Claude
+Code, OpenCode and Antigravity.
 
 [The plan](docs/PLAN.md) lists how it was built, and [AGENTS.md](AGENTS.md) how to change it.
 
-## Commands
+## Keys
 
-| Command | Does |
+You do everything in the interface. There are no other commands to type.
+
+| Key | Does |
 |---|---|
-| `market` | Open the terminal interface. Outside a terminal, such as in a script, show help |
-| `market tui` | Open the terminal interface |
-| `market follow TICKER [--cik NUMBER]` | Follow a company. `--cik` is its SEC number, and may be left out if `MARKETPRED_SEC_CONTACT` is set |
-| `market companies` | List the companies followed |
-| `market refresh` | Download new research data, accounts and prices |
-| `market import-prices TICKER FILE` | Read daily closing prices from a CSV file with the columns `date` and `close` |
-| `market analyse TICKER` | Forecast a followed company. `analyze` works too |
-| `market compare [TICKER...]` | Set companies side by side; all that are followed if none is named |
-| `market evidence` | Show how every model did in testing, failures included |
-| `market review` | Compare past forecasts with what happened |
-| `market calculate SUBJECT [KIND...]` | Run `returns`, `volatility`, `chaos` or `simulation`; all if none is named |
-| `market notes SUBJECT` | List what agents noted |
-| `market mcp` | Serve AI agents over the Model Context Protocol, on standard input and output |
-| `market completion SHELL` | Print a completion script for `bash`, `zsh`, `fish` or `powershell` |
-| `market help [COMMAND]` | Explain a command; the same as `--help` after it |
-
-`SUBJECT` is a followed company's ticker, or `us-market`. Commands that print results print JSON
-with `--json`.
+| `a` | Follow the company selected under **Browse companies**; elsewhere, type which |
+| `u` | Update all data, and keep a forecast of each company that was updated |
+| `i` | Import a file of prices for the selected company |
+| `r` | Run the selected calculation, or everything for a company; on **Companies**, forecast them all |
+| `d` | Show the details of the selected item: a forecast, the evidence, a past forecast or a note |
+| `/` | Find |
+| `q` | Quit |
 
 ## MCP tools
 
-`market mcp` offers these to AI agents:
+Agents do everything through these tools. The plugin starts their server, `market mcp`, for them:
 
 | Tool | Does |
 |---|---|
 | `follow_company` | Start following a US-listed company |
+| `list_companies` | List the companies followed |
 | `refresh_data` | Download new research data, and accounts and prices of every followed company |
 | `import_prices` | Store daily closing prices from CSV text |
 | `import_prices_file` | Store daily closing prices from a CSV file on this computer |

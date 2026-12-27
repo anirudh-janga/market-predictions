@@ -17,6 +17,7 @@ import (
 // Service is what the tools need.
 type Service interface {
 	Follow(ctx context.Context, ticker, cik string) (app.Company, error)
+	Companies(ctx context.Context) ([]app.Company, error)
 	Refresh(ctx context.Context) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Analyse(ctx context.Context, ticker string) (app.Analysis, error)
@@ -59,6 +60,11 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 		Description: "Start following a US-listed company. Needed once before it can be refreshed or analysed.",
 		Annotations: adds(true),
 	}, t.follow)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "list_companies",
+		Description: "List the companies followed, without forecasting them.",
+		Annotations: reads(),
+	}, t.companies)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "refresh_data",
 		Description: "Download new research data, and accounts and prices of every followed company. May take a minute. Sources that failed are named in the result.",
@@ -135,6 +141,15 @@ type followInput struct {
 func (t tools) follow(ctx context.Context, _ *mcp.CallToolRequest, in followInput) (*mcp.CallToolResult, app.Company, error) {
 	c, err := t.service.Follow(ctx, in.Ticker, in.CIK)
 	return nil, c, err
+}
+
+type companiesOutput struct {
+	Companies []app.Company `json:"companies"`
+}
+
+func (t tools) companies(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, companiesOutput, error) {
+	all, err := t.service.Companies(ctx)
+	return nil, companiesOutput{all}, err
 }
 
 type refreshOutput struct {

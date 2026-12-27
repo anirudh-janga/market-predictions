@@ -2,7 +2,6 @@ package tui_test
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,7 +12,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/anirudh-janga/market-predictions/internal/agents"
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/tui"
@@ -29,8 +27,6 @@ type service struct {
 	kept       []string // what forecasts were kept of
 	failure    string
 	sources    []app.Refreshed
-	asked      string // what an agent was prepared for
-	started    int
 }
 
 func newService() *service {
@@ -108,21 +104,6 @@ func (*service) Review(context.Context) (app.Review, error) {
 	return app.Review{Waiting: 3}, nil
 }
 
-func (*service) Options() []agents.Option {
-	return []agents.Option{{Name: "Claude Code"}, {Name: "OpenCode", Missing: "opencode is not installed"}}
-}
-func (s *service) Prepare(agent, skill, ticker string) (agents.Run, error) {
-	s.asked = strings.Join([]string{agent, skill, ticker}, "/")
-	return agents.Run{}, nil
-}
-func (s *service) Start(context.Context, agents.Run) error {
-	s.started++
-	if s.started > 1 {
-		return errors.New("no more windows")
-	}
-	return nil
-}
-
 // screen drives the interface as a terminal would.
 type screen struct {
 	t       *testing.T
@@ -134,7 +115,7 @@ type screen struct {
 func open(t *testing.T) *screen {
 	t.Helper()
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return s
@@ -200,24 +181,43 @@ func TestOpeningTheTreeDownToALeaf(t *testing.T) {
 	s.press("enter")
 	s.shows("✗ BAD · Bad Corp", "● EXM · Example Corp", "$12.50 · neutral", "5 years · -10.0% to +20.0% a year")
 	s.press("/EXM", "enter", "enter", "down", "enter", "down")
-	s.shows("▾ Outlook", "Middle · +0.0%", "↑↓ move")
-	s.press("enter") // a leaf: its details get the arrow keys
-	s.shows("↑↓ scroll")
+	s.shows("▾ Outlook", "↑↓ move")
+	s.press("enter") // a leaf: its details show
+	s.shows("↑↓ scroll", "Middle · +0.0%")
 	s.press("esc", "left", "left")
 	s.shows("▸ Outlook", "↑↓ move")
 }
 
 func TestTheReasonForAMissingForecastIsShown(t *testing.T) {
 	s := open(t)
-	s.press("/bad", "enter")
+	s.press("/bad", "enter", "d")
 	s.shows("No forecast", "no prices")
+}
+
+func TestDetailsReplaceTheTree(t *testing.T) {
+	const inTree, inDetails = "US market", "u updates all data"
+	s := open(t)
+	s.press("/bad", "enter")
+	s.shows(inTree, "d details")
+	if strings.Contains(s.text(), inDetails) {
+		t.Errorf("the details show before d is pressed:\n%s", s.text())
+	}
+	for _, back := range []string{"d", "esc"} {
+		s.press("d")
+		s.shows(inDetails, "d back")
+		if strings.Contains(s.text(), inTree) {
+			t.Errorf("the tree shows beside the details:\n%s", s.text())
+		}
+		s.press(back)
+		s.shows(inTree, "d details")
+	}
 }
 
 func TestFind(t *testing.T) {
 	s := open(t)
-	s.press("/corp", "enter")
+	s.press("/corp", "enter", "d")
 	s.shows("no prices") // the details of BAD
-	s.press("n")
+	s.press("n", "d")
 	s.shows("bearish") // those of EXM
 	s.press("/zebra", "enter")
 	s.shows("Nothing found")
@@ -273,7 +273,7 @@ func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
 	s := open(t)
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks.Inputs = "more" // by an agent, while the user's calculation runs
-	s.press("/average", "enter", "r", "/late", "enter")
+	s.press("/average", "enter", "r", "/late", "enter", "d")
 	s.shows("bearish")
 	if len(s.service.kept) != 0 {
 		t.Errorf("forecasts were kept of %q", s.service.kept)
@@ -304,20 +304,30 @@ func TestImport(t *testing.T) {
 	s.shows("Problem: ", "no such file")
 }
 
+func TestRunAllCompanies(t *testing.T) {
+	s := open(t)
+	s.press("r") // on the list of companies, which is selected first
+	if len(s.service.kept) != 1 || s.service.kept[0] != "BAD EXM" {
+		t.Errorf("forecasts were kept of %q, want both companies", s.service.kept)
+	}
+	s.press("d")
+	s.shows("BAD · no forecast", "no prices", "EXM · $12.50", "chance of a gain")
+}
+
 func TestRunACalculation(t *testing.T) {
 	s := open(t)
-	s.press("r")
+	s.press("/evidence", "enter", "r")
 	s.shows("Choose a company")
 	s.press("/EXM", "enter", "r")
 	s.shows("Problem: all of them failed")
 	s.press("/average", "enter", "r")
 	s.shows("Calculations · 1 of 2")
-	s.press("/average", "enter")
+	s.press("/average", "enter", "d")
 	for range 9 { // the US market has the same calculations
 		if strings.Contains(s.text(), "Trust · describes the past") {
 			return
 		}
-		s.press("n")
+		s.press("n", "d")
 	}
 	s.shows("Trust · describes the past")
 }
@@ -326,7 +336,7 @@ func TestRunACalculation(t *testing.T) {
 func watching(t *testing.T) (s *screen, look func()) {
 	t.Helper()
 	fake := newService()
-	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
+	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok || len(batch) != 3 {
 		t.Fatal("opening does not start a timer")
@@ -344,13 +354,13 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
 	s.service.marks.Any++
 	look()
-	s.press("/rates", "enter")
+	s.press("/rates", "enter", "d")
 	s.shows("Source · https://example.com")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}
 	look()
-	s.press("/late", "enter")
+	s.press("/late", "enter", "d")
 	s.shows("bearish") // it was analysed
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
@@ -359,7 +369,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 
 func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok {
 		t.Fatal("no batch")
@@ -376,7 +386,7 @@ func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 
 func TestOneWorkAtATime(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)} // still opening
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)} // still opening
 	s.press("u")
 	s.shows("Wait until")
 	s.press("a", "qed 42", "enter")
@@ -404,40 +414,6 @@ func TestALongProblem(t *testing.T) {
 	}
 }
 
-func TestStartAnAgent(t *testing.T) {
-	s := open(t)
-	s.press("g", "enter")
-	s.shows("● Claude Code", "○ OpenCode", "opencode is not installed")
-	s.press("/daily", "enter", "r")
-	s.shows("Start in a new tmux window?", "enter confirm")
-	s.press("x", "esc", "r")
-	if s.service.started != 0 {
-		t.Error("an agent started without being confirmed")
-	}
-	s.press("enter")
-	s.shows("Started in the window")
-	if s.service.asked != "Claude Code/daily-refresh/" || s.service.started != 1 {
-		t.Errorf("%d started, for %q", s.service.started, s.service.asked)
-	}
-	s.press("/EXM", "enter", "g", "r")
-	s.shows("Choose an agent and one of its jobs")
-	s.press("enter", "down", "r")
-	s.shows("Choose an agent and one of its jobs")
-	if len(s.service.kept) != 0 {
-		t.Error("r on an agent kept a forecast")
-	}
-	s.press("enter", "down", "r", "enter")
-	s.shows("Problem: no more windows")
-	if want := "Claude Code/analyse-company/EXM"; s.service.asked != want {
-		t.Errorf("prepared %q, want %q", s.service.asked, want)
-	}
-	s.press("n", "/opencode", "enter", "enter", "down", "r")
-	s.shows("opencode is not installed")
-	if s.service.started != 2 {
-		t.Error("an agent that is missing was started")
-	}
-}
-
 func TestQuit(t *testing.T) {
 	s := open(t)
 	s.press("q")
@@ -449,6 +425,14 @@ func TestQuit(t *testing.T) {
 func TestTheScreenIsFilledExactly(t *testing.T) {
 	s := open(t)
 	s.press("enter", "/bad", "enter")
+	fills(s)
+	s.press("d")
+	fills(s)
+}
+
+func fills(s *screen) {
+	t := s.t
+	t.Helper()
 	for _, size := range []tea.WindowSizeMsg{{Width: 160, Height: 50}, {Width: 80, Height: 24}, {Width: 69, Height: 24}, {Width: 40, Height: 20}} {
 		s.send(size)
 		lines := strings.Split(s.text(), "\n")

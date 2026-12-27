@@ -2,8 +2,8 @@
 
 ## What we are building
 
-One Go binary, `market`, with three thin front ends over one service: a Bubble Tea
-terminal app, a CLI with JSON output, and an MCP server over stdio. Two plugins (Claude
+One Go binary, `market`, with two thin front ends over one service: a Bubble Tea
+terminal app for people and an MCP server over stdio for agents. Two plugins (Claude
 Code and Antigravity CLI) register that server and add skills.
 
 For a US-listed company it shows the case for and against, price, a fair-value range, and
@@ -32,8 +32,8 @@ Consequences, stated up front:
 ## Design
 
 ```
-tui   cli   mcpserver          front ends: format and input only
-  \    |    /
+  tui     mcpserver            front ends: format and input only
+     \    /
      app.Service               use cases
   /    |     |      \
 source store evidence  model   sources fetch, store persists, evidence grades
@@ -86,7 +86,7 @@ All are done. Each is one pull request, or a few where it grew. "Done" always in
 | 19 | Prices: Nasdaq adapter and CSV import | Idempotent; split adjustment explicit |
 | 20 | Company analysis: scores, fair value, forecast | Unsupported models contribute nothing |
 | 21 | Service and forecast ledger | Forecasts immutable; scored once after the horizon |
-| 22 | CLI | Every command has `--json`; notice shown |
+| 22 | CLI (removed on 2026-12-27) | Every command has `--json`; notice shown |
 | 23 | MCP server | Tools listed and called in an in-process test |
 | 24 | Terminal app | Keyboard flow tested through `Update`; notice first |
 | 25 | Claude Code and Antigravity plugins | Claude plugin validates; Antigravity format cited |
@@ -95,7 +95,7 @@ All are done. Each is one pull request, or a few where it grew. "Done" always in
 ## Part two: Python calculations, agent tools, one-screen interface
 
 Asked for by the owner on 2026-12-23. All stories are done except 40, which was dropped for the
-reason given below. Story 45 was asked for on 2026-12-25.
+reason given below. Story 46 was asked for on 2026-12-25.
 
 ### Calculations in Python
 
@@ -175,7 +175,10 @@ enter open · a follow · u update · i import · r run · / find · q quit
 - Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
 - The tree is a component of its own that knows nothing about companies.
 
-### Agent runs in tmux
+### Agent runs in tmux (removed)
+
+**Outcome.** Built, then removed on 2026-12-27. Agents and the program exchange data through the
+MCP tools alone, and the user starts the agent. The design was:
 
 The interface can start an AI agent in a new window of the tmux session it runs in. The agent
 follows one of the plugin's skills and stores what it finds through the MCP tools, so the
@@ -213,10 +216,10 @@ interface shows it as soon as it is in the database.
 | 39 | One-screen interface | Tree, details, status line and shortcuts; works at 80 by 24 |
 | 40 | Forecasts through Python (dropped) | Same forecasts as Go to a stated tolerance; model version raised |
 | 41 | Plugin for OpenCode as well | One set of skills for the three agents; each format checked with its own program where available |
-| 42 | tmux launcher | Builds the right command for each agent; tested against a real tmux server |
-| 43 | Starting agents from the interface | Pick agent, job and company; new results appear without a restart |
+| 42 | tmux launcher (removed) | Builds the right command for each agent; tested against a real tmux server |
+| 43 | Starting agents from the interface (removed) | Pick agent, job and company; new results appear without a restart |
 | 44 | Command line and guide | Cover calculations, ingestion and agent runs |
-| 45 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
+| 46 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
 
 ## Not planned
 
