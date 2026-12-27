@@ -46,6 +46,8 @@ trust.
 | `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory |
 
 Dependencies point one way: front ends → app → everything else → domain.
+`golangci-lint` checks this with the rules in [.golangci.yml](.golangci.yml). When you add a
+package, check that they cover it.
 
 ## Design rules
 
