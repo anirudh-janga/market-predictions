@@ -1,5 +1,5 @@
-// Package tui is the terminal user interface, built on Bubble Tea. One screen shows a tree
-// of everything the program knows or, on a key press, the details of the selected item.
+// Package tui is the terminal user interface, built on Bubble Tea. One screen shows the
+// user's stocks and a catalog to add more from or, on a key press, one stock's whole analysis.
 package tui
 
 import (
@@ -30,7 +30,7 @@ type Model struct {
 	about   string // the company whose file is asked for
 	input   textinput.Model
 	busy    spinner.Model
-	doing   string // what is being waited for; empty if nothing
+	work    []task // the first is running, the others wait for it
 	ended   int    // how much work has finished
 	marks   domain.Changes
 	status  string // the last outcome or problem
@@ -40,6 +40,13 @@ type Model struct {
 	height  int
 }
 
+// task is work that runs in the background.
+type task struct {
+	doing    string // tells the user, and tells tasks apart
+	job      tea.Cmd
+	subjects []string // the tickers and so on that it is about
+}
+
 // New returns the interface. Ending the context ends any work that is running. The
 // interval is how often to look for results that agents stored; zero means never.
 func New(ctx context.Context, s Service, every time.Duration) Model {
@@ -47,12 +54,12 @@ func New(ctx context.Context, s Service, every time.Duration) Model {
 		jobs: jobs{ctx, s}, every: every, details: viewport.New(), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
-	m.doing = "Opening"
+	m.work = []task{{doing: "Opening", job: m.jobs.open()}}
 	return m.arrange()
 }
 
 // Init loads what is stored.
-func (m Model) Init() tea.Cmd { return tea.Batch(m.jobs.open(), m.busy.Tick, m.lookLater()) }
+func (m Model) Init() tea.Cmd { return tea.Batch(m.work[0].job, m.busy.Tick, m.lookLater()) }
 
 // lookDue says that it is time to look for new results.
 type lookDue struct{}
@@ -78,7 +85,7 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		return m.press(msg)
 	case spinner.TickMsg:
-		if m.doing == "" {
+		if len(m.work) == 0 {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -99,9 +106,9 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	return m, cmd
 }
 
-// finish shows the outcome of work, and starts what follows from it.
+// finish shows the outcome of work, and starts what follows from it or waits its turn.
 func (m Model) finish(msg finished) (Model, tea.Cmd) {
-	m.doing, m.hint, m.state.Busy = "", "", nil
+	m.work, m.hint = m.work[1:], ""
 	m.ended++
 	if msg.status != "" {
 		m.status = msg.status
@@ -112,15 +119,17 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 	}
 	before := m.marks.Inputs
 	m = m.show(msg.news)
+	if m.ended == 1 { // opened
+		m.tree = m.tree.Reveal(outline.Stock("")).Reveal(m.state.Start())
+	}
 	var preview []string
 	if m.marks.Inputs != before { // by this work, or by an agent meanwhile
 		preview = slices.DeleteFunc(tickers(m.state.Companies), func(t string) bool { return slices.Contains(msg.keep, t) })
 	}
-	about := slices.Concat(msg.keep, preview)
-	if len(about) == 0 {
-		return m, nil
+	if about := slices.Concat(msg.keep, preview); len(about) > 0 {
+		m.work = slices.Concat([]task{{"Predicting", m.jobs.predict(msg.keep, preview), about}}, m.work)
 	}
-	return m.start("Analysing", m.jobs.analyse(msg.keep, preview), about...)
+	return m.next()
 }
 
 // show applies what was read to what is known.
@@ -132,23 +141,38 @@ func (m Model) show(n news) Model {
 }
 
 func (m Model) arrange() Model {
+	m.state.Busy = map[string]bool{}
+	for _, t := range m.work {
+		for _, subject := range t.subjects {
+			m.state.Busy[subject] = true
+		}
+	}
 	m.outline = outline.Build(m.state)
 	m.tree = m.tree.SetNodes(m.outline.Nodes()...)
 	return m.fit()
 }
 
-// start shows that work is running until its outcome arrives. One piece runs at a time;
-// meanwhile the user can look around.
-func (m Model) start(doing string, job tea.Cmd, subjects ...string) (Model, tea.Cmd) {
-	if m.doing != "" {
-		m.hint = "Wait until this has finished"
+// start runs work once all that was asked for before it has finished. Meanwhile the user can
+// look around and ask for more.
+func (m Model) start(t task) (Model, tea.Cmd) {
+	if slices.ContainsFunc(m.work, func(other task) bool { return other.doing == t.doing }) {
+		m.hint = "Already asked for"
 		return m, nil
 	}
-	m.doing, m.state.Busy = doing, map[string]bool{}
-	for _, s := range subjects {
-		m.state.Busy[s] = true
+	m.work = slices.Concat(m.work, []task{t}) // a copy, because earlier models share it
+	if len(m.work) > 1 {
+		return m.arrange(), nil
 	}
-	return m.arrange(), tea.Batch(job, m.busy.Tick)
+	return m.next()
+}
+
+// next runs the first task, if there is one.
+func (m Model) next() (Model, tea.Cmd) {
+	m = m.arrange()
+	if len(m.work) == 0 {
+		return m, nil
+	}
+	return m, tea.Batch(m.work[0].job, m.busy.Tick)
 }
 
 // sel changes the tree, and shows the details of a newly selected item from their start.

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -31,7 +32,7 @@ func (m Model) fit() Model {
 	_, text := m.outline.Detail(m.tree.Selected())
 	m.details.SetWidth(m.width)
 	m.details.SetHeight(rows - 1) // the title takes one
-	m.details.SetContent(ansi.Wrap(text, m.width, ""))
+	m.details.SetContent(indented(text, m.width))
 	return m
 }
 
@@ -96,8 +97,11 @@ func (m Model) wrap(style lipgloss.Style, text string) string {
 
 func (m Model) statusLine() string {
 	var parts []string
-	if m.doing != "" {
-		parts = append(parts, m.busy.View()+m.doing)
+	if len(m.work) > 0 {
+		parts = append(parts, m.busy.View()+m.work[0].doing)
+	}
+	if n := len(m.work) - 1; n > 0 {
+		parts = append(parts, fmt.Sprintf("%d waiting", n))
 	}
 	for _, text := range []string{m.hint, m.status} {
 		if text != "" {
@@ -108,12 +112,37 @@ func (m Model) statusLine() string {
 }
 
 func (m Model) help() string {
+	const stock = " · r analyse · i import prices · x remove"
+	subject, added := m.state.Subject(m.tree.Selected())
+	_, listed := m.state.Candidate(m.tree.Selected())
 	switch {
 	case m.asking != nothing:
 		return "enter confirm · esc back"
+	case m.reading && added:
+		return "↑↓ scroll · esc back" + stock + " · q quit"
 	case m.reading:
-		return "↑↓ scroll · d back · r run · q quit"
+		return "↑↓ scroll · esc back · q quit"
+	case added:
+		return "↑↓ move · enter open " + subject + stock + " · / find · q quit"
+	case listed:
+		return "↑↓ move · enter add and analyse · esc back · / find · q quit"
 	default:
-		return "↑↓ move · enter open · d details · a follow · u update · i import · r run · / find · q quit"
+		return "↑↓ move · enter open · a add by ticker · r analyse all · / find · q quit"
 	}
+}
+
+// indented wraps each line so that what follows stays below its start.
+func indented(text string, width int) string {
+	var out []string
+	for line := range strings.SplitSeq(text, "\n") {
+		rest := strings.TrimLeft(line, " ")
+		indent := line[:len(line)-len(rest)]
+		if len(indent) >= width {
+			indent = ""
+		}
+		for part := range strings.SplitSeq(ansi.Wrap(rest, width-len(indent), ""), "\n") {
+			out = append(out, indent+part)
+		}
+	}
+	return strings.Join(out, "\n")
 }

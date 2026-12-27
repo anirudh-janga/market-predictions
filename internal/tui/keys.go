@@ -6,8 +6,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
-	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
 // question is what the user is typing an answer to.
@@ -33,13 +33,13 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "q":
 		return m, tea.Quit
 	case "a":
-		return m.follow()
-	case "u":
-		return m.start("Updating all data", m.jobs.refresh(), outline.Data)
+		return m.add()
+	case "x":
+		return m.remove()
 	case "i":
 		return m.askForFile()
 	case "r":
-		return m.run()
+		return m.analyse()
 	case "/":
 		return m.ask(whichItem, "Find: ", "value")
 	case "n":
@@ -48,7 +48,27 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	if m.reading {
 		return m.pressReading(key)
 	}
+	if key.String() == "enter" {
+		return m.enter()
+	}
 	return m.pressBrowsing(key), nil
+}
+
+// enter adds the selected company of the catalog, or opens the page of a stock that was
+// added. Elsewhere it opens a branch, or shows the details of a leaf.
+func (m Model) enter() (Model, tea.Cmd) {
+	if _, ok := m.state.Candidate(m.tree.Selected()); !ok {
+		next, isBranch := m.tree.Toggle()
+		m.tree, m.reading = next, !isBranch
+		return m, nil
+	}
+	ticker, added := m.state.Subject(m.tree.Selected())
+	if !added {
+		return m.add()
+	}
+	m = m.sel(m.tree.Reveal(outline.Stock(ticker)))
+	m.reading = true
+	return m, nil
 }
 
 func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
@@ -63,18 +83,15 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 		return m.sel(m.tree.Move(10))
 	case "left", "h", "esc":
 		return m.sel(m.tree.Out())
-	case "d", "tab":
-		m.reading = true
-	case "enter", "right", "l":
-		next, isBranch := m.tree.Toggle()
-		m.tree, m.reading = next, !isBranch
+	case "right", "l":
+		m.tree, _ = m.tree.Toggle()
 	}
 	return m
 }
 
 func (m Model) pressReading(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
-	case "d", "esc", "tab", "left", "h", "enter":
+	case "esc", "left", "h", "enter":
 		m.reading = false
 		return m, nil
 	}
@@ -91,23 +108,37 @@ func (m Model) ask(q question, prompt, example string) (Model, tea.Cmd) {
 	return m, m.input.Focus()
 }
 
-// follow follows the company selected in the list to choose from. Anywhere else it asks which.
-func (m Model) follow() (Model, tea.Cmd) {
+// add adds the company selected in the catalog and analyses it. Anywhere else it asks which.
+func (m Model) add() (Model, tea.Cmd) {
 	c, ok := m.state.Candidate(m.tree.Selected())
 	if !ok {
 		return m.ask(whichCompany, "Ticker and SEC number: ", "AAPL 320193")
 	}
-	if m.state.Follows(c.Ticker) {
-		m.hint = "You already follow " + c.Name
+	if m.state.Has(c.Ticker) {
+		m.hint = "You already added " + c.Name
 		return m, nil
 	}
-	return m.start("Following "+c.Ticker, m.jobs.follow(c.Ticker, c.CIK))
+	return m.addCompany(c.Ticker, c.CIK)
+}
+
+func (m Model) addCompany(ticker, cik string) (Model, tea.Cmd) {
+	return m.start(task{"Adding and analysing " + ticker, m.jobs.add(ticker, cik), []string{ticker}})
+}
+
+func (m Model) remove() (Model, tea.Cmd) {
+	subject, ok := m.state.Subject(m.tree.Selected())
+	if !ok {
+		m.hint = "Choose one of your stocks first"
+		return m, nil
+	}
+	m.reading = false
+	return m.start(task{"Removing " + subject, m.jobs.remove(subject), nil})
 }
 
 func (m Model) askForFile() (Model, tea.Cmd) {
-	subject, ok := outline.Subject(m.tree.Selected())
-	if !ok || subject == outline.Market {
-		m.hint = "Choose a company first"
+	subject, ok := m.state.Subject(m.tree.Selected())
+	if !ok {
+		m.hint = "Choose one of your stocks first"
 		return m, nil
 	}
 	m.about = subject
@@ -132,8 +163,7 @@ func (m Model) stopAsking() Model {
 	return m
 }
 
-// answer acts on what was typed. An answer that cannot be used now stays, to be corrected
-// or tried again.
+// answer acts on what was typed. An answer that cannot be used stays, to be corrected.
 func (m Model) answer(text string) (Model, tea.Cmd) {
 	words := strings.Fields(text)
 	switch {
@@ -141,37 +171,31 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 		return m.stopAsking(), nil
 	case m.asking == whichItem:
 		return m.stopAsking().find(text), nil
-	case m.doing != "":
-		m.hint = "Wait until this has finished"
-		return m, nil
 	case m.asking == whichFile:
-		return m.stopAsking().start("Importing prices", m.jobs.importPrices(m.about, text), m.about)
+		return m.stopAsking().start(task{"Importing prices of " + m.about, m.jobs.importPrices(m.about, text), []string{m.about}})
 	case len(words) > 2:
 		m.hint = "Type a ticker, then the company's SEC number (CIK)"
 		return m, nil
-	default:
-		return m.stopAsking().start("Following "+words[0], m.jobs.follow(words[0], strings.Join(words[1:], "")))
 	}
+	ticker, cik := strings.ToUpper(words[0]), strings.Join(words[1:], "")
+	if c, ok := m.state.Listed(ticker); ok && cik == "" {
+		cik = c.CIK
+	}
+	return m.stopAsking().addCompany(ticker, cik)
 }
 
-// run works out what the selected item is about: one calculation, or all of them, and a new
-// forecast if it is a company. For the list of companies it makes a forecast of each.
-func (m Model) run() (Model, tea.Cmd) {
+// analyse downloads what is new and analyses the selected stock or, elsewhere, all of them.
+func (m Model) analyse() (Model, tea.Cmd) {
 	path := m.tree.Selected()
-	if all := tickers(m.state.Companies); slices.Equal(path, tree.Path{outline.Companies}) && len(all) > 0 {
-		return m.start("Analysing", m.jobs.analyse(all, nil), all...)
+	if subject, ok := m.state.Subject(path); ok {
+		return m.start(task{"Analysing " + subject, m.jobs.analyse(subject), []string{subject}})
 	}
-	subject, ok := outline.Subject(path)
-	if !ok {
-		m.hint = "Choose a company, the US market or one of their calculations first"
+	if c, ok := m.state.Candidate(path); ok {
+		m.hint = "Press enter to add " + c.Name + " first"
 		return m, nil
 	}
-	var kinds []string
-	if kind, ok := outline.Kind(path); ok {
-		kinds = []string{kind}
-	}
-	forecast := len(kinds) == 0 && subject != outline.Market
-	return m.start("Calculating for "+subject, m.jobs.calculate(subject, forecast, kinds...), subject)
+	all := tickers(m.state.Companies)
+	return m.start(task{"Analysing everything", m.jobs.analyseAll(all), slices.Concat(all, []string{outline.Data, app.USMarket})})
 }
 
 func (m Model) find(text string) Model {

@@ -13,11 +13,12 @@ import (
 // State is what is known at a moment. Maps are by subject: a ticker or app.USMarket.
 type State struct {
 	Companies    []app.Company
-	Sectors      []app.Sector // with companies to choose from
+	Sectors      []app.Sector // the catalog
 	Analyses     map[string]app.Analysis
 	Problems     map[string]string // why a company has no analysis
 	Kinds        []app.Kind
 	Calculations map[string][]app.Calculation
+	Failures     map[string][]string // calculations that could not be done last time
 	Notes        map[string][]app.Note
 	Opinions     map[string][]app.Opinion // newest first
 	Evidence     app.Evidence
@@ -29,19 +30,13 @@ type State struct {
 
 // The ids of the top items.
 const (
-	Companies = "companies"
-	Market    = app.USMarket
-	Evidence  = "evidence"
-	Past      = "past"
-	Data      = "data"
+	Stocks  = "stocks"
+	Catalog = "catalog"
+	More    = "more"
 )
 
-// The ids of items inside a company or the market.
-const (
-	Calculations = "calculations"
-	Notes        = "notes"
-	Opinions     = "opinions"
-)
+// Data is the subject of an update of all data.
+const Data = "data"
 
 // Outline is the arranged state.
 type Outline struct{ items []item }
@@ -56,7 +51,7 @@ type item struct {
 
 // Build arranges the state.
 func Build(s State) Outline {
-	items := []item{s.companies(), s.browse(), s.market(), s.evidence(), s.past(), s.data()}
+	items := []item{s.stocks(), s.catalog(), s.more()}
 	if s.Problem != "" {
 		first, _, _ := strings.Cut(s.Problem, "\n")
 		items = append(items, item{id: "problem", title: "Problem", status: tree.Failed, notes: []string{first}, detail: []string{s.Problem}})
@@ -75,8 +70,7 @@ func nodes(items []item) []tree.Node {
 	return out
 }
 
-// Detail returns the title of the item at a path and everything known about it. An item
-// without details of its own lists the items inside it.
+// Detail returns the title of the item at a path and everything known about it.
 func (o Outline) Detail(path tree.Path) (title, text string) {
 	found, items := item{}, o.items
 	for _, id := range path {
@@ -86,16 +80,7 @@ func (o Outline) Detail(path tree.Path) (title, text string) {
 		}
 		found, items = items[i], items[i].children
 	}
-	lines := found.detail
-	if len(lines) == 0 {
-		for _, c := range found.children {
-			lines = append(lines, strings.TrimSpace(c.status.String()+" "+c.title))
-			for _, note := range c.notes {
-				lines = append(lines, "  "+note)
-			}
-		}
-	}
-	return found.title, strings.Join(lines, "\n")
+	return found.title, strings.Join(found.detail, "\n")
 }
 
 // Find returns the next item after a path whose title contains the text, starting again
@@ -130,23 +115,29 @@ func walk(parent tree.Path, items []item, visit func(tree.Path, item)) {
 	}
 }
 
-// Subject returns the company or market that a path is about.
-func Subject(p tree.Path) (string, bool) {
-	switch {
-	case len(p) > 0 && p[0] == Market:
-		return Market, true
-	case len(p) > 1 && p[0] == Companies:
-		return p[1], true
-	default:
-		return "", false
+// Stock returns the path to a stock that was added.
+func Stock(ticker string) tree.Path { return tree.Path{Stocks, ticker} }
+
+// Start returns the path to show first: the user's stocks or, without any, the catalog.
+func (s State) Start() tree.Path {
+	if len(s.Companies) > 0 {
+		return Stock(s.Companies[0].Ticker)
 	}
+	for _, sector := range s.Sectors {
+		for _, g := range sector.Groups {
+			return tree.Path{Catalog, sector.Name, g.Name}
+		}
+	}
+	return tree.Path{Stocks}
 }
 
-// Kind returns the calculation that a path is about, if it is about one.
-func Kind(p tree.Path) (string, bool) {
-	i := slices.Index(p, Calculations)
-	if i < 0 || i+1 >= len(p) {
-		return "", false
+// Subject returns the ticker of the added stock that a path is about, also in the catalog.
+func (s State) Subject(p tree.Path) (string, bool) {
+	if c, ok := s.Candidate(p); ok {
+		return c.Ticker, s.Has(c.Ticker)
 	}
-	return p[i+1], true
+	if len(p) == 2 && p[0] == Stocks {
+		return p[1], true
+	}
+	return "", false
 }
