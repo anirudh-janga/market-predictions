@@ -67,14 +67,7 @@ func (m Model) bottom() string {
 	if len(lines) > maxStatus {
 		lines = append(lines[:maxStatus-1], "… in full under Problem")
 	}
-	switch m.asking {
-	case nothing:
-	case whetherToStart:
-		lines = append(lines, m.wrap(lipgloss.NewStyle(), "Start in a new tmux window? "+m.offered.String()))
-		if needs := m.offered.Needs(); needs != "" {
-			lines = append(lines, m.wrap(lipgloss.NewStyle(), needs))
-		}
-	default:
+	if m.asking != nothing {
 		lines = append(lines, m.input.View())
 	}
 	return strings.Join(lines, "\n") + "\n" + m.legend()
@@ -119,6 +112,6 @@ func (m Model) help() string {
 	case m.reading:
 		return "↑↓ scroll · d back · r run · q quit"
 	default:
-		return "↑↓ move · enter open · d details · a follow · u update · i import · r run · g agents · / find · q quit"
+		return "↑↓ move · enter open · d details · a follow · u update · i import · r run · / find · q quit"
 	}
 }

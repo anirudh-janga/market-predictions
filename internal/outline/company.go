@@ -16,8 +16,30 @@ func (s State) companies() item {
 	}
 	for _, c := range s.Companies {
 		out.children = append(out.children, s.company(c))
+		out.detail = append(out.detail, s.compared(c)...)
+	}
+	if len(s.Companies) > 0 {
+		out.detail = append(out.detail, "The order says nothing about prospects.", "", "r keeps a forecast of every company for review")
 	}
 	return out
+}
+
+// compared returns a company's lines in the comparison of all of them.
+func (s State) compared(c app.Company) []string {
+	a, known := s.Analyses[c.Ticker]
+	if !known {
+		why, _, _ := strings.Cut(s.Problems[c.Ticker], "\n")
+		if why == "" {
+			why = "not analysed yet"
+		}
+		return []string{c.Ticker + " · no forecast", "  " + why, ""}
+	}
+	o := a.Outlooks[len(a.Outlooks)-1]
+	return []string{
+		fmt.Sprintf("%s · $%.2f · lean %+.2f · counting unproven models %+.2f", c.Ticker, a.Price, a.Lean.Supported, a.Lean.Suggested),
+		fmt.Sprintf("  %s · %s to %s a year · middle %s", years(o.Years), present.Percent(o.Low), present.Percent(o.High), present.Percent(o.Return)),
+		fmt.Sprintf("  chance of a gain %s · of beating the market %s", present.Chance(o.Gains), present.Chance(o.BeatsMarket)), "",
+	}
 }
 
 func (s State) company(c app.Company) item {
@@ -40,14 +62,14 @@ func (s State) company(c app.Company) item {
 			fmt.Sprintf("$%.2f · %s · %s", a.Price, lean, present.Dollars(a.MarketValue)),
 			fmt.Sprintf("%d years · %s to %s a year", o.Years, present.Percent(o.Low), present.Percent(o.High)),
 		}
-		out.detail = overview(a)
+		out.detail = append(overview(a), "SEC number · "+c.CIK)
 		out.children = append(out.children, outlook(a), reasons(a), fairValue(a), caveats(a))
 	} else if problem := s.Problems[c.Ticker]; problem != "" {
 		out.notes, out.detail = []string{"no forecast"}, []string{"No forecast", problem, "", "u updates all data · i imports prices from a file"}
 	} else {
 		out.detail = []string{"SEC number · " + c.CIK, "", "Not analysed yet."}
 	}
-	out.children = append(out.children, s.calculations(c.Ticker), s.notes(c.Ticker), s.agents(companySkills()))
+	out.children = append(out.children, s.calculations(c.Ticker), s.notes(c.Ticker))
 	return out
 }
 
