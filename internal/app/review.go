@@ -79,7 +79,7 @@ func (s *Service) analyseNamed(ctx context.Context, name string, b background, k
 
 func (s *Service) basis() string {
 	const chance = "chance of a gain over five years"
-	supported := func(p premium.Premium) bool { return s.supports(p, domain.FiveYears) }
+	supported := func(p premium.Premium) bool { return s.evidence.Supports(p, domain.FiveYears) }
 	if !slices.ContainsFunc(premium.ForCompanies(), supported) {
 		return chance + "; no model has shown skill at picking companies, so this only ranks companies by how steady their shares have been"
 	}

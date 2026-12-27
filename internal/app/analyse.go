@@ -10,18 +10,11 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/model"
+	"github.com/anirudh-janga/market-predictions/internal/forecast"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
-	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
-
-// ModelVersion names the models behind a forecast. Raise it whenever a change would alter
-// a forecast, so that the record can tell them apart.
-const ModelVersion = "1"
-
-const rangeLevel = 0.8
 
 // Analysis is everything the program can say about a company on a day.
 type Analysis struct {
@@ -153,12 +146,11 @@ func (s *Service) analyse(ctx context.Context, t domain.Ticker, b background, ke
 	out.explainMissing(missing)
 	var forecasts []domain.Forecast
 	for _, h := range domain.Horizons() {
-		views := b.views(ranks, h, s.evidence)
-		o, err := company.Forecast(b.markets[h], risk, views)
+		o, err := b.forecaster.Outlook(ranks, risk, h)
 		if err != nil {
 			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 		}
-		f, err := record(t, b.day, snapshot.Quote(), o)
+		f, err := forecast.Record(t, b.day, snapshot.Quote(), o)
 		if err != nil {
 			return Analysis{}, err
 		}
@@ -213,18 +205,6 @@ func (s *Service) look(ctx context.Context, l domain.Listing, b background) (com
 	return company.Look(library, l.CIK(), prices, b.day)
 }
 
-func record(t domain.Ticker, day domain.Date, q domain.Quote, o company.Outlook) (domain.Forecast, error) {
-	level, err := domain.NewProbability(rangeLevel)
-	if err != nil {
-		return domain.Forecast{}, err
-	}
-	i, err := o.Range(level)
-	if err != nil {
-		return domain.Forecast{}, err
-	}
-	return domain.NewForecast(t, day, q, o.Horizon(), ModelVersion, o.Return(), i, o.Gains(), o.BeatsMarket())
-}
-
 func outlook(f domain.Forecast) Outlook {
 	return Outlook{
 		Years: f.Horizon().Years(), Return: f.Return(),
@@ -235,46 +215,30 @@ func outlook(f domain.Forecast) Outlook {
 
 // summarise puts the supported lean into words, and says why when there is none.
 func (s *Service) summarise(supported float64, ranks []company.Rank) string {
-	measured := slices.ContainsFunc(ranks, func(r company.Rank) bool { return s.supports(r.Premium(), domain.Horizons()...) })
-	proven := slices.ContainsFunc(premium.ForCompanies(), func(p premium.Premium) bool { return s.supports(p, domain.Horizons()...) })
+	measured := slices.ContainsFunc(ranks, func(r company.Rank) bool { return s.evidence.Supports(r.Premium(), domain.Horizons()...) })
+	proven := slices.ContainsFunc(premium.ForCompanies(), func(p premium.Premium) bool { return s.evidence.Supports(p, domain.Horizons()...) })
 	switch {
 	case !proven:
 		return "neutral: no model here has shown that it can tell"
 	case !measured:
 		return "neutral: the models with evidence could not be measured for this company"
-	case supported > 0.2:
-		return "bullish"
-	case supported < -0.2:
-		return "bearish"
-	default:
-		return "neutral"
 	}
-}
-
-// supports reports whether evidence supports a premium at any of the horizons.
-func (s *Service) supports(p premium.Premium, horizons ...domain.Horizon) bool {
-	return slices.ContainsFunc(horizons, func(h domain.Horizon) bool {
-		f, _ := s.evidence.Find(p.Model(), h)
-		return f.Grade().Weight() > 0
-	})
+	return map[forecast.Direction]string{
+		forecast.Up: "bullish", forecast.Down: "bearish", forecast.Neither: "neutral",
+	}[forecast.DirectionOf(supported)]
 }
 
 func (s *Service) reasons(ranks []company.Rank, b background) []Reason {
+	sides := map[forecast.Direction]string{forecast.Up: "for", forecast.Down: "against", forecast.Neither: "neutral"}
 	var out []Reason
 	for _, r := range ranks {
-		side := "neutral"
-		if r.Score() > 0.2 {
-			side = "for"
-		} else if r.Score() < -0.2 {
-			side = "against"
-		}
 		reason := Reason{
-			Model: r.Premium().Model(), Finding: r.String(), Side: side, Score: r.Score(), Decile: r.Decile(),
-			Effect: company.NewView(r, b.effects[claim{r.Premium(), domain.OneYear}], evidence.Untested, domain.OneYear).Effect(),
+			Model: r.Premium().Model(), Finding: r.String(), Side: sides[forecast.DirectionOf(r.Score())],
+			Score: r.Score(), Decile: r.Decile(), Effect: b.forecaster.Claimed(r),
 		}
 		for _, h := range domain.Horizons() {
-			f, _ := s.evidence.Find(reason.Model, h)
-			reason.Grades = append(reason.Grades, Grade{h.Years(), f.Grade().Letter(), f.Grade().String()})
+			g := s.evidence.GradeOf(r.Premium(), h)
+			reason.Grades = append(reason.Grades, Grade{h.Years(), g.Letter(), g.String()})
 		}
 		out = append(out, reason)
 	}
@@ -308,27 +272,14 @@ func (a *Analysis) addFairValue(s company.Snapshot, r company.Risk) {
 
 // background is what all companies share on a day.
 type background struct {
-	day     domain.Date
-	shared  []timeline.Series
-	markets map[domain.Horizon]company.Market
-	effects map[claim]float64 // yearly return beyond the market of a portfolio with score +1
-}
-
-// claim is a premium over one horizon.
-type claim struct {
-	premium premium.Premium
-	horizon domain.Horizon
+	day        domain.Date
+	shared     []timeline.Series
+	forecaster forecast.Forecaster
 }
 
 func (s *Service) background(ctx context.Context) (background, error) {
-	b := background{day: s.today(), markets: map[domain.Horizon]company.Market{}, effects: map[claim]float64{}}
-	names := []timeline.Name{series.MarketExcess, series.Bills}
-	for _, p := range premium.ForCompanies() {
-		for percent := 10; percent <= 90; percent += 10 {
-			names = append(names, series.Breakpoint(p, percent))
-		}
-	}
-	for _, name := range names {
+	b := background{day: s.today()}
+	for _, name := range company.SharedSeries() {
 		kept, err := s.store.Series(ctx, name)
 		if errors.Is(err, domain.ErrNotFound) {
 			return background{}, fmt.Errorf("the research data is incomplete, refresh first: %w", err)
@@ -338,64 +289,7 @@ func (s *Service) background(ctx context.Context) (background, error) {
 		}
 		b.shared = append(b.shared, kept)
 	}
-	for _, h := range domain.Horizons() {
-		if err := s.fit(ctx, h, &b); err != nil {
-			return background{}, fmt.Errorf("fit models: %w", err)
-		}
-	}
-	return b, nil
-}
-
-// fit learns the market's past returns and each premium from everything known today.
-func (s *Service) fit(ctx context.Context, h domain.Horizon, b *background) error {
-	market, err := study.Market(ctx, s.store, h)
-	if err != nil {
-		return err
-	}
-	history, err := market.History()
-	if err != nil {
-		return err
-	}
-	if b.markets[h], err = company.NewMarket(h, history.KnownBy(b.day.LastFullMonth()).Outcomes()); err != nil {
-		return err
-	}
-	for _, p := range premium.ForCompanies() {
-		if b.effects[claim{p, h}], err = s.effect(ctx, p, h, b.day); err != nil {
-			return fmt.Errorf("%s: %w", p, err)
-		}
-	}
-	return nil
-}
-
-func (s *Service) effect(ctx context.Context, p premium.Premium, h domain.Horizon, day domain.Date) (float64, error) {
-	deciles, err := study.CrossSection(ctx, s.store, p, h)
-	if err != nil {
-		return 0, err
-	}
-	history, err := deciles.History()
-	if err != nil {
-		return 0, err
-	}
-	m, err := evidence.PremiumModel(p)
-	if err != nil {
-		return 0, err
-	}
-	fitted, err := m.Fit(history.KnownBy(day.LastFullMonth()))
-	if err != nil {
-		return 0, err
-	}
-	top, err := model.NewCase("top", map[model.Feature]float64{study.Score: 1})
-	if err != nil {
-		return 0, err
-	}
-	return fitted.Predict(top)
-}
-
-func (b background) views(ranks []company.Rank, h domain.Horizon, found evidence.Report) []company.View {
-	out := make([]company.View, len(ranks))
-	for i, r := range ranks {
-		f, _ := found.Find(r.Premium().Model(), h) // a missing finding grades as untested
-		out[i] = company.NewView(r, b.effects[claim{r.Premium(), h}], f.Grade(), h)
-	}
-	return out
+	var err error
+	b.forecaster, err = forecast.Learn(ctx, s.store, s.evidence, b.day)
+	return b, err
 }
