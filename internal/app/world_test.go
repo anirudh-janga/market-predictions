@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -66,11 +67,11 @@ func fillWithResearch(db *store.Store) error {
 		series.Bills:        constant(0.003),
 		series.MarketExcess: noise(0.005, 0.04),
 	}
-	for _, sort := range []string{"value", "profitability", "investment", "momentum"} {
+	for _, p := range premium.ForCompanies() {
 		for d := 1; d <= 10; d++ {
-			all[series.Decile(sort, d)] = noise(0.008+0.001*float64(d), 0.02)
+			all[series.Decile(p, d)] = noise(0.008+0.001*float64(d), 0.02)
 			if d < 10 {
-				all[series.Breakpoint(sort, 10*d)] = constant(float64(d) * map[bool]float64{true: 0.1, false: 10}[sort == "value"])
+				all[series.Breakpoint(p, 10*d)] = constant(float64(d) * map[bool]float64{true: 0.1, false: 10}[p == premium.Value])
 			}
 		}
 	}

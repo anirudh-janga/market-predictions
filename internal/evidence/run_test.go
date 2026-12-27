@@ -10,6 +10,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -71,13 +72,13 @@ func world(t *testing.T, valuePremium float64) fake {
 			f.add(t, series.Factor(region, factor), abroad, last, noise(mean, 0.03))
 		}
 	}
-	for _, sort := range series.Sorts() {
+	for _, p := range premium.All() {
 		for d := 1; d <= 10; d++ {
 			mean := 0.008
-			if sort == "value" {
+			if p == premium.Value {
 				mean += valuePremium * (2*float64(d-1)/9 - 1)
 			}
-			f.add(t, series.Decile(sort, d), first, last, noise(mean, 0.02))
+			f.add(t, series.Decile(p, d), first, last, noise(mean, 0.02))
 		}
 	}
 	return f

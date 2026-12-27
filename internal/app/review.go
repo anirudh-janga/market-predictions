@@ -11,6 +11,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 )
 
 // Comparison sets followed companies side by side.
@@ -78,8 +79,8 @@ func (s *Service) analyseNamed(ctx context.Context, name string, b background, k
 
 func (s *Service) basis() string {
 	const chance = "chance of a gain over five years"
-	supported := func(sort string) bool { return s.supports(sort, domain.FiveYears) }
-	if !slices.ContainsFunc(rankedSorts(), supported) {
+	supported := func(p premium.Premium) bool { return s.supports(p, domain.FiveYears) }
+	if !slices.ContainsFunc(premium.ForCompanies(), supported) {
 		return chance + "; no model has shown skill at picking companies, so this only ranks companies by how steady their shares have been"
 	}
 	return chance

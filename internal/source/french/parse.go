@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 )
 
@@ -80,7 +81,7 @@ func parseReturns(cells []string) (map[int]float64, error) {
 	return out, nil
 }
 
-func parseDeciles(lines []string, sort string) (Observations, error) {
+func parseDeciles(lines []string, p premium.Premium) (Observations, error) {
 	t, err := parseTable(lines)
 	if err != nil {
 		return nil, err
@@ -99,7 +100,7 @@ func parseDeciles(lines []string, sort string) (Observations, error) {
 			if i < first {
 				continue
 			}
-			if err := out.observe(series.Decile(sort, i-first+1), r.month, x); err != nil {
+			if err := out.observe(series.Decile(p, i-first+1), r.month, x); err != nil {
 				return nil, err
 			}
 		}
@@ -143,7 +144,7 @@ func factorName(column string) string {
 
 // parseBreakpoints reads rows of a date, firm counts, and the 5th to 100th percentiles.
 // Yearly rows describe the sort made at the end of June.
-func parseBreakpoints(lines []string, sort string, counts int) (Observations, error) {
+func parseBreakpoints(lines []string, p premium.Premium, counts int) (Observations, error) {
 	out := Observations{}
 	for _, line := range lines {
 		c := cells(strings.TrimRight(line, ", \r"))
@@ -161,7 +162,7 @@ func parseBreakpoints(lines []string, sort string, counts int) (Observations, er
 			if err != nil {
 				return nil, fmt.Errorf("%s: breakpoint %q: %w", m, s, err)
 			}
-			if err := out.observe(series.Breakpoint(sort, 5*(i+1)), m, x); err != nil {
+			if err := out.observe(series.Breakpoint(p, 5*(i+1)), m, x); err != nil {
 				return nil, err
 			}
 		}

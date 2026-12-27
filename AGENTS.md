@@ -25,6 +25,7 @@ trust.
 | `cmd/study` | Developer tool that runs the registered studies |
 | `internal/domain` | Validated value types. Imports nothing from this module |
 | `internal/timeline` | Series that can only be read as of a date |
+| `internal/premium` | The table of premiums under study, as registered |
 | `internal/series` | Names of the stored series. Sources write under them, others read by them |
 | `internal/source/...` | One package per data publisher |
 | `internal/catalogue` | List of well-known companies to choose from, shipped with the program |

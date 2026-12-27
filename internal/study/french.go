@@ -9,6 +9,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/game"
 	"github.com/anirudh-janga/market-predictions/internal/model"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -24,23 +25,6 @@ const (
 
 	ExpectedVolatility model.Feature = "expected-log-volatility" // from a model of changing volatility
 )
-
-const numDeciles = 10
-
-// DecileScore places a decile evenly between -1 and +1. Sorts expected to reward low
-// values are turned round, so that +1 is always the end expected to win.
-func DecileScore(sort string, decile int) float64 {
-	z := 2*float64(decile-1)/(numDeciles-1) - 1
-	if RewardsLow(sort) {
-		return -z
-	}
-	return z
-}
-
-// RewardsLow reports whether the registered claim is that low values of a sort win.
-func RewardsLow(sort string) bool {
-	return sort == "investment" || sort == "variance" || sort == "beta"
-}
 
 // MarketSeries names the series that MarketReturns reads.
 func MarketSeries() []timeline.Name {
@@ -60,21 +44,21 @@ func MarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64,
 	return excess, true
 }
 
-// CrossSection asks how much each decile of a sort returns beyond the US market.
-func CrossSection(ctx context.Context, src Source, sort string, h domain.Horizon) (Study, error) {
+// CrossSection asks how much each decile of a premium returns beyond the US market.
+func CrossSection(ctx context.Context, src Source, p premium.Premium, h domain.Horizon) (Study, error) {
 	names := MarketSeries()
-	for d := 1; d <= numDeciles; d++ {
-		names = append(names, series.Decile(sort, d))
+	for d := 1; d <= premium.Deciles; d++ {
+		names = append(names, series.Decile(p, d))
 	}
 	lib, first, last, err := load(ctx, src, names...)
 	if err != nil {
-		return Study{}, fmt.Errorf("%s study: %w", sort, err)
+		return Study{}, fmt.Errorf("%s study: %w", p, err)
 	}
-	cases := make([]model.Case, numDeciles)
+	cases := make([]model.Case, premium.Deciles)
 	for i := range cases {
-		c, err := model.NewCase(string(names[2+i]), map[model.Feature]float64{Score: DecileScore(sort, i+1)})
+		c, err := model.NewCase(string(names[2+i]), map[model.Feature]float64{Score: p.Score(i + 1)})
 		if err != nil {
-			return Study{}, fmt.Errorf("%s study: %w", sort, err)
+			return Study{}, fmt.Errorf("%s study: %w", p, err)
 		}
 		cases[i] = c
 	}

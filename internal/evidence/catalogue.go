@@ -5,6 +5,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/model"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 )
 
@@ -25,39 +26,28 @@ type trial struct {
 	combine  bool // also test the combinations of these models and the baseline
 }
 
-// sortNames maps each sort of US companies to the registered name of its model.
-func sortNames() map[string]string {
-	return map[string]string{
-		"value": "value", "profitability": "profitability", "investment": "investment",
-		"momentum": "momentum", "variance": "low-volatility", "beta": "low-beta",
-	}
-}
-
-// PremiumName returns the registered name of the model for a sort.
-func PremiumName(sort string) string { return sortNames()[sort] }
-
-// PremiumModel returns the registered model for a sort: excess return in proportion to
+// PremiumModel returns the registered model for a premium: excess return in proportion to
 // the decile's score.
-func PremiumModel(sort string) (model.Model, error) {
-	return model.TunedTilt(model.NewTilt(sortNames()[sort], model.Zero{}, study.Score, model.Positive))
+func PremiumModel(p premium.Premium) (model.Model, error) {
+	return model.TunedTilt(model.NewTilt(p.Model(), model.Zero{}, study.Score, model.Positive))
 }
 
 // trials lists every registered hypothesis.
-func trials(sorts []string) ([]trial, error) {
+func trials() ([]trial, error) {
 	market, err := marketModels()
 	if err != nil {
 		return nil, err
 	}
 	out := []trial{{study: StudyMarket, build: study.Market, baseline: model.Mean{}, models: market, combine: true}}
-	for _, sort := range sorts {
-		premium, err := PremiumModel(sort)
+	for _, p := range premium.All() {
+		excess, err := PremiumModel(p)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, trial{
-			study: StudyCrossSection, baseline: model.Zero{}, models: []model.Model{premium},
+			study: StudyCrossSection, baseline: model.Zero{}, models: []model.Model{excess},
 			build: func(ctx context.Context, src study.Source, h domain.Horizon) (study.Study, error) {
-				return study.CrossSection(ctx, src, sort, h)
+				return study.CrossSection(ctx, src, p, h)
 			},
 		})
 	}

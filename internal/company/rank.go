@@ -3,19 +3,24 @@ package company
 import (
 	"fmt"
 
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
-	"github.com/anirudh-janga/market-predictions/internal/study"
 )
 
 // Rank is where a company stands among NYSE companies on one characteristic.
 type Rank struct {
-	sort   string
+	of     characteristic
 	value  float64
 	decile int
 }
 
-// Sort returns the name of the characteristic.
-func (r Rank) Sort() string { return r.sort }
+// Premium returns the premium that the characteristic is claimed to earn.
+func (r Rank) Premium() premium.Premium { return r.of.premium }
+
+// String puts the rank into words.
+func (r Rank) String() string {
+	return fmt.Sprintf(r.of.words+"; tenth %d of 10 among US companies", r.value, r.decile)
+}
 
 // Value returns the characteristic itself: a ratio for value, percent for the others.
 func (r Rank) Value() float64 { return r.value }
@@ -25,14 +30,15 @@ func (r Rank) Decile() int { return r.decile }
 
 // Score returns the rank from -1 to +1, where +1 is the end that the studied claim expects
 // to do best.
-func (r Rank) Score() float64 { return study.DecileScore(r.sort, r.decile) }
+func (r Rank) Score() float64 { return r.of.premium.Score(r.decile) }
 
 // characteristic measures a company in the units of the published breakpoints. The
 // definitions follow Fama and French as closely as public accounts allow.
 type characteristic struct {
-	sort      string
+	premium   premium.Premium
 	maxMonths int // how old the ranking of all companies may be
 	measure   func(Snapshot) (float64, error)
+	words     string // with a place for the measure
 }
 
 // The library ranks momentum every month and the other characteristics every June, and
@@ -44,10 +50,10 @@ const (
 
 func characteristics() []characteristic {
 	return []characteristic{
-		{"value", yearlyRanking, Snapshot.bookToMarket},
-		{"profitability", yearlyRanking, Snapshot.operatingProfitability},
-		{"investment", yearlyRanking, Snapshot.assetGrowth},
-		{"momentum", monthlyRanking, Snapshot.momentum},
+		{premium.Value, yearlyRanking, Snapshot.bookToMarket, "book value is %.2f times the market value"},
+		{premium.Profitability, yearlyRanking, Snapshot.operatingProfitability, "operating profit is %.0f%% of book value"},
+		{premium.Investment, yearlyRanking, Snapshot.assetGrowth, "total assets changed by %.0f%% in a year"},
+		{premium.Momentum, monthlyRanking, Snapshot.momentum, "the price changed by %.0f%% in the year to last month"},
 	}
 }
 
@@ -58,7 +64,7 @@ func (s Snapshot) Ranks() (ranks []Rank, missing map[string]error) {
 	for _, c := range characteristics() {
 		r, err := s.rank(c)
 		if err != nil {
-			missing[c.sort] = err
+			missing[c.premium.String()] = err
 			continue
 		}
 		ranks = append(ranks, r)
@@ -71,7 +77,7 @@ func (s Snapshot) rank(c characteristic) (Rank, error) {
 	if err != nil {
 		return Rank{}, err
 	}
-	month, _, ok := s.reader.Latest(series.Breakpoint(c.sort, 10))
+	month, _, ok := s.reader.Latest(series.Breakpoint(c.premium, 10))
 	if !ok {
 		return Rank{}, fmt.Errorf("the ranking of US companies has not been downloaded")
 	}
@@ -80,7 +86,7 @@ func (s Snapshot) rank(c characteristic) (Rank, error) {
 	}
 	decile := 1
 	for percent := 10; percent <= 90; percent += 10 {
-		limit, ok := s.reader.At(series.Breakpoint(c.sort, percent), month)
+		limit, ok := s.reader.At(series.Breakpoint(c.premium, percent), month)
 		if !ok {
 			return Rank{}, fmt.Errorf("the ranking of US companies for %s is incomplete", month)
 		}
@@ -88,7 +94,7 @@ func (s Snapshot) rank(c characteristic) (Rank, error) {
 			decile++
 		}
 	}
-	return Rank{c.sort, x, decile}, nil
+	return Rank{c, x, decile}, nil
 }
 
 func (s Snapshot) bookToMarket() (float64, error) {

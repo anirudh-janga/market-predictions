@@ -11,6 +11,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/model"
+	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
@@ -73,7 +74,7 @@ func world(t *testing.T, changed int) fake {
 		f.add(t, series.Factor("us", factor), 0, draw(0, 0.005, 0.05))
 	}
 	for d := 1; d <= 10; d++ {
-		f.add(t, series.Decile("value", d), 0, draw(0, 0.01, 0.1))
+		f.add(t, series.Decile(premium.Value, d), 0, draw(0, 0.01, 0.1))
 	}
 	return f
 }
@@ -89,7 +90,7 @@ func studies(t *testing.T, src study.Source) map[string]study.Study {
 	}
 	market, err := study.Market(ctx, src, domain.OneYear)
 	add("market", market, err)
-	cross, err := study.CrossSection(ctx, src, "value", domain.OneYear)
+	cross, err := study.CrossSection(ctx, src, premium.Value, domain.OneYear)
 	add("cross-section", cross, err)
 	crowding, err := study.Crowding(ctx, src, domain.OneYear)
 	add("crowding", crowding, err)
@@ -197,19 +198,13 @@ func TestCrossSectionMeasuresExcessOverTheMarket(t *testing.T) {
 	f.add(t, series.MarketExcess, 0, func(int) float64 { return 0.004 })
 	f.add(t, series.Bills, 0, func(int) float64 { return 0.001 })
 	for d := 1; d <= 10; d++ {
-		f.add(t, series.Decile("value", d), 0, func(int) float64 { return 0.01 })
+		f.add(t, series.Decile(premium.Value, d), 0, func(int) float64 { return 0.01 })
 	}
-	s, err := study.CrossSection(context.Background(), f, "value", domain.ThreeYears)
+	s, err := study.CrossSection(context.Background(), f, premium.Value, domain.ThreeYears)
 	if err != nil {
 		t.Fatal(err)
 	}
 	near(t, "excess return", settled(t, s, start.Add(300)), 12*(math.Log(1.01)-math.Log(1.005)))
-}
-
-func TestDecileScorePointsAtTheExpectedWinner(t *testing.T) {
-	near(t, "high value", study.DecileScore("value", 10), 1)
-	near(t, "low value", study.DecileScore("value", 1), -1)
-	near(t, "low investment", study.DecileScore("investment", 1), 1)
 }
 
 // Returns that alternate between +a and -b have a known spread, and one that differs from
