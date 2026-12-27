@@ -1,6 +1,7 @@
 version: "2"
 linters:
   enable:
+    - depguard
     - errorlint
     - gocritic
     - misspell
@@ -9,6 +10,115 @@ linters:
     - unconvert
     - unparam
   settings:
+    # The layout in AGENTS.md. Tests may connect any packages.
+    depguard:
+      rules:
+        # Packages that everything else may build on.
+        base:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "**/internal/domain/**"
+            - "**/internal/stats/**"
+            - "**/internal/chaos/**"
+            - "**/internal/tree/**"
+            - "**/internal/present/**"
+            - "**/internal/unpack/**"
+          deny:
+            - pkg: github.com/anirudh-janga/market-predictions/
+              desc: this package imports nothing from this module
+        # Which publisher stands behind a series is known only where sources are called.
+        sources:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/app/**"
+            - "!**/internal/research/**"
+            - "!**/internal/source/**"
+          deny:
+            - pkg: github.com/anirudh-janga/market-predictions/internal/source
+              desc: read stored series by the names in internal/series
+        # No other package sees SQL.
+        database:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/internal/store/**"
+          deny:
+            - pkg: database/sql
+              desc: only internal/store sees SQL
+            - pkg: modernc.org/sqlite
+              desc: only internal/store sees SQL
+        # Others declare the interface they need, and cmd connects it.
+        store:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/store/**"
+          deny:
+            - pkg: github.com/anirudh-janga/market-predictions/internal/store
+              desc: declare the methods you need as an interface
+        # Everything else works on data it is given.
+        network:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/research/**"
+            - "!**/internal/source/**"
+          deny:
+            - pkg: net/http
+              desc: only sources reach the network
+        # Front ends show what the service returns.
+        front-ends:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "**/internal/tui/**"
+            - "**/internal/mcpserver/**"
+            - "**/internal/outline/**"
+          allow:
+            - github.com/anirudh-janga/market-predictions/internal/app
+            - github.com/anirudh-janga/market-predictions/internal/compute
+            - github.com/anirudh-janga/market-predictions/internal/domain
+            - github.com/anirudh-janga/market-predictions/internal/outline
+            - github.com/anirudh-janga/market-predictions/internal/present
+            - github.com/anirudh-janga/market-predictions/internal/tree
+          deny:
+            - pkg: github.com/anirudh-janga/market-predictions/internal
+              desc: front ends hold no business logic; ask internal/app
+        # Dependencies point from front ends to app to everything else.
+        service:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/app/**"
+            - "!**/internal/research/**"
+            - "!**/internal/tui/**"
+            - "!**/internal/mcpserver/**"
+            - "!**/internal/outline/**"
+          deny:
+            - pkg: github.com/anirudh-janga/market-predictions/internal/app
+              desc: inner packages do not know the service
+        # Nothing but the program itself starts a front end.
+        top:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/tui/**"
+            - "!**/internal/mcpserver/**"
+            - "!**/internal/outline/**"
+          deny:
+            - pkg: github.com/anirudh-janga/market-predictions/internal/tui
+              desc: only cmd starts a front end
+            - pkg: github.com/anirudh-janga/market-predictions/internal/mcpserver
+              desc: only cmd starts a front end
+            - pkg: github.com/anirudh-janga/market-predictions/internal/outline
+              desc: only cmd starts a front end
     nestif:
       min-complexity: 5
     revive:
