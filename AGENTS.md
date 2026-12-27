@@ -42,6 +42,69 @@ trust.
 
 Dependencies point one way: front ends → app → everything else → domain.
 
+## Design rules
+
+These are for new code and for code you are reworking. Do not rewrite other code to fit them
+in the same pull request.
+
+### One responsibility
+
+- A package, type or function has one reason to change. Say what it does in one sentence
+  without "and"; if you cannot, split it. For a package, that sentence is its comment and
+  its row in the table above.
+- A use case in `app` loads, calls the package that knows the rule, and stores. Formulas,
+  thresholds and model choices belong to the package that owns the idea, where they can be
+  tested without a store.
+- Separate deciding from doing: a function either does I/O or works something out.
+- When some methods of a type use only some of its fields, they are a type of their own.
+
+### Data structures
+
+- Choose the data structure before writing the logic. Prefer the one that leaves the fewest
+  cases to handle.
+- Describe a fixed set of things, such as calculations or premiums, in **one table**: a slice
+  of structs in which a row holds everything known about one of them. Adding one means adding
+  a row. No `switch` on its name elsewhere, and no second list to keep in step.
+- Give names and ids a type of their own. A bare `string` must not decide behaviour.
+- Keep each fact once and calculate what follows from it.
+- Use a slice when order matters and a map only to look things up. Never let the order of a
+  map reach a result.
+- Structs with exported fields and `json` tags are only for what enters or leaves the
+  program, the worker included. Fill them in once and base no rule on them. The saved evidence
+  report is the one exception.
+
+### Hiding implementation behind an API
+
+- Export only what another package uses today.
+- A caller must not be able to tell which publisher, file format, database or process is
+  behind a package. Test for it: could you replace that without editing a caller?
+- Only `cmd` and `app` import `internal/source/...`. `study`, `evidence` and `company` still
+  do, for the names of series; do not add to that.
+- Turn text into `domain` types at the edge, in `app` or a source. Inner packages accept and
+  return `domain` types or their own.
+- Errors are part of the API. Translate an error of a lower package if callers would
+  otherwise need to know that package.
+- A layer must hide something. Remove one that only passes calls on.
+
+### Patterns
+
+Use the pattern that is already here before bringing in another.
+
+| Need | Pattern | Example |
+|---|---|---|
+| Reach something outside the program | Adapter behind the consumer's interface | `quotes.Nasdaq` behind `app.Exchange` |
+| Swap one method for another | Strategy | `model.Model`, `backtest.Weigher` |
+| Add behaviour to any of those | A wrapper with the same interface | `model.Tuned` |
+| Choose from a fixed set | Table of rows | `characteristics` in `company` |
+| Limit what a caller can see | A read-only view | `timeline.Reader` |
+| Keep and find values | Repository that speaks `domain` | `store.Store` |
+| Show state | State, to a pure function, to output | `outline.Build` |
+| Connect the parts | Constructor arguments, in `cmd` only | `newService` in `cmd/market` |
+
+- Bring in a pattern or an interface when a second case or a test needs it, not before.
+- In Go, do not use singletons, `init` functions, registries that packages add themselves
+  to, or packages named `util`, `common` or `helpers`.
+
 ## Go rules
 
 - **Make invalid states unrepresentable.** Structs have unexported fields and a
