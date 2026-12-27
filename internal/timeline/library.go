@@ -7,11 +7,11 @@ import (
 )
 
 // Library is a set of series that, like a Series, can only be read as of a date.
-type Library struct{ series map[string]Series }
+type Library struct{ series map[Name]Series }
 
 // NewLibrary collects series under their names.
 func NewLibrary(series ...Series) (Library, error) {
-	l := Library{make(map[string]Series, len(series))}
+	l := Library{make(map[Name]Series, len(series))}
 	for _, s := range series {
 		if _, exists := l.series[s.name]; exists {
 			return Library{}, fmt.Errorf("series %s was given twice", s.name)
@@ -31,7 +31,7 @@ type Reader struct {
 }
 
 // At returns the value of a series for a month, if the series exists and it was public.
-func (r Reader) At(name string, m domain.Month) (float64, bool) {
+func (r Reader) At(name Name, m domain.Month) (float64, bool) {
 	s, ok := r.library.series[name]
 	if !ok {
 		return 0, false
@@ -41,7 +41,7 @@ func (r Reader) At(name string, m domain.Month) (float64, bool) {
 
 // Window returns the n values of a series ending at last, oldest first, if all were
 // public.
-func (r Reader) Window(name string, last domain.Month, n int) ([]float64, bool) {
+func (r Reader) Window(name Name, last domain.Month, n int) ([]float64, bool) {
 	s, ok := r.library.series[name]
 	if !ok {
 		return nil, false
@@ -50,7 +50,7 @@ func (r Reader) Window(name string, last domain.Month, n int) ([]float64, bool) 
 }
 
 // Latest returns the most recent month of a series that was public, and its value.
-func (r Reader) Latest(name string) (domain.Month, float64, bool) {
+func (r Reader) Latest(name Name) (domain.Month, float64, bool) {
 	s, ok := r.library.series[name]
 	if !ok {
 		return domain.Month{}, 0, false

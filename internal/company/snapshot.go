@@ -7,7 +7,7 @@ import (
 	"sort"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
@@ -45,10 +45,10 @@ func Look(library timeline.Library, cik domain.CIK, quotes []domain.Quote, day d
 		return Snapshot{}, fmt.Errorf("there is no price from the %d days before %s", maxPriceDays, day)
 	}
 	var err error
-	if s.year, s.equity, err = s.recent(sec.Equity, maxAccountMonths); err != nil {
+	if s.year, s.equity, err = s.recent(series.Equity, maxAccountMonths); err != nil {
 		return Snapshot{}, err
 	}
-	if _, s.shares, err = s.recent(sec.Shares, maxShareMonths); err != nil {
+	if _, s.shares, err = s.recent(series.Shares, maxShareMonths); err != nil {
 		return Snapshot{}, err
 	}
 	if s.equity/s.MarketValue() > maxBookToMarket {
@@ -58,8 +58,8 @@ func Look(library timeline.Library, cik domain.CIK, quotes []domain.Quote, day d
 	return s, nil
 }
 
-func (s Snapshot) recent(i sec.Item, maxMonths int) (domain.Month, float64, error) {
-	m, x, ok := s.reader.Latest(sec.SeriesName(s.cik, i))
+func (s Snapshot) recent(i series.Item, maxMonths int) (domain.Month, float64, error) {
+	m, x, ok := s.reader.Latest(series.Account(s.cik, i))
 	if !ok {
 		return m, 0, fmt.Errorf("the company has not reported its %s", i)
 	}
@@ -96,15 +96,15 @@ func (s Snapshot) MarketValue() float64 { return s.Price().USD() * s.shares }
 func (s Snapshot) YearEnd() domain.Month { return s.year }
 
 // annual returns an item of the business year that ended yearsAgo years before the last.
-func (s Snapshot) annual(i sec.Item, yearsAgo int) (float64, bool) {
+func (s Snapshot) annual(i series.Item, yearsAgo int) (float64, bool) {
 	return annualAt(s.reader, s.cik, i, s.year.Add(-12*yearsAgo))
 }
 
 // annualAt allows a year to end a month early or late: many companies end theirs on a
 // weekday near the end of a month.
-func annualAt(r timeline.Reader, cik domain.CIK, i sec.Item, year domain.Month) (float64, bool) {
+func annualAt(r timeline.Reader, cik domain.CIK, i series.Item, year domain.Month) (float64, bool) {
 	for _, shift := range []int{0, -1, 1} {
-		if x, ok := r.At(sec.SeriesName(cik, i), year.Add(shift)); ok {
+		if x, ok := r.At(series.Account(cik, i), year.Add(shift)); ok {
 			return x, true
 		}
 	}

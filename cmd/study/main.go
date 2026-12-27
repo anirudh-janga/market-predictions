@@ -23,6 +23,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/research"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/store"
@@ -65,7 +66,7 @@ func run() error {
 
 func refresh(ctx context.Context, db *store.Store) error {
 	client := &http.Client{Timeout: time.Minute}
-	done, err := app.RefreshSeries(ctx, db, domain.DateOf(time.Now()), app.ResearchData(client, french.DefaultURL, shiller.DefaultURL))
+	done, err := app.RefreshSeries(ctx, db, domain.DateOf(time.Now()), research.Datasets(client, french.DefaultURL, shiller.DefaultURL))
 	for _, r := range done {
 		fmt.Printf("%-32s %6d new  %s\n", r.Dataset, r.Added, r.Error)
 	}

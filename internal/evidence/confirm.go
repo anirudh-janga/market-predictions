@@ -8,7 +8,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/backtest"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -27,7 +27,7 @@ func Confirm(ctx context.Context, src study.Source, development Report) (Report,
 			return Report{}, fmt.Errorf("the holdout of %s was already run", f.Model)
 		}
 	}
-	all, err := trials(french.Sorts())
+	all, err := trials(series.Sorts())
 	if err != nil {
 		return Report{}, err
 	}
@@ -41,7 +41,7 @@ func Confirm(ctx context.Context, src study.Source, development Report) (Report,
 	if err := addPremiumTests(ctx, src, out.Findings); err != nil {
 		return Report{}, err
 	}
-	market, err := src.Series(ctx, french.FactorSeries("us", "mkt-rf"))
+	market, err := src.Series(ctx, series.MarketExcess)
 	if err != nil {
 		return Report{}, err
 	}
@@ -144,10 +144,10 @@ func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) 
 // netExcess returns the monthly return, beyond the market and after costs, of an equal
 // holding of the three deciles expected to do best, over the holdout.
 func (p premium) netExcess(ctx context.Context, src study.Source) ([]float64, error) {
-	names := []string{french.FactorSeries("us", "mkt-rf"), french.FactorSeries("us", "rf")}
+	names := []timeline.Name{series.MarketExcess, series.Bills}
 	for d := 1; d <= 10; d++ {
 		if study.DecileScore(p.sort, d) > 0.5 {
-			names = append(names, french.DecileSeries(p.sort, d))
+			names = append(names, series.Decile(p.sort, d))
 		}
 	}
 	library, last, err := library(ctx, src, names)
@@ -178,9 +178,9 @@ func (p premium) netExcess(ctx context.Context, src study.Source) ([]float64, er
 }
 
 // library loads series and returns the last month that all of them reach.
-func library(ctx context.Context, src study.Source, names []string) (timeline.Library, domain.Month, error) {
+func library(ctx context.Context, src study.Source, names []timeline.Name) (timeline.Library, domain.Month, error) {
 	var last domain.Month
-	series := make([]timeline.Series, len(names))
+	all := make([]timeline.Series, len(names))
 	for i, name := range names {
 		s, err := src.Series(ctx, name)
 		if err != nil {
@@ -189,9 +189,9 @@ func library(ctx context.Context, src study.Source, names []string) (timeline.Li
 		if _, end := s.Span(); i == 0 || end.Sub(last) < 0 {
 			last = end
 		}
-		series[i] = s
+		all[i] = s
 	}
-	l, err := timeline.NewLibrary(series...)
+	l, err := timeline.NewLibrary(all...)
 	return l, last, err
 }
 
@@ -203,8 +203,8 @@ func (p premium) replicate(ctx context.Context, src study.Source) (*Replication,
 	}
 	monthly := map[domain.Month][]float64{}
 	var first, last domain.Month
-	for i, region := range french.Regions() {
-		s, err := src.Series(ctx, french.FactorSeries(region, p.factor))
+	for i, region := range series.Regions() {
+		s, err := src.Series(ctx, series.Factor(region, p.factor))
 		if err != nil {
 			return nil, err
 		}

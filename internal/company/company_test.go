@@ -7,17 +7,16 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 // world is the data about one invented company, open to change by each test.
 type world struct {
-	accounts map[sec.Item]map[domain.Month]float64
+	accounts map[series.Item]map[domain.Month]float64
 	prices   func(domain.Month) float64
 	day      domain.Date
-	market   map[string]map[domain.Month]float64
+	market   map[timeline.Name]map[domain.Month]float64
 	ranked   domain.Month // of the ranking of all companies
 }
 
@@ -28,9 +27,9 @@ func ordinary() world {
 		return map[domain.Month]float64{lastYear: now, lastYear.Add(-12): before}
 	}
 	return world{
-		accounts: map[sec.Item]map[domain.Month]float64{
-			sec.Equity: year(500, 480), sec.Assets: year(1080, 1000), sec.NetIncome: year(60, 55),
-			sec.Operating: year(80, 75), sec.Interest: year(5, 5), sec.Shares: {lastYear.Add(3): 10},
+		accounts: map[series.Item]map[domain.Month]float64{
+			series.Equity: year(500, 480), series.Assets: year(1080, 1000), series.NetIncome: year(60, 55),
+			series.Operating: year(80, 75), series.Interest: year(5, 5), series.Shares: {lastYear.Add(3): 10},
 		},
 		prices: func(m domain.Month) float64 { return 100 + float64(m.Sub(lastYear)) },
 		day:    domain.MonthOf(2026, time.June).End(),
@@ -38,7 +37,7 @@ func ordinary() world {
 	}
 }
 
-func series(t *testing.T, name string, values map[domain.Month]float64, lag int) timeline.Series {
+func monthly(t *testing.T, name timeline.Name, values map[domain.Month]float64, lag int) timeline.Series {
 	t.Helper()
 	var obs []timeline.Observation
 	for m, x := range values {
@@ -70,11 +69,11 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 	var all []timeline.Series
 	for item, values := range w.accounts {
 		if len(values) > 0 {
-			all = append(all, series(t, sec.SeriesName(cik(t), item), values, 2))
+			all = append(all, monthly(t, series.Account(cik(t), item), values, 2))
 		}
 	}
 	for name, values := range w.market {
-		all = append(all, series(t, name, values, 0))
+		all = append(all, monthly(t, name, values, 0))
 	}
 	// A tenth of companies lies below 10, two tenths below 20, and so on; for value the
 	// figures are a hundredth of that.
@@ -84,7 +83,7 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 			if sort == "value" {
 				limit /= 100
 			}
-			all = append(all, series(t, french.BreakpointSeries(sort, percent), map[domain.Month]float64{w.ranked: limit}, 0))
+			all = append(all, monthly(t, series.Breakpoint(sort, percent), map[domain.Month]float64{w.ranked: limit}, 0))
 		}
 	}
 	library, err := timeline.NewLibrary(all...)
@@ -147,8 +146,8 @@ func TestRanks(t *testing.T) {
 
 func TestMissingFiguresAreNamed(t *testing.T) {
 	w := ordinary()
-	delete(w.accounts, sec.Operating)
-	w.accounts[sec.Equity][lastYear] = -20
+	delete(w.accounts, series.Operating)
+	w.accounts[series.Equity][lastYear] = -20
 	ranks, missing := w.mustLook(t).Ranks()
 	if len(ranks) != 2 || missing["value"] == nil || missing["profitability"] == nil {
 		t.Errorf("ranks %v, missing %v", ranks, missing)
@@ -166,10 +165,10 @@ func TestOldRankingsAreNotUsed(t *testing.T) {
 
 func TestUnusableCompaniesAreRefused(t *testing.T) {
 	for name, spoil := range map[string]func(*world){
-		"no accounts":            func(w *world) { delete(w.accounts, sec.Equity) },
-		"old share count":        func(w *world) { w.accounts[sec.Shares] = map[domain.Month]float64{lastYear.Add(-3): 10} },
-		"another class of share": func(w *world) { w.accounts[sec.Shares][lastYear.Add(3)] = 0.01 },
-		"accounts not yet filed": func(w *world) { w.accounts[sec.Equity] = map[domain.Month]float64{w.day.Month(): 500} },
+		"no accounts":            func(w *world) { delete(w.accounts, series.Equity) },
+		"old share count":        func(w *world) { w.accounts[series.Shares] = map[domain.Month]float64{lastYear.Add(-3): 10} },
+		"another class of share": func(w *world) { w.accounts[series.Shares][lastYear.Add(3)] = 0.01 },
+		"accounts not yet filed": func(w *world) { w.accounts[series.Equity] = map[domain.Month]float64{w.day.Month(): 500} },
 		"before any price":       func(w *world) { w.day = domain.MonthOf(2000, time.January).End() },
 	} {
 		w := ordinary()

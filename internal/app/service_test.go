@@ -13,6 +13,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -32,12 +33,12 @@ func (registry) Company(_ context.Context, cik domain.CIK) (sec.Company, error) 
 	return sec.NewCompany(cik, "Example Corp", t), err
 }
 
-func (registry) Accounts(context.Context, domain.CIK) (map[sec.Item][]timeline.Observation, error) {
+func (registry) Accounts(context.Context, domain.CIK) (map[series.Item][]timeline.Observation, error) {
 	yearly := func(x float64) ([]timeline.Observation, error) {
 		return months(lastYear.Add(-120), lastYear, 12, 2, func() float64 { return x })
 	}
-	out := map[sec.Item][]timeline.Observation{}
-	for item, x := range map[sec.Item]float64{sec.Equity: 500, sec.Assets: 1000, sec.NetIncome: 60, sec.Operating: 80} {
+	out := map[series.Item][]timeline.Observation{}
+	for item, x := range map[series.Item]float64{series.Equity: 500, series.Assets: 1000, series.NetIncome: 60, series.Operating: 80} {
 		obs, err := yearly(x)
 		if err != nil {
 			return nil, err
@@ -45,7 +46,7 @@ func (registry) Accounts(context.Context, domain.CIK) (map[sec.Item][]timeline.O
 		out[item] = obs
 	}
 	shares, err := months(lastYear.Add(-120), lastYear.Add(3), 3, 1, func() float64 { return 10 })
-	out[sec.Shares] = shares
+	out[series.Shares] = shares
 	return out, err
 }
 

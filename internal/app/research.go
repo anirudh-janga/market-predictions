@@ -6,42 +6,29 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"net/http"
 	"slices"
 
 	"golang.org/x/sync/errgroup"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 // SeriesStore keeps series of monthly figures.
 type SeriesStore interface {
-	SaveObservations(ctx context.Context, name string, obs []timeline.Observation, retrieved domain.Date) (int, error)
-	Series(ctx context.Context, name string) (timeline.Series, error)
+	SaveObservations(ctx context.Context, name timeline.Name, obs []timeline.Observation, retrieved domain.Date) (int, error)
+	Series(ctx context.Context, name timeline.Name) (timeline.Series, error)
 }
 
 // Dataset is a file of series that can be downloaded.
 type Dataset struct {
 	name  string
-	fetch func(context.Context) (map[string][]timeline.Observation, error)
+	fetch func(context.Context) (map[timeline.Name][]timeline.Observation, error)
 }
 
-// ResearchData lists the files behind the studies, read with the given client from the
-// given addresses.
-func ResearchData(h *http.Client, frenchURL, shillerURL string) []Dataset {
-	client := french.NewClient(h, frenchURL)
-	out := []Dataset{{"Shiller", func(ctx context.Context) (map[string][]timeline.Observation, error) {
-		return shiller.Fetch(ctx, h, shillerURL)
-	}}}
-	for _, d := range french.Datasets() {
-		out = append(out, Dataset{d.Name(), func(ctx context.Context) (map[string][]timeline.Observation, error) {
-			return client.Fetch(ctx, d)
-		}})
-	}
-	return out
+// NewDataset names a file and says how to download it.
+func NewDataset(name string, fetch func(context.Context) (map[timeline.Name][]timeline.Observation, error)) Dataset {
+	return Dataset{name, fetch}
 }
 
 // Refreshed says what a refresh of one dataset did.

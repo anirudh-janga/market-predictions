@@ -112,7 +112,7 @@ func TestSeveralProcessesCanOpenAndWrite(t *testing.T) {
 					return
 				}
 				defer func() { _ = s.Close() }()
-				if _, err := s.SaveObservations(context.Background(), string(rune('a'+i)), observations(t, 1, 2, 3), january.End()); err != nil {
+				if _, err := s.SaveObservations(context.Background(), timeline.Name(rune('a'+i)), observations(t, 1, 2, 3), january.End()); err != nil {
 					t.Error(err)
 				}
 			})

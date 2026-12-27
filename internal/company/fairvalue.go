@@ -7,8 +7,7 @@ import (
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/sec"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 )
 
@@ -43,7 +42,7 @@ func (e Estimate) Price() domain.Price { return e.price }
 // CostOfEquity returns the yearly return investors would ask for the company's market risk:
 // what bills paid over the last year plus beta times the market premium.
 func (s Snapshot) CostOfEquity(r Risk) (float64, error) {
-	name := french.FactorSeries("us", "rf")
+	name := series.Bills
 	last, _, ok := s.reader.Latest(name)
 	bills, okWindow := s.reader.Window(name, last, 12)
 	if !ok || !okWindow {
@@ -80,8 +79,8 @@ func (s Snapshot) FairValues(r Risk) (estimates []Estimate, missing map[string]e
 // residualIncome values a share at its book value plus the profit beyond the cost of equity,
 // which is assumed to fade away (Ohlson, 1995).
 func (s Snapshot) residualIncome(r Risk) (float64, error) {
-	before, okBefore := s.annual(sec.Equity, 1)
-	income, okIncome := s.annual(sec.NetIncome, 0)
+	before, okBefore := s.annual(series.Equity, 1)
+	income, okIncome := s.annual(series.NetIncome, 0)
 	if !okBefore || !okIncome {
 		return 0, fmt.Errorf("two years of accounts are needed")
 	}
@@ -102,7 +101,7 @@ func (s Snapshot) residualIncome(r Risk) (float64, error) {
 // pastMultiple values a share at the company's own middling price-to-earnings ratio of the
 // past five to ten years.
 func (s Snapshot) pastMultiple(Risk) (float64, error) {
-	income, ok := s.annual(sec.NetIncome, 0)
+	income, ok := s.annual(series.NetIncome, 0)
 	if !ok || income <= 0 {
 		return 0, fmt.Errorf("the company made no profit last year")
 	}
@@ -141,8 +140,8 @@ func (s Snapshot) pastMultiples() ([]float64, error) {
 // public at the end of month m.
 func (s Snapshot) filedBy(m domain.Month, adjustment map[domain.Month]float64) (income, shares float64, ok bool) {
 	then := s.reader.Earlier(m.End())
-	year, income, okIncome := then.Latest(sec.SeriesName(s.cik, sec.NetIncome))
-	counted, shares, okShares := then.Latest(sec.SeriesName(s.cik, sec.Shares))
+	year, income, okIncome := then.Latest(series.Account(s.cik, series.NetIncome))
+	counted, shares, okShares := then.Latest(series.Account(s.cik, series.Shares))
 	if !okIncome || !okShares || m.Sub(year) > maxAccountMonths || m.Sub(counted) > maxShareMonths {
 		return 0, 0, false
 	}
@@ -153,7 +152,7 @@ func (s Snapshot) filedBy(m domain.Month, adjustment map[domain.Month]float64) (
 // become. Prices are already restated for splits, but share counts are as filed. It fails
 // when a jump in the count may be shares issued to buy another company.
 func (s Snapshot) splitAdjustments() (map[domain.Month]float64, error) {
-	name := sec.SeriesName(s.cik, sec.Shares)
+	name := series.Account(s.cik, series.Shares)
 	out := map[domain.Month]float64{}
 	factor, later := 1.0, s.shares
 	newest, _, _ := s.reader.Latest(name)
@@ -177,7 +176,7 @@ func (s Snapshot) splitAdjustments() (map[domain.Month]float64, error) {
 // month m. A split leaves it as it was; shares issued to buy a company add to it.
 func (s Snapshot) equitySteady(m domain.Month) bool {
 	const most = 1.4
-	name := sec.SeriesName(s.cik, sec.Equity)
+	name := series.Account(s.cik, series.Equity)
 	find := func(from domain.Month, step int) (float64, bool) {
 		for i := range 12 {
 			if x, ok := s.reader.At(name, from.Add(i*step)); ok {

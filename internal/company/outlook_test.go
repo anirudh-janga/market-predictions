@@ -8,7 +8,8 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/series"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 // risky returns a company whose monthly log price change is beta times the market's plus
@@ -25,8 +26,8 @@ func risky(t *testing.T, beta, own float64) company.Risk {
 		price *= math.Exp(beta*market + own/math.Sqrt(12)*rng.NormFloat64())
 		prices[m] = price
 	}
-	w.market = map[string]map[domain.Month]float64{
-		french.FactorSeries("us", "mkt-rf"): excess, french.FactorSeries("us", "rf"): bills,
+	w.market = map[timeline.Name]map[domain.Month]float64{
+		series.MarketExcess: excess, series.Bills: bills,
 	}
 	w.prices = func(m domain.Month) float64 { return prices[m] }
 	r, err := w.mustLook(t).Risk()

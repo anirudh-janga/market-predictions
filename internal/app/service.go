@@ -11,6 +11,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -45,7 +46,7 @@ type Store interface {
 type Registry interface {
 	Find(ctx context.Context, t domain.Ticker) (domain.CIK, error)
 	Company(ctx context.Context, cik domain.CIK) (sec.Company, error)
-	Accounts(ctx context.Context, cik domain.CIK) (map[sec.Item][]timeline.Observation, error)
+	Accounts(ctx context.Context, cik domain.CIK) (map[series.Item][]timeline.Observation, error)
 }
 
 // Exchange publishes share prices.
@@ -178,7 +179,7 @@ func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 	}
 	datasets := slices.Clone(s.research)
 	for _, l := range listings {
-		datasets = append(datasets, Dataset{accountsOf(l.Ticker()), func(ctx context.Context) (map[string][]timeline.Observation, error) {
+		datasets = append(datasets, Dataset{accountsOf(l.Ticker()), func(ctx context.Context) (map[timeline.Name][]timeline.Observation, error) {
 			return s.accounts(ctx, l.CIK())
 		}})
 	}
@@ -192,15 +193,15 @@ func (s *Service) Refresh(ctx context.Context) ([]Refreshed, error) {
 	return out, errors.Join(allFailed(out), s.remember(ctx, out))
 }
 
-func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[string][]timeline.Observation, error) {
+func (s *Service) accounts(ctx context.Context, cik domain.CIK) (map[timeline.Name][]timeline.Observation, error) {
 	items, err := s.registry.Accounts(ctx, cik)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string][]timeline.Observation{}
+	out := map[timeline.Name][]timeline.Observation{}
 	for _, i := range slices.Sorted(maps.Keys(items)) {
 		if len(items[i]) > 0 {
-			out[sec.SeriesName(cik, i)] = items[i]
+			out[series.Account(cik, i)] = items[i]
 		}
 	}
 	return out, nil

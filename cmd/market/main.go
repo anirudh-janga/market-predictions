@@ -23,6 +23,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/mcpserver"
+	"github.com/anirudh-janga/market-predictions/internal/research"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
@@ -160,6 +161,6 @@ func newService(db *store.Store, worker *compute.Client) (*app.Service, error) {
 		sec.NewClient(client, sec.DefaultDataURL, sec.DefaultListURL, os.Getenv("MARKETPRED_SEC_CONTACT")),
 		quotes.NewNasdaq(client, quotes.DefaultNasdaqURL),
 		app.Worker{Calculator: worker, Version: version},
-		app.ResearchData(client, french.DefaultURL, shiller.DefaultURL),
+		research.Datasets(client, french.DefaultURL, shiller.DefaultURL),
 		found, time.Now), nil
 }

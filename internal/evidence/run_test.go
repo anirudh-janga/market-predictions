@@ -10,14 +10,13 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/source/french"
-	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
-type fake map[string]timeline.Series
+type fake map[timeline.Name]timeline.Series
 
-func (f fake) Series(_ context.Context, name string) (timeline.Series, error) {
+func (f fake) Series(_ context.Context, name timeline.Name) (timeline.Series, error) {
 	s, ok := f[name]
 	if !ok {
 		return timeline.Series{}, fmt.Errorf("no series %s", name)
@@ -25,7 +24,7 @@ func (f fake) Series(_ context.Context, name string) (timeline.Series, error) {
 	return s, nil
 }
 
-func (f fake) add(t *testing.T, name string, first, last domain.Month, value func() float64) {
+func (f fake) add(t *testing.T, name timeline.Name, first, last domain.Month, value func() float64) {
 	t.Helper()
 	var obs []timeline.Observation
 	for m := first; m.Sub(last) <= 0; m = m.Add(1) {
@@ -53,32 +52,32 @@ func world(t *testing.T, valuePremium float64) fake {
 	}
 	f := fake{}
 	price := 100.0
-	f.add(t, shiller.Price, first, last, func() float64 {
+	f.add(t, series.StockPrice, first, last, func() float64 {
 		price *= math.Exp(0.005 + 0.04*rng.NormFloat64())
 		return price
 	})
-	f.add(t, shiller.CPI, first, last, func() float64 { return 10 })
-	f.add(t, shiller.Dividend, first, last, func() float64 { return 1 })
-	f.add(t, shiller.Earnings, first, last, func() float64 { return 5 })
-	f.add(t, french.FactorSeries("us", "rf"), first, last, func() float64 { return 0.002 })
-	f.add(t, french.FactorSeries("us", "mkt-rf"), first, last, noise(0.006, 0.045))
+	f.add(t, series.CPI, first, last, func() float64 { return 10 })
+	f.add(t, series.Dividend, first, last, func() float64 { return 1 })
+	f.add(t, series.Earnings, first, last, func() float64 { return 5 })
+	f.add(t, series.Bills, first, last, func() float64 { return 0.002 })
+	f.add(t, series.MarketExcess, first, last, noise(0.006, 0.045))
 	for _, factor := range []string{"hml", "rmw", "cma", "wml"} {
 		mean := 0.0
 		if factor == "hml" {
 			mean = valuePremium
 		}
-		f.add(t, french.FactorSeries("us", factor), first, last, noise(mean, 0.03))
-		for _, region := range french.Regions() {
-			f.add(t, french.FactorSeries(region, factor), abroad, last, noise(mean, 0.03))
+		f.add(t, series.Factor("us", factor), first, last, noise(mean, 0.03))
+		for _, region := range series.Regions() {
+			f.add(t, series.Factor(region, factor), abroad, last, noise(mean, 0.03))
 		}
 	}
-	for _, sort := range french.Sorts() {
+	for _, sort := range series.Sorts() {
 		for d := 1; d <= 10; d++ {
 			mean := 0.008
 			if sort == "value" {
 				mean += valuePremium * (2*float64(d-1)/9 - 1)
 			}
-			f.add(t, french.DecileSeries(sort, d), first, last, noise(mean, 0.02))
+			f.add(t, series.Decile(sort, d), first, last, noise(mean, 0.02))
 		}
 	}
 	return f
