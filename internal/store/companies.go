@@ -21,6 +21,19 @@ func (s *Store) SaveCompany(ctx context.Context, l domain.Listing) error {
 	return nil
 }
 
+// RemoveCompany takes a listing off those followed, or returns ErrNotFound. Nothing else that
+// is known about the company is removed.
+func (s *Store) RemoveCompany(ctx context.Context, t domain.Ticker) error {
+	result, err := s.db.ExecContext(ctx, "DELETE FROM company WHERE ticker = ?", t.String())
+	if err != nil {
+		return fmt.Errorf("remove company %s: %w", t, err)
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, fmt.Errorf("remove company %s: %w", t, ErrNotFound))
+	}
+	return nil
+}
+
 // Company returns a followed listing, or ErrNotFound.
 func (s *Store) Company(ctx context.Context, t domain.Ticker) (domain.Listing, error) {
 	var cik, name string

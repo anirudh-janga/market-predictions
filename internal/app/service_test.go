@@ -133,3 +133,46 @@ func TestRefreshSurvivesAnExchangeThatIsDown(t *testing.T) {
 		t.Errorf("imported %d, %v", n, err)
 	}
 }
+
+func TestUnfollowKeepsPastForecasts(t *testing.T) {
+	t.Parallel()
+	ctx, s := context.Background(), ready(t, openWithResearch(t), evidence.Report{}, newClock())
+	analyse(t, s)
+	if err := s.Unfollow(ctx, "exm"); err != nil {
+		t.Fatal(err)
+	}
+	if all, err := s.Companies(ctx); err != nil || len(all) != 0 {
+		t.Errorf("still following %v, %v", all, err)
+	}
+	if r, err := s.Review(ctx); err != nil || r.Waiting != 3 {
+		t.Errorf("%d forecasts are left, %v; want 3", r.Waiting, err)
+	}
+	if err := s.Unfollow(ctx, "EXM"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("removing it again gave %v", err)
+	}
+}
+
+func TestRefreshingACompanyDownloadsResearchOnceADay(t *testing.T) {
+	t.Parallel()
+	ctx, c, downloads := context.Background(), newClock(), 0
+	research := app.NewDataset("Research", func(context.Context) (map[timeline.Name][]timeline.Observation, error) {
+		downloads++
+		return nil, nil
+	})
+	s := app.NewService(open(t), registry{}, exchange{}, app.Worker{Calculator: worker(), Version: "1"}, []app.Dataset{research}, evidence.Report{}, func() time.Time { return c.now })
+	if _, err := s.RefreshCompany(ctx, "EXM"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("a company that is not followed gave %v", err)
+	}
+	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []struct{ sources, downloads int }{{3, 1}, {2, 1}, {3, 2}} {
+		if i == 2 {
+			c.now = c.now.AddDate(0, 0, 1)
+		}
+		got, err := s.RefreshCompany(ctx, "EXM")
+		if err != nil || len(got) != want.sources || downloads != want.downloads || got[len(got)-1].Ticker != "EXM" {
+			t.Errorf("refresh %d: %+v, %v, %d downloads; want %+v", i, got, err, downloads, want)
+		}
+	}
+}

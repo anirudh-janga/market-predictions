@@ -74,7 +74,35 @@ func (s updates) Refresh(ctx context.Context) ([]Refreshed, error) {
 	if err != nil {
 		return nil, err
 	}
-	datasets := slices.Clone(s.research)
+	return s.refresh(ctx, s.research, listings)
+}
+
+// RefreshCompany is Refresh for one followed company. It leaves out research data that was
+// already updated today, so that companies can be added one after another.
+func (s updates) RefreshCompany(ctx context.Context, ticker string) ([]Refreshed, error) {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return nil, err
+	}
+	l, err := followed(ctx, s.store, t)
+	if err != nil {
+		return nil, err
+	}
+	histories, err := s.store.Histories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	isCurrent := func(d Dataset) bool {
+		return slices.ContainsFunc(histories, func(h domain.History) bool {
+			day, ok := h.Updated()
+			return h.Source() == d.name && ok && day == s.clock.today()
+		})
+	}
+	return s.refresh(ctx, slices.DeleteFunc(slices.Clone(s.research), isCurrent), []domain.Listing{l})
+}
+
+func (s updates) refresh(ctx context.Context, research []Dataset, listings []domain.Listing) ([]Refreshed, error) {
+	datasets := slices.Clone(research)
 	for _, l := range listings {
 		datasets = append(datasets, Dataset{accountsOf(l.Ticker()), func(ctx context.Context) (map[timeline.Name][]timeline.Observation, error) {
 			return s.accounts(ctx, l.CIK())
@@ -82,7 +110,7 @@ func (s updates) Refresh(ctx context.Context) ([]Refreshed, error) {
 	}
 	out := refreshAll(ctx, s.store, s.clock.today(), datasets)
 	for i, l := range listings {
-		out[len(s.research)+i].Ticker = l.Ticker().String()
+		out[len(research)+i].Ticker = l.Ticker().String()
 	}
 	for _, l := range listings {
 		out = append(out, s.refreshPrices(ctx, l.Ticker()))

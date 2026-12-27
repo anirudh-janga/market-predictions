@@ -14,6 +14,7 @@ import (
 type companyStore interface {
 	companyFinder
 	SaveCompany(ctx context.Context, l domain.Listing) error
+	RemoveCompany(ctx context.Context, t domain.Ticker) error
 	Companies(ctx context.Context) ([]domain.Listing, error)
 }
 
@@ -62,6 +63,16 @@ func (s companies) Follow(ctx context.Context, ticker, cik string) (Company, err
 		return Company{}, err
 	}
 	return describe(l), nil
+}
+
+// Unfollow stops following a company. Its data, forecasts, notes and opinions are kept, so
+// past forecasts still count and following it again brings everything back.
+func (s companies) Unfollow(ctx context.Context, ticker string) error {
+	t, err := domain.NewTicker(ticker)
+	if err != nil {
+		return err
+	}
+	return s.store.RemoveCompany(ctx, t)
 }
 
 func (s companies) number(ctx context.Context, t domain.Ticker, cik string) (domain.CIK, error) {
