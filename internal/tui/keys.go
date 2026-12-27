@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/anirudh-janga/market-predictions/internal/outline"
+	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
 // question is what the user is typing an answer to.
@@ -140,9 +142,12 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 }
 
 // run works out what the selected item is about: one calculation, or all of them, and a new
-// forecast if it is a company.
+// forecast if it is a company. For the list of companies it makes a forecast of each.
 func (m Model) run() (Model, tea.Cmd) {
 	path := m.tree.Selected()
+	if all := tickers(m.state.Companies); slices.Equal(path, tree.Path{outline.Companies}) && len(all) > 0 {
+		return m.start("Analysing", m.jobs.analyse(all, nil), all...)
+	}
 	subject, ok := outline.Subject(path)
 	if !ok {
 		m.hint = "Choose a company, the US market or one of their calculations first"

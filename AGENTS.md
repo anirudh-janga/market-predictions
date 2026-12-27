@@ -21,7 +21,7 @@ trust.
 
 | Path | Holds |
 |---|---|
-| `cmd/market` | `main` only: build dependencies, run the CLI |
+| `cmd/market` | `main` only: build dependencies, start a front end |
 | `cmd/study` | Developer tool that runs the registered studies |
 | `internal/domain` | Validated value types. Imports nothing from this module |
 | `internal/timeline` | Series that can only be read as of a date |
@@ -30,8 +30,8 @@ trust.
 | `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
 | `internal/app` | The service. All use cases live here |
-| `internal/cli`, `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
-| `internal/present` | Plain-text layout shared by the front ends |
+| `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
+| `internal/present` | Writes figures as short text for the interface |
 | `internal/tree` | Component that draws nested items. Knows nothing about the domain |
 | `internal/outline` | Arranges all results as nested items for the terminal interface |
 | `internal/compute` | Go client of the Python worker |

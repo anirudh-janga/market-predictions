@@ -2,8 +2,8 @@
 
 ## What we are building
 
-One Go binary, `market`, with three thin front ends over one service: a Bubble Tea
-terminal app, a CLI with JSON output, and an MCP server over stdio. Two plugins (Claude
+One Go binary, `market`, with two thin front ends over one service: a Bubble Tea
+terminal app for people and an MCP server over stdio for agents. Two plugins (Claude
 Code and Antigravity CLI) register that server and add skills.
 
 For a US-listed company it shows the case for and against, price, a fair-value range, and
@@ -32,8 +32,8 @@ Consequences, stated up front:
 ## Design
 
 ```
-tui   cli   mcpserver          front ends: format and input only
-  \    |    /
+  tui     mcpserver            front ends: format and input only
+     \    /
      app.Service               use cases
   /    |     |      \
 source store evidence  model   sources fetch, store persists, evidence grades
@@ -86,7 +86,7 @@ All are done. Each is one pull request, or a few where it grew. "Done" always in
 | 19 | Prices: Nasdaq adapter and CSV import | Idempotent; split adjustment explicit |
 | 20 | Company analysis: scores, fair value, forecast | Unsupported models contribute nothing |
 | 21 | Service and forecast ledger | Forecasts immutable; scored once after the horizon |
-| 22 | CLI | Every command has `--json`; notice shown |
+| 22 | CLI (removed on 2026-12-27) | Every command has `--json`; notice shown |
 | 23 | MCP server | Tools listed and called in an in-process test |
 | 24 | Terminal app | Keyboard flow tested through `Update`; notice first |
 | 25 | Claude Code and Antigravity plugins | Claude plugin validates; Antigravity format cited |

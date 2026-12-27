@@ -23,6 +23,9 @@ type service struct{}
 func (service) Follow(_ context.Context, ticker, cik string) (app.Company, error) {
 	return app.Company{Ticker: ticker, CIK: cik}, nil
 }
+func (service) Companies(context.Context) ([]app.Company, error) {
+	return []app.Company{{Ticker: "EXM", Name: "Example Corp"}}, nil
+}
 func (service) Refresh(context.Context) ([]app.Refreshed, error) {
 	return []app.Refreshed{{Dataset: "EXM prices", Error: "no answer"}}, nil
 }
@@ -118,6 +121,7 @@ func TestEveryToolAnswers(t *testing.T) {
 		want string
 	}{
 		"follow_company":    {map[string]any{"ticker": "EXM", "cik": "42"}, "42"},
+		"list_companies":    {nil, "Example Corp"},
 		"refresh_data":      {nil, "no answer"},
 		"import_prices":     {map[string]any{"ticker": "EXM", "csv": "date,close\n2026-01-02,5\n"}, "changed"},
 		"analyse_company":   {map[string]any{"ticker": "EXM"}, app.Notice},
@@ -136,8 +140,8 @@ func TestEveryToolAnswers(t *testing.T) {
 		}
 	}
 	listed, err := c.ListTools(context.Background(), nil)
-	if err != nil || len(listed.Tools) != 12 {
-		t.Errorf("got %d tools, %v; want 12", len(listed.Tools), err)
+	if err != nil || len(listed.Tools) != 13 {
+		t.Errorf("got %d tools, %v; want 13", len(listed.Tools), err)
 	}
 }
 

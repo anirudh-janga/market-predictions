@@ -278,9 +278,19 @@ func TestImport(t *testing.T) {
 	s.shows("Problem: ", "no such file")
 }
 
+func TestRunAllCompanies(t *testing.T) {
+	s := open(t)
+	s.press("r") // on the list of companies, which is selected first
+	if len(s.service.kept) != 1 || s.service.kept[0] != "BAD EXM" {
+		t.Errorf("forecasts were kept of %q, want both companies", s.service.kept)
+	}
+	s.press("d")
+	s.shows("BAD · no forecast", "no prices", "EXM · $12.50", "chance of a gain")
+}
+
 func TestRunACalculation(t *testing.T) {
 	s := open(t)
-	s.press("r")
+	s.press("/evidence", "enter", "r")
 	s.shows("Choose a company")
 	s.press("/EXM", "enter", "r")
 	s.shows("Problem: all of them failed")

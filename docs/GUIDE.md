@@ -25,9 +25,10 @@ server into an agent's settings yourself, such as `opencode.json`, change the co
 
 ## First forecast
 
-    market follow AAPL --cik 320193
-    market refresh
-    market analyse AAPL
+1. Run `market`. It opens the interface, where you do everything.
+2. Press `a`, type `AAPL 320193` and press enter. This follows Apple, by its ticker and SEC number.
+3. Press `u`. This downloads the data and keeps a forecast.
+4. Open **Companies**, then the company, and press `d` on any item to read it in full.
 
 - The **SEC number** (CIK) is on the company's page at
   [sec.gov](https://www.sec.gov/search-filings). You can leave it out if you set
@@ -36,13 +37,11 @@ server into an agent's settings yourself, such as `opencode.json`, change the co
 - If **prices** cannot be downloaded, import your own file with the columns `date` and
   `close`. Prices should be adjusted for splits, but not for dividends.
   A forecast needs at least two years of prices up to now, and one of the fair-value models
-  needs five.
-
-      market import-prices AAPL prices.csv
+  needs five. Select the company, press `i` and type the file's path.
 
 ## The interface
 
-`market` without a command opens it. Everything is in one tree. Press `d` to read
+`market` opens it. Everything is in one tree. Press `d` to read
 the details of the selected item, and `d` again to go back to the tree.
 
 | Key | Does |
@@ -54,19 +53,19 @@ the details of the selected item, and `d` again to go back to the tree.
 | `a` | Follow a company |
 | `u` | Update all data, and keep a forecast of each company that was updated |
 | `i` | Import a file of prices for the selected company, and keep a forecast of it |
-| `r` | Run the selected item: a calculation, or all calculations for a company, which also keeps a forecast of it |
+| `r` | Run the selected item: a calculation, or all calculations for a company, which also keeps a forecast of it. On **Companies**, keep a forecast of each |
 | `/` | Find; `n` goes to the next match |
 | `q` | Quit |
 
 `●` ready, `◐` working, `○` no data, `✗` failed. Opening the interface keeps no
 forecast. The first one kept each day is final, so press `u` before `r`. What
-an agent or another terminal stores appears within a few seconds.
+an agent stores appears within a few seconds.
 
 ## Calculations
 
-    market calculate AAPL             # or us-market
-    market calculate AAPL volatility  # one kind
-    market notes AAPL                 # what agents noted, with sources
+Press `r` on a company to run all of its calculations, or on one of them to run only that. The
+US market has the same calculations. **Notes**, beside them, holds what agents noted, with
+sources.
 
 The kinds are returns, volatility, chaos and simulation. They need ten,
 five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
@@ -74,18 +73,20 @@ shown to predict.
 
 ## Every day
 
-    market refresh      # new accounts, prices and research data
-    market compare      # a forecast for each company, kept for review
-    market review       # past forecasts against what happened
+1. Press `u` for new accounts, prices and research data. This also keeps a forecast of each
+   company that was updated.
+2. Press `d` on **Companies** to see them side by side.
+3. Open **Past forecasts** to compare them with what happened.
 
 The first forecast of each day is kept and can never be changed. The first verdict comes a
-year after the first forecast. Add `--json` to any command for use in scripts.
+year after the first forecast. To have this done for you, ask an agent for a daily refresh.
 
 ## With an AI agent
 
 The plugin holds three skills: daily refresh, analyse a company, and explain the evidence. It
 starts `market mcp`, whose tools fetch and import data, run calculations, and keep notes
-with their source. Everything lands in the same database.
+with their source. Everything lands in the same database. Agents use these tools alone: there are
+no commands for them to run.
 
 You start the agent yourself. While the interface is open, what the agent stores appears there
 within a few seconds. Agents use your own account with their maker, which may cost money.

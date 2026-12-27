@@ -69,7 +69,7 @@ func TestTree(t *testing.T) {
 func TestDetails(t *testing.T) {
 	o := outline.Build(state())
 	for path, want := range map[string]string{
-		"companies":                          "● EXM · Example Corp\n  $12.50",
+		"companies":                          "EXM · $12.50 · lean +0.00 · counting unproven models +0.00\n  5 years · -10.0% to +20.0% a year",
 		"companies/EXM":                      "bearish",
 		"companies/BAD":                      "no prices",
 		"companies/NEW":                      "Not analysed yet",
