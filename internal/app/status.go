@@ -30,6 +30,7 @@ type Status struct {
 	Data    Freshness
 	Worker  compute.State
 	Due     []string // tickers of which a source was not updated today
+	Needs   string   // what the user must do before prices can be downloaded, if anything
 }
 
 // Status returns the state of every source in use, and of the worker. It is cheap enough to
@@ -47,7 +48,7 @@ func (s updates) Status(ctx context.Context) (Status, error) {
 	for _, h := range kept {
 		known[h.Source()] = h
 	}
-	out := Status{Worker: s.worker.State()}
+	out := Status{Worker: s.worker.State(), Needs: s.exchange.Needs()}
 	for _, r := range s.sources(listings) {
 		h, tried := known[r.Dataset]
 		out.Sources = append(out.Sources, source(r, h, tried))

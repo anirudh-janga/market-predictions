@@ -47,15 +47,16 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
   [sec.gov](https://www.sec.gov/search-filings). You can leave it out if you set
   `MARKETPRED_SEC_CONTACT` to an address where the SEC can reach you. The address is sent to
   the SEC only and never stored.
-- If **prices** cannot be downloaded, import your own file with the columns `date` and
+- **Prices** come from [Tiingo](https://www.tiingo.com), because no service was found that
+  documents its prices and needs no account. Sign up there for free, copy the token from
+  [your account](https://www.tiingo.com/account/api/token), press `t` in the app and paste it.
+  You do this once. The token is checked, kept in a file that only you can read, and sent to
+  Tiingo alone. The free plan is for personal use and allows 50 requests an hour; each stock
+  takes one a day.
+- Instead, you can import your own file with the columns `date` and
   `close`. Prices should be adjusted for splits, but not for dividends.
   A forecast needs at least two years of prices up to now, and one of the fair-value models
   needs five. Select the stock, press `i` and type the file's path.
-
-  Nasdaq may refuse to answer: it dropped every connection from the cloud machines used for
-  development. In a browser, the "Historical Data" page of a share on
-  [nasdaq.com](https://www.nasdaq.com/market-activity/stocks/aapl/historical) offers a CSV
-  file, whose format the import reads.
 
 ## The interface
 
@@ -79,6 +80,7 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 | `r` | Download what is new and analyse the selected stock again |
 | `R` | Do so for every stock, one after another, and then calculate for the US market |
 | `g` | Have an AI agent research the selected stock, or stop it. See [below](#with-an-ai-agent) |
+| `t` | Enter the token with which prices are downloaded |
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Find; `n` goes to the next match |
@@ -202,8 +204,8 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
   accounts and prices of enough quality were found only for the US.
 - The tests were of portfolios. How much of an effect one company keeps is a judgement.
 - After a split, figures per share can be wrong until the next filing.
-- Downloads from Nasdaq were tested only against a local copy: it drops connections from the
-  cloud machines used for development. Forecasts were tried on real prices from a file.
+- Downloads from Tiingo were tested against a local copy, as no account was at hand during
+  development. Forecasts were tried on real prices from a file.
 - Shiller's file ended in September 2023 when last checked, so what depends on it is old.
 
 ## Settings
@@ -214,5 +216,5 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 | `MARKETPRED_SEC_CONTACT` | Contact address for the SEC, optional |
 | `MARKETPRED_PYTHON` | A Python with the packages, instead of uv |
 
-To remove everything the program stored, delete the database file and the directories beside it
+To remove everything the program stored, delete the database file, `tiingo-token` and the directories beside it
 that start with `worker-`, `plugin-` and `bin-`.

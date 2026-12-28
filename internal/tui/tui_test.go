@@ -35,6 +35,7 @@ type service struct {
 	refreshed  []string                                            // the companies that were updated alone
 	down       string                                              // the ticker whose prices cannot be downloaded
 	status     app.Status
+	token      string // that prices need; without it they cannot be downloaded
 }
 
 func newService() *service {
@@ -70,6 +71,13 @@ func (s *service) RefreshCompany(_ context.Context, ticker string, watch app.Wat
 		prices.Error = "no answer"
 	}
 	return []app.Refreshed{{Dataset: ticker + " accounts", Ticker: ticker}, prices}, nil
+}
+func (s *service) SetPriceToken(_ context.Context, token string) error {
+	if token != "good" {
+		return errors.New("invalid token")
+	}
+	s.token, s.status.Needs = token, ""
+	return nil
 }
 func (s *service) ImportPrices(_ context.Context, ticker string, csv io.Reader) (int, error) {
 	text, err := io.ReadAll(csv)
@@ -159,7 +167,9 @@ func open(t *testing.T) *screen {
 func (s *screen) send(msg tea.Msg) {
 	var cmd tea.Cmd
 	s.model, cmd = s.model.Update(msg)
-	if _, key := msg.(tea.KeyPressMsg); key && strings.Contains(s.text(), "enter confirm") {
+	_, key := msg.(tea.KeyPressMsg)
+	_, paste := msg.(tea.PasteMsg)
+	if (key || paste) && strings.Contains(s.text(), "enter confirm") {
 		return // the command only blinks the cursor
 	}
 	s.finish(cmd)
@@ -430,6 +440,38 @@ func TestImport(t *testing.T) {
 	}
 	s.press("i", file+"x", "enter")
 	s.shows("Problem: ", "no such file")
+}
+
+func TestATokenForPricesIsAskedForOnce(t *testing.T) {
+	s := open(t)
+	s.service.status = app.Status{Needs: "Get a token at example.com.", Due: []string{"EXM"}}
+	s.press("r")
+	s.shows("prices need a token, press t")
+	s.press("/EXM", "enter", "enter")
+	s.shows("To do once", "example.com")
+	s.service.refreshed = nil
+
+	s.press("t")
+	s.send(tea.PasteMsg{Content: "wrong"})
+	s.shows("Get a token at example.com.", "*****")
+	if strings.Contains(s.text(), "wrong") {
+		t.Errorf("the token shows:\n%s", s.text())
+	}
+	s.press("enter")
+	s.shows("invalid token", "prices need a token")
+	if len(s.service.refreshed) != 0 {
+		t.Errorf("updated %v without a token", s.service.refreshed)
+	}
+
+	s.press("t")
+	s.send(tea.PasteMsg{Content: "good"})
+	s.press("enter")
+	if !slices.Contains(s.service.refreshed, "EXM") {
+		t.Errorf("EXM was not updated with the new token, only %v", s.service.refreshed)
+	}
+	if text := s.text(); strings.Contains(text, "need a token") || strings.Contains(text, "To do once") {
+		t.Errorf("still asks for a token:\n%s", text)
+	}
 }
 
 func TestAnalysingAStockAgain(t *testing.T) {

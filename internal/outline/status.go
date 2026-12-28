@@ -11,7 +11,11 @@ import (
 
 // StatusLine says how old the data is and whether the worker can calculate.
 func (s State) StatusLine() string {
-	return age(s.Status.Data) + " · " + worker(s.Status.Worker)
+	line := age(s.Status.Data) + " · " + worker(s.Status.Worker)
+	if s.Status.Needs != "" {
+		line += " · " + tree.Failed.String() + " prices need a token, press t"
+	}
+	return line
 }
 
 func age(f app.Freshness) string {

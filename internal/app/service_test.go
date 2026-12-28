@@ -66,6 +66,9 @@ func months(first, last domain.Month, step, lag int, value func() float64) ([]ti
 // exchange has twelve years of month-end prices, or is down.
 type exchange struct{ down bool }
 
+func (exchange) Needs() string                           { return "an account" }
+func (exchange) Authorize(context.Context, string) error { return nil }
+
 func (e exchange) Fetch(_ context.Context, _ domain.Ticker, first, last domain.Date) ([]domain.Quote, error) {
 	if e.down {
 		return nil, errors.New("no answer")

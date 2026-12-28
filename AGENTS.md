@@ -43,6 +43,7 @@ trust.
 | `internal/outline` | Arranges all results as nested items for the terminal interface |
 | `internal/compute` | Go client of the Python worker |
 | `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
+| `internal/secret` | Keeps the user's token in a file that only they can read |
 | `internal/unpack` | Writes files that ship inside the program to disk |
 | `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory. The program carries a copy of the skills |
 
@@ -100,7 +101,7 @@ Use the pattern that is already here before bringing in another.
 
 | Need | Pattern | Example |
 |---|---|---|
-| Reach something outside the program | Adapter behind the consumer's interface | `quotes.Nasdaq` behind `app.Exchange` |
+| Reach something outside the program | Adapter behind the consumer's interface | `quotes.Tiingo` behind `app.Exchange` |
 | Swap one method for another | Strategy | `model.Model`, `backtest.Weigher` |
 | Add behaviour to any of those | A wrapper with the same interface | `model.Tuned` |
 | Choose from a fixed set | Table of rows | `characteristics` in `company` |

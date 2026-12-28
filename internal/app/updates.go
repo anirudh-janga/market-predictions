@@ -27,8 +27,10 @@ type accountRegistry interface {
 	Accounts(ctx context.Context, cik domain.CIK) (map[series.Item][]timeline.Observation, error)
 }
 
-// Exchange publishes share prices.
+// Exchange publishes share prices, to users who have an account there.
 type Exchange interface {
+	Needs() string // what the user must do first; empty once that is done
+	Authorize(ctx context.Context, token string) error
 	Fetch(ctx context.Context, t domain.Ticker, first, last domain.Date) ([]domain.Quote, error)
 }
 
@@ -60,6 +62,11 @@ func (s updates) ImportPrices(ctx context.Context, ticker string, csv io.Reader)
 		return 0, err
 	}
 	return s.store.SaveQuotes(ctx, t, prices)
+}
+
+// SetPriceToken checks and keeps the token with which prices are downloaded from now on.
+func (s updates) SetPriceToken(ctx context.Context, token string) error {
+	return s.exchange.Authorize(ctx, token)
 }
 
 // priceHistory is how far back prices are fetched: enough for ten years of past ratios.
