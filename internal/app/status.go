@@ -29,19 +29,7 @@ type Status struct {
 	Sources []Source // in the order in which they are updated
 	Data    Freshness
 	Worker  compute.State
-}
-
-// New returns the companies of which nothing was ever downloaded, by ticker.
-func (s Status) New() []string {
-	var out []string
-	tried := map[string]bool{}
-	for _, r := range s.Sources {
-		if r.Ticker != "" && !slices.Contains(out, r.Ticker) {
-			out = append(out, r.Ticker)
-		}
-		tried[r.Ticker] = tried[r.Ticker] || r.Tried != ""
-	}
-	return slices.DeleteFunc(out, func(t string) bool { return tried[t] })
+	Due     []string // tickers of which a source was not updated today
 }
 
 // Status returns the state of every source in use, and of the worker. It is cheap enough to
@@ -64,6 +52,9 @@ func (s updates) Status(ctx context.Context) (Status, error) {
 		h, tried := known[r.Dataset]
 		out.Sources = append(out.Sources, source(r, h, tried))
 		out.Data = out.Data.with(h, tried, s.clock.today())
+		if day, ok := h.Updated(); r.Ticker != "" && (!ok || day != s.clock.today()) && !slices.Contains(out.Due, r.Ticker) {
+			out.Due = append(out.Due, r.Ticker)
+		}
 	}
 	return out, nil
 }

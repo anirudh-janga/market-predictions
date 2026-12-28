@@ -21,7 +21,7 @@ import (
 // Model is the state of the interface.
 type Model struct {
 	jobs    jobs
-	every   time.Duration // how often to look for what others stored
+	every   Every
 	state   outline.State
 	outline outline.Outline
 	tabs    tabs
@@ -33,7 +33,7 @@ type Model struct {
 	busy    spinner.Model
 	work    []task          // the first is running, the others wait for it
 	meter   meter           // how far the first has come
-	begun   map[string]bool // stocks whose first analysis was started here
+	begun   map[string]bool // what this program tried to update since the last retry
 	ended   int             // how much work has finished
 	marks   domain.Changes
 	status  string // the last outcome or problem
@@ -49,11 +49,19 @@ type task struct {
 	doing    string // tells the user, and tells tasks apart
 	job      tea.Cmd
 	subjects []string // the tickers and so on that it is about
+	updates  string   // the stock or market that it brings up to date, if any
+	auto     bool     // nobody asked for it, so what the user asks for goes first
 }
 
-// New returns the interface. Ending the context ends any work that is running. The
-// interval is how often to look for results that agents stored; zero means never.
-func New(ctx context.Context, s Service, every time.Duration) Model {
+// Every says how often to do what needs no key press. Zero means never.
+type Every struct {
+	Look  time.Duration // look for results that agents stored
+	Retry time.Duration // try again what could not be updated
+}
+
+// New returns the interface. Ending the context ends any work that is running. While
+// it is open, it brings each stock up to date once a day.
+func New(ctx context.Context, s Service, every Every) Model {
 	m := Model{
 		jobs: jobs{ctx, s, &tracker{}}, every: every, details: viewport.New(), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
@@ -63,16 +71,25 @@ func New(ctx context.Context, s Service, every time.Duration) Model {
 }
 
 // Init loads what is stored.
-func (m Model) Init() tea.Cmd { return tea.Batch(m.work[0].job, m.busy.Tick, m.lookLater()) }
+func (m Model) Init() tea.Cmd {
+	return tea.Batch(m.work[0].job, m.busy.Tick, m.lookLater(), m.retryLater())
+}
 
 // lookDue says that it is time to look for new results.
 type lookDue struct{}
 
-func (m Model) lookLater() tea.Cmd {
-	if m.every == 0 {
+func (m Model) lookLater() tea.Cmd { return after(m.every.Look, lookDue{}) }
+
+// retryDue says that it is time to try again what could not be updated.
+type retryDue struct{}
+
+func (m Model) retryLater() tea.Cmd { return after(m.every.Retry, retryDue{}) }
+
+func after(d time.Duration, msg tea.Msg) tea.Cmd {
+	if d == 0 {
 		return nil
 	}
-	return tea.Tick(m.every, func(time.Time) tea.Msg { return lookDue{} })
+	return tea.Tick(d, func(time.Time) tea.Msg { return msg })
 }
 
 // Update handles a key, a new size or the outcome of work.
@@ -107,8 +124,12 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 		if msg.after == m.ended { // otherwise it may be older than what is shown
 			m = m.show(msg.news)
 		}
-		m, cmd := m.analyseNew()
+		m, cmd := m.update()
 		return m, tea.Batch(m.lookLater(), cmd)
+	case retryDue:
+		m.begun = nil
+		m, cmd := m.update()
+		return m, tea.Batch(m.retryLater(), cmd)
 	case finished:
 		return m.finish(msg)
 	}
@@ -119,13 +140,17 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 
 // finish shows the outcome of work, and starts what follows from it or waits its turn.
 func (m Model) finish(msg finished) (Model, tea.Cmd) {
+	ended := m.work[0]
 	m.work, m.hint = m.work[1:], ""
+	m = m.tried(ended.updates)
 	m.ended++
-	if msg.status != "" {
+	if msg.status != "" && !ended.auto {
 		m.status = msg.status
 	}
 	if msg.err != nil {
-		m.status = "Problem: " + msg.err.Error()
+		if !ended.auto {
+			m.status = "Problem: " + msg.err.Error()
+		}
 		m.state.Problem = msg.err.Error()
 	}
 	before := m.marks.Inputs
@@ -138,43 +163,56 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 		preview = slices.DeleteFunc(tickers(m.state.Companies), func(t string) bool { return slices.Contains(msg.keep, t) })
 	}
 	if about := slices.Concat(msg.keep, preview); len(about) > 0 {
-		m.work = slices.Concat([]task{{"Predicting", m.jobs.predict(msg.keep, preview), about}}, m.work)
+		m.work = slices.Concat([]task{{doing: "Predicting", job: m.jobs.predict(msg.keep, preview), subjects: about}}, m.work)
 	} else { // the bars stay while a prediction follows
 		m.jobs.track.clear()
 		m.meter = meter{}
 	}
-	return m.queueNew().next()
+	return m.queueDue().next()
 }
 
-// analyseNew analyses stocks that nothing is known of yet, such as those an agent followed.
-func (m Model) analyseNew() (Model, tea.Cmd) {
+// update starts what is due, unless other work is running, which it then waits for.
+func (m Model) update() (Model, tea.Cmd) {
 	idle := len(m.work) == 0
-	m = m.queueNew()
+	m = m.queueDue()
 	if idle && len(m.work) > 0 {
 		return m.next()
 	}
 	return m.arrange(), nil
 }
 
-// queueNew asks once for each, so that a stock that cannot be updated is not tried forever.
-func (m Model) queueNew() Model {
-	for _, ticker := range m.state.Status.New() {
-		if m.begun[ticker] || m.pending(ticker) {
-			continue
+// queueDue asks once for each stock that is out of date, also those an agent followed, so
+// that one that cannot be updated is not tried all the time. The US market follows them.
+func (m Model) queueDue() Model {
+	due := make([]task, 0, len(m.state.Status.Due)+1)
+	for _, ticker := range m.state.Status.Due {
+		due = append(due, m.analysis(ticker))
+	}
+	if len(m.state.Companies) > 0 {
+		due = append(due, m.market())
+	}
+	for _, t := range due {
+		asked := slices.ContainsFunc(m.work, func(other task) bool { return other.updates == t.updates })
+		if !asked && !m.begun[t.updates] {
+			t.auto = true
+			m = m.queue(t).tried(t.updates)
 		}
-		m.begun = copied(m.begun)
-		m.begun[ticker] = true
-		m.work = slices.Concat(m.work, []task{m.analysis(ticker)})
 	}
 	return m
 }
 
-func (m Model) pending(subject string) bool {
-	return slices.ContainsFunc(m.work, func(t task) bool { return t.doing != "Predicting" && slices.Contains(t.subjects, subject) })
+func (m Model) tried(subject string) Model {
+	m.begun = copied(m.begun)
+	m.begun[subject] = true
+	return m
+}
+
+func (m Model) market() task {
+	return task{doing: "Calculating for the US market", job: m.jobs.market(), subjects: []string{app.USMarket}, updates: app.USMarket}
 }
 
 func (m Model) analysis(ticker string) task {
-	return task{"Analysing " + ticker, m.jobs.analyse(ticker), []string{ticker}}
+	return task{doing: "Analysing " + ticker, job: m.jobs.analyse(ticker), subjects: []string{ticker}, updates: ticker}
 }
 
 // show applies what was read to what is known, and says what agents have added.
@@ -222,11 +260,17 @@ func (m Model) start(t task) (Model, tea.Cmd) {
 	return m.next()
 }
 
-// queue adds work unless the same is there already.
+// queue adds work unless the same is there already. What the user asks for goes before what
+// nobody asked for, but not before the first, which is running.
 func (m Model) queue(t task) Model {
-	if !slices.ContainsFunc(m.work, func(other task) bool { return other.doing == t.doing }) {
-		m.work = slices.Concat(m.work, []task{t}) // a copy, because earlier models share it
+	if slices.ContainsFunc(m.work, func(other task) bool { return other.doing == t.doing }) {
+		return m
 	}
+	at := len(m.work)
+	if i := slices.IndexFunc(m.work, func(other task) bool { return other.auto }); i >= 0 && !t.auto {
+		at = max(i, 1)
+	}
+	m.work = slices.Insert(slices.Clone(m.work), at, t) // a copy, because earlier models share it
 	return m
 }
 
