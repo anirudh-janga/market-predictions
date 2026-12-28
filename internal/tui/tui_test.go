@@ -2,6 +2,7 @@ package tui_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -29,9 +30,10 @@ type service struct {
 	marks      domain.Changes
 	kept       []string // what forecasts were kept of
 	failure    string
-	midway     func()   // runs in the middle of an update
-	refreshed  []string // the companies that were updated alone
-	down       string   // the ticker whose prices cannot be downloaded
+	research   func(ctx context.Context, watch func(string)) error // what an agent does
+	midway     func()                                              // runs in the middle of an update
+	refreshed  []string                                            // the companies that were updated alone
+	down       string                                              // the ticker whose prices cannot be downloaded
 	status     app.Status
 }
 
@@ -133,6 +135,10 @@ func (*service) Review(context.Context) (app.Review, error) {
 
 func (s *service) Status(context.Context) (app.Status, error) { return s.status, nil }
 
+func (s *service) Research(ctx context.Context, _ string, watch func(string)) error {
+	return s.research(ctx, watch)
+}
+
 // screen drives the interface as a terminal would.
 type screen struct {
 	t       *testing.T
@@ -144,7 +150,7 @@ type screen struct {
 func open(t *testing.T) *screen {
 	t.Helper()
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return s
@@ -276,7 +282,7 @@ func TestAddingByTicker(t *testing.T) {
 func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s := open(t)
 	s.service.companies = nil
-	s.model = tui.New(context.Background(), s.service, 0)
+	s.model = tui.New(context.Background(), s.service, s.service, 0)
 	s.finish(s.model.Init())
 	s.shows("[2 Catalog]", "▸ Chips · 0 of 1 added") // first, as there is no stock
 	s.press("1")
@@ -319,7 +325,7 @@ func TestAStockNeverAnalysedIsAnalysedOnOpening(t *testing.T) {
 	s.service.status = app.Status{Sources: []app.Source{
 		{Refreshed: app.Refreshed{Dataset: "BAD prices", Ticker: "BAD"}, Tried: "2026-06-30"}, {Refreshed: app.Refreshed{Dataset: "EXM prices", Ticker: "EXM"}},
 	}}
-	s.model = tui.New(context.Background(), s.service, 0)
+	s.model = tui.New(context.Background(), s.service, s.service, 0)
 	s.finish(s.model.Init())
 	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
 		t.Errorf("updated %q, want only EXM, which was never tried", s.service.refreshed)
@@ -410,7 +416,7 @@ func TestAnalysingAStockAgain(t *testing.T) {
 func watching(t *testing.T) (s *screen, look func()) {
 	t.Helper()
 	fake := newService()
-	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok || len(batch) != 3 {
 		t.Fatal("opening does not start a timer")
@@ -462,7 +468,7 @@ func TestTheStatusIsCurrentWithoutNewData(t *testing.T) {
 
 func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 1)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok {
 		t.Fatal("no batch")
@@ -479,7 +485,7 @@ func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 
 func TestWorkWaitsItsTurn(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)} // still opening
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)} // still opening
 	s.press("a", "qed 42", "enter", "a", "chp", "enter", "a", "qed 42", "enter")
 	s.shows("Opening", "2 waiting", "Already asked for")
 	if len(fake.companies) != 2 {
@@ -565,7 +571,7 @@ func TestProgressShowsWhileWorkRuns(t *testing.T) {
 		{Refreshed: app.Refreshed{Dataset: "Shiller"}, Tried: "2026-06-30"},
 		{Refreshed: app.Refreshed{Dataset: "NEW accounts"}}, {Refreshed: app.Refreshed{Dataset: "NEW prices"}},
 	}}
-	s = &screen{t: t, service: s.service, model: tui.New(context.Background(), s.service, 0)}
+	s = &screen{t: t, service: s.service, model: tui.New(context.Background(), s.service, s.service, 0)}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	s.press("a", "new 7", "enter")
@@ -577,4 +583,94 @@ func TestProgressShowsWhileWorkRuns(t *testing.T) {
 	if text := s.text(); strings.Contains(text, "Download") {
 		t.Errorf("the bars stay after the work has ended:\n%s", text)
 	}
+}
+
+// begin starts an agent on EXM that reads until it is stopped or the test lets it end. It
+// returns a function that waits for the next thing the agent does and shows it.
+func begin(t *testing.T, end <-chan error) (s *screen, follow func()) {
+	t.Helper()
+	s = open(t)
+	s.service.research = func(ctx context.Context, watch func(string)) error {
+		watch("reading a web page")
+		select {
+		case err := <-end:
+			return err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	s.press("/exm", "enter")
+	next, cmd := s.model.Update(tea.KeyPressMsg{Code: 'g', Text: "g"})
+	s.model = next
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok {
+		t.Fatal("g starts nothing")
+	}
+	cmd = batch[0]
+	return s, func() { s.model, cmd = s.model.Update(cmd()) }
+}
+
+func TestAnAgentWorksInTheBackground(t *testing.T) {
+	end := make(chan error, 1)
+	s, follow := begin(t, end)
+	s.shows("Agent on EXM: starting", "agent · starting", "g stop agent")
+	follow()
+	s.shows("Agent on EXM: reading a web page", "◐ EXM", "agent · reading a web page")
+	fills(s)
+	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
+	s.press("enter")
+	s.shows("working now · reading a web page")
+	s.press("r") // other work does not wait for the agent
+	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
+		t.Errorf("updated %v while the agent worked", s.service.refreshed)
+	}
+	end <- nil
+	follow()
+	s.shows("The agent finished EXM", "g agent analysis")
+	if strings.Contains(s.text(), "working now") {
+		t.Errorf("the agent still shows:\n%s", s.text())
+	}
+}
+
+func TestWhyAnAgentFailed(t *testing.T) {
+	end := make(chan error, 1)
+	s, follow := begin(t, end)
+	follow()
+	end <- errors.New("not signed in")
+	follow()
+	s.shows("The agent on EXM did not finish")
+	s.press("enter")
+	s.shows("✗ the last agent did not finish · g tries again", "not signed in")
+}
+
+func TestStoppingAnAgent(t *testing.T) {
+	for how, key := range map[string]string{"by its key": "g", "by removing the stock": "x"} {
+		s, follow := begin(t, nil)
+		follow()
+		s.press(key)
+		follow()
+		s.press("2") // clears the outcome
+		if strings.Contains(s.text(), "Agent on") {
+			t.Errorf("%s: it still runs:\n%s", how, s.text())
+		}
+	}
+}
+
+func TestQuittingWhileAnAgentWorks(t *testing.T) {
+	s, _ := begin(t, nil)
+	s.press("q")
+	s.shows("press q again")
+	s.press("down", "q")
+	if s.quit {
+		t.Fatal("it ended although another key came between")
+	}
+	if s.press("q"); !s.quit {
+		t.Error("a second q did not end the program")
+	}
+}
+
+func TestAnAgentNeedsAStock(t *testing.T) {
+	s := open(t)
+	s.press("3", "g")
+	s.shows("Choose one of your stocks first")
 }

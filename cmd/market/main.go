@@ -19,6 +19,7 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/anirudh-janga/market-predictions/internal/agent"
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
@@ -69,6 +70,8 @@ func run(args []string, out io.Writer) error {
 type program struct {
 	db     *store.Store
 	worker *compute.Client
+	path   string // of the database
+	agent  *agent.ClaudeCode
 }
 
 func (p *program) open(ctx context.Context) (*app.Service, error) {
@@ -76,6 +79,7 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.path = path
 	p.db, err = store.Open(ctx, path)
 	if err != nil {
 		return nil, err
@@ -98,9 +102,14 @@ func (p *program) interactive(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	itself, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	p.agent = agent.NewClaudeCode(filepath.Dir(p.path), itself, p.path)
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel() // stops a use case that is still running when the user quits
-	_, err = tea.NewProgram(tui.New(ctx, service, lookEvery), tea.WithContext(ctx)).Run()
+	defer cancel() // stops a use case or an agent that is still running when the user quits
+	_, err = tea.NewProgram(tui.New(ctx, service, app.NewResearcher(service, p.agent), lookEvery), tea.WithContext(ctx)).Run()
 	return err
 }
 
@@ -126,6 +135,9 @@ func version() string {
 }
 
 func (p *program) close() {
+	if p.agent != nil {
+		p.agent.Close() // none may go on unseen, as it can cost money
+	}
 	if p.worker != nil {
 		p.worker.Close()
 	}

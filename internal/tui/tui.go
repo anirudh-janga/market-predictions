@@ -21,6 +21,8 @@ import (
 // Model is the state of the interface.
 type Model struct {
 	jobs    jobs
+	agents  agents
+	leaving bool          // q was pressed while an agent runs
 	every   time.Duration // how often to look for what others stored
 	state   outline.State
 	outline outline.Outline
@@ -52,10 +54,11 @@ type task struct {
 }
 
 // New returns the interface. Ending the context ends any work that is running. The
-// interval is how often to look for results that agents stored; zero means never.
-func New(ctx context.Context, s Service, every time.Duration) Model {
+// researcher starts agents. The interval is how often to look for results that they stored;
+// zero means never.
+func New(ctx context.Context, s Service, r Researcher, every time.Duration) Model {
 	m := Model{
-		jobs: jobs{ctx, s, &tracker{}}, every: every, details: viewport.New(), input: textinput.New(),
+		jobs: jobs{ctx, s, &tracker{}}, agents: agents{ctx: ctx, researcher: r}, every: every, details: viewport.New(), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
 	m.work = []task{{doing: "Opening", job: m.jobs.open()}}
@@ -93,7 +96,7 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		return m.press(msg)
 	case spinner.TickMsg:
-		if len(m.work) == 0 {
+		if len(m.work) == 0 && len(m.agents.stops) == 0 {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -109,6 +112,13 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		m, cmd := m.analyseNew()
 		return m, tea.Batch(m.lookLater(), cmd)
+	case agentMoved:
+		if m.state.Agents[msg.ticker].Doing != stopping {
+			m = m.note(msg.ticker, outline.Agent{Doing: msg.doing})
+		}
+		return m, msg.next
+	case agentEnded:
+		return m.finishAgent(msg), nil
 	case finished:
 		return m.finish(msg)
 	}

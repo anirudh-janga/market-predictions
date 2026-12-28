@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
 // section is a part of a page of details.
@@ -66,4 +67,22 @@ func (s State) agents(subject string) section {
 		out.lines = out.lines[:n-1]
 	}
 	return out
+}
+
+// research is what agents found out about a stock, after how the one at work is doing.
+func (s State) research(ticker string) section {
+	out := s.agents(ticker)
+	var now []string
+	switch run := s.Agents[ticker]; {
+	case run.Doing != "":
+		now = []string{tree.Working.String() + " working now · " + run.Doing}
+	case run.Problem != "":
+		now = []string{tree.Failed.String() + " the last agent did not finish · g tries again", run.Problem}
+	case len(out.lines) == 0:
+		now = []string{"None yet · g starts one, which uses your own Claude account"}
+	}
+	if len(now) > 0 && len(out.lines) > 0 {
+		now = append(now, "")
+	}
+	return section{out.heading, slices.Concat(now, out.lines)}
 }

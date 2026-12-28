@@ -28,9 +28,13 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.pressAnswering(key)
 	}
 	m.status, m.found = "", ""
+	if key.String() == "q" {
+		return m.quit()
+	}
+	m.leaving = false
 	switch key.String() {
-	case "q":
-		return m, tea.Quit
+	case "g":
+		return m.research()
 	case "a":
 		return m.add()
 	case "x":
@@ -149,6 +153,7 @@ func (m Model) remove() (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.reading = false
+	m = m.stopAgent(subject)
 	return m.start(task{"Removing " + subject, m.jobs.remove(subject), nil})
 }
 

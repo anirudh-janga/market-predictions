@@ -78,6 +78,7 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 | `a` | Add a company by ticker |
 | `r` | Download what is new and analyse the selected stock again |
 | `R` | Do so for every stock, one after another, and then calculate for the US market |
+| `g` | Have an AI agent research the selected stock, or stop it. See [below](#with-an-ai-agent) |
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Find; `n` goes to the next match |
@@ -137,10 +138,20 @@ reads filings and news, and keeps a written opinion: bearish, neutral or bullish
 The opinion stands beside the forecast and never changes it, because no test shows that agents
 can predict returns. Like forecasts, opinions are never changed or deleted.
 
-Many sources of prices need an account. The agent asks you if it finds none that works without.
+**From the interface**, press `g` on a stock. This needs [Claude Code](https://code.claude.com/docs/en/setup),
+installed and signed in, but not the plugin. The agent works in the background for some minutes while
+you go on. The stock shows what it is doing, and its page holds the findings and the opinion, or
+why there is none. `g` again stops it. It also stops when you quit, and what it stored is kept.
 
-You start the agent yourself. While the interface is open, what the agent stores appears there
-within a few seconds. Agents use your own account with their maker, which may cost money.
+Such an agent can search the web, read web pages and use this program's tools, except those that
+import prices. It has no access to your files, a shell or your other connections. Missing
+prices are for you to import with `i`.
+
+**In the agent's own window**, set it up as below and ask it to research a stock. What it stores
+appears in the interface within a few seconds. There it can also look for missing prices.
+
+Agents use your own account with their maker, which may cost money. A run from the interface ends
+after thirty minutes at most.
 
 ### Set up an agent
 
@@ -163,7 +174,7 @@ within a few seconds. Agents use your own account with their maker, which may co
 
 | Agent | Checked | Not checked |
 |---|---|---|
-| Claude Code | The plugin passes `claude plugin validate --strict` | A whole job |
+| Claude Code | The plugin passes `claude plugin validate --strict`. Started by `g`, it finds the skill and connects to the server | A whole job |
 | OpenCode | It lists the skills and connects to the server | A whole job |
 | Antigravity | Nothing: written from its [documentation](https://antigravity.google/docs/build-plugins/) | Everything |
 
