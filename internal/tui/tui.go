@@ -31,6 +31,7 @@ type Model struct {
 	input   textinput.Model
 	busy    spinner.Model
 	work    []task          // the first is running, the others wait for it
+	meter   meter           // how far the first has come
 	begun   map[string]bool // stocks whose first analysis was started here
 	ended   int             // how much work has finished
 	marks   domain.Changes
@@ -52,7 +53,7 @@ type task struct {
 // interval is how often to look for results that agents stored; zero means never.
 func New(ctx context.Context, s Service, every time.Duration) Model {
 	m := Model{
-		jobs: jobs{ctx, s}, every: every, details: viewport.New(), input: textinput.New(),
+		jobs: jobs{ctx, s, &tracker{}}, every: every, details: viewport.New(), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
 	m.work = []task{{doing: "Opening", job: m.jobs.open()}}
@@ -75,6 +76,7 @@ func (m Model) lookLater() tea.Cmd {
 // Update handles a key, a new size or the outcome of work.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.handle(msg)
+	next.meter.steps = next.jobs.track.snapshot()
 	return next.fit(), cmd
 }
 
@@ -91,6 +93,8 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 		}
 		var cmd tea.Cmd
 		m.busy, cmd = m.busy.Update(msg)
+		m.meter = m.meter.advance()
+		m.tabs = m.tabs.with(m.tabs.tree().Animate())
 		return m, cmd
 	case lookDue:
 		return m, m.jobs.look(m.marks, m.ended)
@@ -130,6 +134,9 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 	}
 	if about := slices.Concat(msg.keep, preview); len(about) > 0 {
 		m.work = slices.Concat([]task{{"Predicting", m.jobs.predict(msg.keep, preview), about}}, m.work)
+	} else { // the bars stay while a prediction follows
+		m.jobs.track.clear()
+		m.meter = meter{}
 	}
 	return m.queueNew().next()
 }

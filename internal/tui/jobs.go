@@ -24,8 +24,8 @@ type Service interface {
 	Companies(ctx context.Context) ([]app.Company, error)
 	Browse() ([]app.Sector, error)
 	Unfollow(ctx context.Context, ticker string) error
-	Refresh(ctx context.Context) ([]app.Refreshed, error)
-	RefreshCompany(ctx context.Context, ticker string) ([]app.Refreshed, error)
+	Refresh(ctx context.Context, watch app.Watch) ([]app.Refreshed, error)
+	RefreshCompany(ctx context.Context, ticker string, watch app.Watch) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
 	Preview(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -68,6 +68,7 @@ type news struct {
 type jobs struct {
 	ctx     context.Context // of the program; Bubble Tea has no other way to end commands
 	service Service
+	track   *tracker // of the one piece of work that the user waits for
 }
 
 // read reads everything that is kept.
@@ -201,7 +202,20 @@ func (j jobs) forecasts(run forecaster, about []string) change {
 // predict makes forecasts of the companies, and keeps some of them for review.
 func (j jobs) predict(keep, preview []string) tea.Cmd {
 	return func() tea.Msg {
-		return j.done(both(j.forecasts(j.service.Compare, keep), j.forecasts(j.service.Preview, preview)), "", nil)
+		var made change
+		for _, one := range []struct {
+			run   forecaster
+			about []string
+		}{{j.service.Compare, keep}, {j.service.Preview, preview}} {
+			if len(one.about) == 0 {
+				continue
+			}
+			name := strings.Join(one.about, ", ")
+			j.track.set(predict, name, app.Running)
+			made = both(made, j.forecasts(one.run, one.about))
+			j.track.set(predict, name, app.Done)
+		}
+		return j.done(made, "", nil)
 	}
 }
 
@@ -223,7 +237,9 @@ func copied[V any](m map[string]V) map[string]V {
 
 func (j jobs) add(ticker, cik string) tea.Cmd {
 	return func() tea.Msg {
+		j.track.set(lookUp, ticker, app.Running)
 		c, err := j.service.Follow(j.ctx, ticker, cik)
+		j.track.set(lookUp, ticker, ending(err != nil))
 		if err != nil {
 			return j.done(nil, "", err)
 		}
@@ -247,15 +263,18 @@ func (j jobs) analyse(ticker string) tea.Cmd {
 // analysed downloads what is new about a company and calculates everything. The forecast
 // follows.
 func (j jobs) analysed(ticker string) finished {
-	sources, err := j.service.RefreshCompany(j.ctx, ticker)
+	j.plan(ticker)
+	sources, err := j.service.RefreshCompany(j.ctx, ticker, j.watchDownload)
 	return j.done(j.calculate(ticker), outcome(ticker, "its page", sources), err, updated(sources)...)
 }
 
 // analyseAll does so for all companies and the US market.
 func (j jobs) analyseAll(all []string) tea.Cmd {
 	return func() tea.Msg {
-		sources, err := j.service.Refresh(j.ctx)
-		return j.done(j.calculate(slices.Concat(all, []string{app.USMarket})...), outcome("Everything", "the Data tab", sources), err, updated(sources)...)
+		subjects := slices.Concat(all, []string{app.USMarket})
+		j.plan(subjects...)
+		sources, err := j.service.Refresh(j.ctx, j.watchDownload)
+		return j.done(j.calculate(subjects...), outcome("Everything", "the Data tab", sources), err, updated(sources)...)
 	}
 }
 
@@ -273,12 +292,40 @@ func outcome(what, where string, sources []app.Refreshed) string {
 	return what + " · updated"
 }
 
+// plan shows the calculations that follow the downloads, so that it is clear what is left.
+func (j jobs) plan(subjects ...string) {
+	for _, subject := range subjects {
+		for _, k := range j.service.Kinds() {
+			j.track.set(calculate, calculationOf(subject, k), app.Waiting)
+		}
+	}
+}
+
+func (j jobs) watchDownload(source string, p app.Progress) { j.track.set(download, source, p) }
+
+func calculationOf(subject string, k app.Kind) string {
+	return subject + " " + strings.ToLower(k.Title)
+}
+
+func ending(failed bool) app.Progress {
+	if failed {
+		return app.Failed
+	}
+	return app.Done
+}
+
 // calculate runs every calculation about the subjects, and returns the change that says
 // which could not be done.
 func (j jobs) calculate(subjects ...string) change {
 	failures := map[string][]string{}
 	for _, subject := range subjects {
-		_, failures[subject] = j.service.CalculateAll(j.ctx, subject)
+		for _, k := range j.service.Kinds() {
+			name := calculationOf(subject, k)
+			j.track.set(calculate, name, app.Running)
+			_, failed := j.service.CalculateAll(j.ctx, subject, k.Name)
+			j.track.set(calculate, name, ending(len(failed) > 0))
+			failures[subject] = append(failures[subject], failed...)
+		}
 	}
 	return func(s outline.State) outline.State {
 		s.Failures = copied(s.Failures)
@@ -303,6 +350,7 @@ func updated(sources []app.Refreshed) []string {
 
 func (j jobs) importPrices(ticker, path string) tea.Cmd {
 	return func() tea.Msg {
+		j.plan(ticker)
 		n, err := j.importFile(ticker, path)
 		if err != nil {
 			return j.done(nil, "", err)

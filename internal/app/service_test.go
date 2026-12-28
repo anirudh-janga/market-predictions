@@ -119,7 +119,7 @@ func TestRefreshSurvivesAnExchangeThatIsDown(t *testing.T) {
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Refresh(ctx)
+	got, err := s.Refresh(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestRefreshingACompanyDownloadsResearchOnceADay(t *testing.T) {
 		return nil, nil
 	})
 	s := app.NewService(open(t), registry{}, exchange{}, app.Worker{Calculator: worker(), Version: "1"}, []app.Dataset{research}, evidence.Report{}, func() time.Time { return c.now })
-	if _, err := s.RefreshCompany(ctx, "EXM"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := s.RefreshCompany(ctx, "EXM", nil); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a company that is not followed gave %v", err)
 	}
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
@@ -170,7 +170,7 @@ func TestRefreshingACompanyDownloadsResearchOnceADay(t *testing.T) {
 		if i == 2 {
 			c.now = c.now.AddDate(0, 0, 1)
 		}
-		got, err := s.RefreshCompany(ctx, "EXM")
+		got, err := s.RefreshCompany(ctx, "EXM", nil)
 		if err != nil || len(got) != want.sources || downloads != want.downloads || got[len(got)-1].Ticker != "EXM" {
 			t.Errorf("refresh %d: %+v, %v, %d downloads; want %+v", i, got, err, downloads, want)
 		}

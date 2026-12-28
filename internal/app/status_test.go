@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,7 +30,7 @@ func TestStatusSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(s, app.Freshness{Sources: 2, Untried: 2})
-	if _, err := s.Refresh(ctx); err != nil {
+	if _, err := s.Refresh(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	check(start(exchange{}), app.Freshness{Sources: 2, Known: true})
@@ -37,7 +38,7 @@ func TestStatusSurvivesARestart(t *testing.T) {
 	clock.now = clock.now.Add(5 * 24 * time.Hour)
 	s = start(exchange{down: true})
 	check(s, app.Freshness{Sources: 2, Known: true, Days: 5})
-	if _, err := s.Refresh(ctx); err != nil {
+	if _, err := s.Refresh(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	clock.now = clock.now.Add(24 * time.Hour)
@@ -65,6 +66,26 @@ func TestAnInterruptedRefreshIsNotKept(t *testing.T) {
 func interrupted(s *app.Service) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := s.Refresh(ctx)
+	_, err := s.Refresh(ctx, nil)
 	return err
+}
+
+func TestARefreshTellsHowEachSourceIsDoing(t *testing.T) {
+	t.Parallel()
+	ctx, s := context.Background(), service(t, open(t), evidence.Report{}, exchange{down: true}, newClock())
+	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
+		t.Fatal(err)
+	}
+	var told []string
+	words := map[app.Progress]string{app.Waiting: "waiting", app.Running: "running", app.Done: "done", app.Failed: "failed"}
+	watch := func(source string, p app.Progress) { told = append(told, source+" "+words[p]) } // one dataset, so one goroutine
+	if _, err := s.RefreshCompany(ctx, "EXM", watch); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"EXM accounts waiting", "EXM prices waiting", "EXM accounts running", "EXM accounts done", "EXM prices running", "EXM prices failed",
+	}
+	if !slices.Equal(told, want) {
+		t.Errorf("told %q, want %q", told, want)
+	}
 }

@@ -146,3 +146,15 @@ func TestEmptyTree(t *testing.T) {
 		t.Errorf("an empty tree shows %q", m.View())
 	}
 }
+
+func TestWorkingItemsMove(t *testing.T) {
+	m := tree.Model{}.SetSize(20, 5).SetNodes(tree.Leaf("a", "a").With(tree.Working), tree.Leaf("b", "b").With(tree.Ready))
+	seen := map[string]bool{}
+	for range 8 {
+		seen[ansi.Strip(m.View())] = true
+		m = m.Animate()
+	}
+	if len(seen) != 4 || !seen["  ◐ a\n  ● b"] || !seen["  ◑ a\n  ● b"] {
+		t.Errorf("the frames are %v", seen)
+	}
+}

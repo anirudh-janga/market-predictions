@@ -29,6 +29,7 @@ type service struct {
 	marks      domain.Changes
 	kept       []string // what forecasts were kept of
 	failure    string
+	midway     func()   // runs in the middle of an update
 	refreshed  []string // the companies that were updated alone
 	sources    []app.Refreshed
 	status     app.Status
@@ -54,11 +55,17 @@ func (s *service) Unfollow(_ context.Context, ticker string) error {
 	s.companies = slices.DeleteFunc(slices.Clone(s.companies), func(c app.Company) bool { return c.Ticker == ticker })
 	return nil
 }
-func (s *service) RefreshCompany(_ context.Context, ticker string) ([]app.Refreshed, error) {
+func (s *service) RefreshCompany(_ context.Context, ticker string, watch app.Watch) ([]app.Refreshed, error) {
 	s.refreshed = append(s.refreshed, ticker)
+	watch(ticker+" accounts", app.Failed)
+	watch(ticker+" prices", app.Running)
+	watch("Shiller", app.Waiting)
+	if s.midway != nil {
+		s.midway()
+	}
 	return []app.Refreshed{{Dataset: ticker + " prices", Ticker: ticker}}, nil
 }
-func (s *service) Refresh(context.Context) ([]app.Refreshed, error) {
+func (s *service) Refresh(context.Context, app.Watch) ([]app.Refreshed, error) {
 	return s.sources, nil
 }
 func (s *service) ImportPrices(_ context.Context, ticker string, csv io.Reader) (int, error) {
@@ -530,5 +537,24 @@ func fills(s *screen) {
 	for _, size := range []tea.WindowSizeMsg{{Width: 1, Height: 1}, {}, {Width: 20, Height: 8}} {
 		s.send(size)
 		_ = s.model.View() // must not panic
+	}
+}
+
+func TestProgressShowsWhileWorkRuns(t *testing.T) {
+	s := open(t)
+	var seen string
+	s.service.midway = func() {
+		s.model, _ = s.model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		seen = s.text()
+		fills(s)
+	}
+	s.press("a", "new 7", "enter")
+	for _, want := range []string{"Adding and analysing NEW", "Look up   ", " 1 of 1", "Download  ", " 1 of 3 · 1 failed · NEW prices", "Calculate ", " 0 of 2"} {
+		if !strings.Contains(seen, want) {
+			t.Errorf("midway the screen lacks %q:\n%s", want, seen)
+		}
+	}
+	if text := s.text(); strings.Contains(text, "Download") {
+		t.Errorf("the bars stay after the work has ended:\n%s", text)
 	}
 }

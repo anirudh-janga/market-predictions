@@ -26,6 +26,9 @@ const (
 // String returns the sign of the status.
 func (s Status) String() string { return [...]string{"", "●", "◐", "○", "✗"}[s] }
 
+// turning is the sign of Working, frame by frame.
+var turning = [...]string{"◐", "◓", "◑", "◒"}
+
 var statusStyles = map[Status]lipgloss.Style{
 	Ready:   lipgloss.NewStyle().Foreground(lipgloss.Green),
 	Working: lipgloss.NewStyle().Foreground(lipgloss.Yellow),
@@ -90,6 +93,7 @@ type Model struct {
 	top      int // first line on screen
 	width    int
 	height   int
+	frame    int // of the signs that move
 }
 
 // SetNodes replaces the items. Branches stay open and the same item stays selected, as far
@@ -234,13 +238,27 @@ func (m Model) draw(r row, selected bool) []string {
 		title = selectedStyle.Render(title)
 	}
 	if r.node.status != None {
-		title = statusStyles[r.node.status].Render(r.node.status.String()) + " " + title
+		title = statusStyles[r.node.status].Render(m.sign(r.node.status)) + " " + title
 	}
 	lines := []string{m.cut(indent + marker + title)}
 	for _, note := range r.node.notes {
 		lines = append(lines, m.cut(indent+"    "+noteStyle.Render(note)))
 	}
 	return lines
+}
+
+// Animate moves the signs of items that are being worked on by one frame.
+func (m Model) Animate() Model {
+	m.frame++
+	return m
+}
+
+func (m Model) sign(s Status) string {
+	const framesPerSign = 2
+	if s == Working {
+		return turning[m.frame/framesPerSign%len(turning)]
+	}
+	return s.String()
 }
 
 func (m Model) cut(line string) string { return ansi.Truncate(line, m.width, "…") }
