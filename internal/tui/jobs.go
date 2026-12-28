@@ -23,7 +23,9 @@ type Service interface {
 	Follow(ctx context.Context, ticker, cik string) (app.Company, error)
 	Companies(ctx context.Context) ([]app.Company, error)
 	Browse() ([]app.Sector, error)
+	Unfollow(ctx context.Context, ticker string) error
 	Refresh(ctx context.Context) ([]app.Refreshed, error)
+	RefreshCompany(ctx context.Context, ticker string) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
 	Preview(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -46,7 +48,7 @@ type finished struct {
 	news
 	status string
 	err    error
-	keep   []string // the companies to make and keep a forecast of
+	keep   []string // the stocks to make and keep a forecast of
 }
 
 // looked is the outcome of looking for new results in the background.
@@ -196,8 +198,8 @@ func (j jobs) forecasts(run forecaster, about []string) change {
 	}
 }
 
-// analyse makes forecasts of the companies, and keeps some of them for review.
-func (j jobs) analyse(keep, preview []string) tea.Cmd {
+// predict makes forecasts of the companies, and keeps some of them for review.
+func (j jobs) predict(keep, preview []string) tea.Cmd {
 	return func() tea.Msg {
 		return j.done(both(j.forecasts(j.service.Compare, keep), j.forecasts(j.service.Preview, preview)), "", nil)
 	}
@@ -219,20 +221,69 @@ func copied[V any](m map[string]V) map[string]V {
 	return out
 }
 
-func (j jobs) follow(ticker, cik string) tea.Cmd {
+func (j jobs) add(ticker, cik string) tea.Cmd {
 	return func() tea.Msg {
 		c, err := j.service.Follow(j.ctx, ticker, cik)
 		if err != nil {
 			return j.done(nil, "", err)
 		}
-		return j.done(nil, "Following "+c.Name+" · press u to fetch its data", nil)
+		return j.analysed(c.Ticker)
 	}
 }
 
-func (j jobs) refresh() tea.Cmd {
+func (j jobs) remove(ticker string) tea.Cmd {
+	return func() tea.Msg {
+		if err := j.service.Unfollow(j.ctx, ticker); err != nil {
+			return j.done(nil, "", err)
+		}
+		return j.done(nil, "Removed "+ticker+" · its past forecasts are kept", nil)
+	}
+}
+
+func (j jobs) analyse(ticker string) tea.Cmd {
+	return func() tea.Msg { return j.analysed(ticker) }
+}
+
+// analysed downloads what is new about a company and calculates everything. The forecast
+// follows.
+func (j jobs) analysed(ticker string) finished {
+	sources, err := j.service.RefreshCompany(j.ctx, ticker)
+	return j.done(j.calculate(ticker), outcome(ticker, "its page", sources), err, updated(sources)...)
+}
+
+// analyseAll does so for all companies and the US market.
+func (j jobs) analyseAll(all []string) tea.Cmd {
 	return func() tea.Msg {
 		sources, err := j.service.Refresh(j.ctx)
-		return j.done(nil, "Updated · see Data for each source", err, updated(sources)...)
+		return j.done(j.calculate(slices.Concat(all, []string{app.USMarket})...), outcome("Everything", "the Data tab", sources), err, updated(sources)...)
+	}
+}
+
+// outcome says how the downloads went, and where to read why any failed.
+func outcome(what, where string, sources []app.Refreshed) string {
+	failed := 0
+	for _, s := range sources {
+		if s.Error != "" {
+			failed++
+		}
+	}
+	if failed > 0 {
+		return fmt.Sprintf("%s · %d of %d downloads failed, see %s", what, failed, len(sources), where)
+	}
+	return what + " · updated"
+}
+
+// calculate runs every calculation about the subjects, and returns the change that says
+// which could not be done.
+func (j jobs) calculate(subjects ...string) change {
+	failures := map[string][]string{}
+	for _, subject := range subjects {
+		_, failures[subject] = j.service.CalculateAll(j.ctx, subject)
+	}
+	return func(s outline.State) outline.State {
+		s.Failures = copied(s.Failures)
+		maps.Copy(s.Failures, failures)
+		return s
 	}
 }
 
@@ -256,7 +307,7 @@ func (j jobs) importPrices(ticker, path string) tea.Cmd {
 		if err != nil {
 			return j.done(nil, "", err)
 		}
-		return j.done(nil, fmt.Sprintf("%s · %d prices are new or changed", ticker, n), nil, ticker)
+		return j.done(j.calculate(ticker), fmt.Sprintf("%s · %d prices are new or changed", ticker, n), nil, ticker)
 	}
 }
 
@@ -274,20 +325,4 @@ func (j jobs) importFile(ticker, path string) (int, error) {
 	}
 	defer func() { _ = f.Close() }()
 	return j.service.ImportPrices(j.ctx, ticker, f)
-}
-
-// calculate runs calculations, and then keeps a forecast of the company if asked.
-func (j jobs) calculate(subject string, forecast bool, kinds ...string) tea.Cmd {
-	return func() tea.Msg {
-		done, failed := j.service.CalculateAll(j.ctx, subject, kinds...)
-		var err error
-		if len(failed) > 0 {
-			err = errors.New(strings.Join(failed, "\n"))
-		}
-		var keep []string
-		if forecast {
-			keep = []string{subject}
-		}
-		return j.done(nil, fmt.Sprintf("%s · %d calculations done", subject, len(done)), err, keep...)
-	}
 }

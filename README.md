@@ -19,11 +19,12 @@ and game theory, could be shown to predict long-term returns or risk. See
     go install github.com/anirudh-janga/market-predictions/cmd/market@latest
     market
 
-This opens one screen with everything in a tree. To follow a company, open **Browse companies**,
-choose one and press `a`. For any other, press `a` elsewhere and type its ticker and SEC number, such
-as `AAPL 320193`. Then press `u` to download data and make a forecast. Volatility, chaos measures
-and simulations are calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first
-use.
+This opens a catalog of well-known companies. Press enter on one to add it to **My stocks**. The
+app then downloads its data, runs the calculations and makes a prediction. Press enter on the stock
+to read it all on one page: the prediction, what each model says and the evidence for it, fair
+value, risk and what is not known. For a company outside the catalog, press `a` and type its
+ticker and SEC number, such as `KO 21344`. Volatility, chaos measures and simulations are
+calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
 
 AI agents can update the data, run calculations and keep notes through a plugin with skills and
 an MCP server. The [user guide](docs/GUIDE.md#with-an-ai-agent) says how to set it up in Claude
@@ -37,11 +38,13 @@ You do everything in the interface. There are no other commands to type.
 
 | Key | Does |
 |---|---|
-| `a` | Follow the company selected under **Browse companies**; elsewhere, type which |
-| `u` | Update all data, and keep a forecast of each company that was updated |
-| `i` | Import a file of prices for the selected company |
-| `r` | Run the selected calculation, or everything for a company; on **Companies**, forecast them all |
-| `d` | Show the details of the selected item: a forecast, the evidence, a past forecast or a note |
+| enter | Add the selected company of the catalog and analyse it; open a stock's page |
+| tab, `1` to `5` | Show another tab: my stocks, catalog, past forecasts, evidence or data |
+| `a` | Add a company by ticker |
+| `r` | Download what is new and analyse the selected stock again |
+| `R` | Do so for all stocks |
+| `i` | Import a file of prices for the selected stock |
+| `x` | Remove the selected stock; its past forecasts are kept |
 | `/` | Find |
 | `q` | Quit |
 

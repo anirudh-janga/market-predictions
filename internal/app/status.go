@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
@@ -28,6 +29,19 @@ type Status struct {
 	Sources []Source // in the order in which they are updated
 	Data    Freshness
 	Worker  compute.State
+}
+
+// New returns the companies of which nothing was ever downloaded, by ticker.
+func (s Status) New() []string {
+	var out []string
+	tried := map[string]bool{}
+	for _, r := range s.Sources {
+		if r.Ticker != "" && !slices.Contains(out, r.Ticker) {
+			out = append(out, r.Ticker)
+		}
+		tried[r.Ticker] = tried[r.Ticker] || r.Tried != ""
+	}
+	return slices.DeleteFunc(out, func(t string) bool { return tried[t] })
 }
 
 // Status returns the state of every source in use, and of the worker. It is cheap enough to

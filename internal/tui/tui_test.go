@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -28,6 +29,7 @@ type service struct {
 	marks      domain.Changes
 	kept       []string // what forecasts were kept of
 	failure    string
+	refreshed  []string // the companies that were updated alone
 	sources    []app.Refreshed
 	status     app.Status
 }
@@ -47,6 +49,14 @@ func (*service) Browse() ([]app.Sector, error) {
 		{Name: "Chips", Companies: []app.Candidate{{Company: app.Company{Ticker: "CHP", Name: "Chip Maker", CIK: "0000000042"}, About: "Makes chips"}}},
 		{Name: "Software", Companies: []app.Candidate{{Company: app.Company{Ticker: "SFT", Name: "Soft Maker", CIK: "0000000043"}, About: "Writes software"}}},
 	}}}, nil
+}
+func (s *service) Unfollow(_ context.Context, ticker string) error {
+	s.companies = slices.DeleteFunc(slices.Clone(s.companies), func(c app.Company) bool { return c.Ticker == ticker })
+	return nil
+}
+func (s *service) RefreshCompany(_ context.Context, ticker string) ([]app.Refreshed, error) {
+	s.refreshed = append(s.refreshed, ticker)
+	return []app.Refreshed{{Dataset: ticker + " prices", Ticker: ticker}}, nil
 }
 func (s *service) Refresh(context.Context) ([]app.Refreshed, error) {
 	return s.sources, nil
@@ -83,11 +93,11 @@ func (s *service) Preview(_ context.Context, tickers ...string) (app.Comparison,
 func (*service) Kinds() []app.Kind {
 	return []app.Kind{{Name: "returns", Title: "Average return"}, {Name: "chaos", Title: "Chaos and memory"}}
 }
-func (s *service) CalculateAll(_ context.Context, subject string, kinds ...string) (done []app.Calculation, failed []string) {
-	if len(kinds) == 0 {
-		return nil, []string{"all of them failed" + s.failure}
+func (s *service) CalculateAll(_ context.Context, subject string, _ ...string) (done []app.Calculation, failed []string) {
+	if s.failure != "" {
+		return nil, []string{s.failure}
 	}
-	s.calculated = append(s.calculated, app.Calculation{Kind: kinds[0], Subject: subject, Evidence: "describes the past"})
+	s.calculated = []app.Calculation{{Kind: "returns", Subject: subject, Evidence: "describes the past"}}
 	return s.calculated, nil
 }
 func (s *service) Calculations(_ context.Context, subject string) ([]app.Calculation, error) {
@@ -159,7 +169,7 @@ func (s *screen) finish(cmd tea.Cmd) {
 }
 
 func (s *screen) press(keys ...string) {
-	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "left": tea.KeyLeft, "tab": tea.KeyTab}
+	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "left": tea.KeyLeft, "up": tea.KeyUp, "tab": tea.KeyTab}
 	for _, k := range keys {
 		if code, ok := special[k]; ok {
 			s.send(tea.KeyPressMsg{Code: code})
@@ -186,89 +196,138 @@ func (s *screen) shows(wanted ...string) {
 	}
 }
 
-func TestOpeningTheTreeDownToALeaf(t *testing.T) {
+func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
-	s.shows("Companies · 2", "US market", "Evidence · 0 of 48", "Past forecasts · 3 waiting", "Data")
+	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50 · neutral",
+		"5 years · -10.0% to +20.0% a year")
+}
+
+func TestAStockOpensAsOnePage(t *testing.T) {
+	const inTree = "BAD · Bad Corp"
+	s := open(t)
+	s.press("/EXM", "enter", "enter")
+	s.shows("EXM · Example Corp", "Prediction", "5 years  -10.0% to +20.0%", "bearish", "x remove")
+	if strings.Contains(s.text(), inTree) {
+		t.Errorf("the tree shows beside the page:\n%s", s.text())
+	}
+	s.press("esc")
+	s.shows(inTree)
+	s.press("/bad", "enter", "enter")
+	s.shows("No prediction", "no prices", "i imports prices from a file")
+}
+
+func TestTabs(t *testing.T) {
+	s := open(t)
+	s.press("down", "tab")
+	s.shows("[2 Catalog]", "▸ Chips")
+	s.press("3")
+	s.shows("[3 Past forecasts]", "No forecasts yet")
+	s.press("enter", "down", "left") // nothing to open or select
+	s.shows("[3 Past forecasts]", "No forecasts yet")
+	s.press("4")
+	s.shows("[4 Evidence]", "US market", "Summary · 0 of 48")
 	s.press("enter")
-	s.shows("✗ BAD · Bad Corp", "● EXM · Example Corp", "$12.50 · neutral", "5 years · -10.0% to +20.0% a year")
-	s.press("/EXM", "enter", "enter", "down", "enter", "down")
-	s.shows("▾ Outlook", "↑↓ move")
-	s.press("enter") // a leaf: its details show
-	s.shows("↑↓ scroll", "Middle · +0.0%")
-	s.press("esc", "left", "left")
-	s.shows("▸ Outlook", "↑↓ move")
-}
-
-func TestTheReasonForAMissingForecastIsShown(t *testing.T) {
-	s := open(t)
-	s.press("/bad", "enter", "d")
-	s.shows("No forecast", "no prices")
-}
-
-func TestDetailsReplaceTheTree(t *testing.T) {
-	const inTree, inDetails = "US market", "u updates all data"
-	s := open(t)
-	s.press("/bad", "enter")
-	s.shows(inTree, "d details")
-	if strings.Contains(s.text(), inDetails) {
-		t.Errorf("the details show before d is pressed:\n%s", s.text())
-	}
-	for _, back := range []string{"d", "esc"} {
-		s.press("d")
-		s.shows(inDetails, "d back")
-		if strings.Contains(s.text(), inTree) {
-			t.Errorf("the tree shows beside the details:\n%s", s.text())
-		}
-		s.press(back)
-		s.shows(inTree, "d details")
-	}
+	s.shows("Nothing calculated yet", "esc back")
+	s.press("tab") // also from a page
+	s.shows("[5 Data]")
+	s.press("tab")
+	s.shows("[1 My stocks · 2]")
+	s.send(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	s.shows("[5 Data]")
+	s.press("1", "enter")
+	s.shows("EXM · Example Corp", "Prediction") // still selected
 }
 
 func TestFind(t *testing.T) {
 	s := open(t)
-	s.press("/corp", "enter", "d")
-	s.shows("no prices") // the details of BAD
-	s.press("n", "d")
-	s.shows("bearish") // those of EXM
+	s.press("/corp", "enter", "enter")
+	s.shows("bearish") // the page of EXM, as BAD is selected first
+	s.press("n", "enter")
+	s.shows("no prices") // that of BAD
 	s.press("/zebra", "enter")
 	s.shows("Nothing found")
 }
 
-func TestFollow(t *testing.T) {
+func TestAddingByTicker(t *testing.T) {
 	s := open(t)
 	s.press("a", "one two three", "enter")
 	s.shows("Type a ticker", "one two three") // to be corrected
 	s.press("esc", "a", "qed 42")             // q is a letter here, not quit
 	s.shows("qed 42")
 	s.press("enter")
-	s.shows("Following New Corp", "Companies · 3")
+	s.shows("QED · updated", "My stocks · 3")
 	if s.quit {
 		t.Error("typing q ended the program")
 	}
+	s.press("a", "chp", "enter")
+	if got := s.service.companies[3]; got.CIK != "0000000042" {
+		t.Errorf("added %+v without the number that the catalog has", got)
+	}
 }
 
-func TestFollowFromTheListToChooseFrom(t *testing.T) {
+func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s := open(t)
-	s.press("down", "enter", "down", "enter")
-	s.shows("▾ Browse companies", "▾ Technology · 0 of 2 followed", "▸ Chips · 0 of 1 followed")
-	s.press("a") // no company is selected
-	s.shows("Ticker and SEC number")
-	s.press("esc", "down", "enter", "down")
-	s.shows("○ CHP · Chip Maker")
-	s.press("d")
-	s.shows("Makes chips", "Press a to follow")
-	s.press("d", "a")
-	s.shows("Following New Corp", "Companies · 3", "● CHP · Chip Maker", "Technology · 1 of 2 followed")
-	s.press("d")
-	s.shows("You follow this company")
-	s.press("d")
-	if got := s.service.companies[2]; got.Ticker != "CHP" || got.CIK != "0000000042" {
-		t.Errorf("followed %+v", got)
+	s.service.companies = nil
+	s.model = tui.New(context.Background(), s.service, 0)
+	s.finish(s.model.Init())
+	s.shows("[2 Catalog]", "▸ Chips · 0 of 1 added") // first, as there is no stock
+	s.press("1")
+	s.shows("No stocks yet")
+	s.press("2")
+	s.press("enter", "down")
+	s.shows("○ CHP · Chip Maker · Makes chips", "enter add")
+	s.press("r")
+	s.shows("Press enter to add Chip Maker")
+	s.press("enter")
+	s.shows("CHP · updated", "My stocks · 1", "● CHP · Chip Maker", "Chips · 1 of 1 added")
+	if got := s.service.companies[0]; got.Ticker != "CHP" || got.CIK != "0000000042" {
+		t.Errorf("added %+v", got)
 	}
-	s.press("a")
-	s.shows("You already follow Chip Maker")
-	if n := len(s.service.companies); n != 3 {
-		t.Errorf("%d companies are followed, want 3", n)
+	if !slices.Equal(s.service.refreshed, []string{"CHP"}) || !slices.Equal(s.service.kept, []string{"CHP"}) {
+		t.Errorf("updated %q and kept forecasts of %q, want CHP", s.service.refreshed, s.service.kept)
+	}
+	s.press("enter")
+	s.shows("[1 My stocks · 1]", "CHP · New Corp", "esc back") // its page
+	if n := len(s.service.companies); n != 1 {
+		t.Errorf("%d companies are followed, want 1", n)
+	}
+}
+
+func TestAStockFollowedByAnAgentIsAnalysed(t *testing.T) {
+	s, look := watching(t)
+	s.service.companies = append(s.service.companies, app.Company{Ticker: "NEW", Name: "New Corp"})
+	s.service.status = app.Status{Sources: []app.Source{{Refreshed: app.Refreshed{Dataset: "NEW prices", Ticker: "NEW"}}}}
+	s.service.marks = domain.Changes{Any: 2, Inputs: "more"}
+	look()
+	look() // the store never says that it was tried, but once is enough
+	s.shows("NEW · updated")
+	if !slices.Equal(s.service.refreshed, []string{"NEW"}) || !slices.Equal(s.service.kept, []string{"NEW"}) {
+		t.Errorf("updated %q and kept forecasts of %q, want NEW once", s.service.refreshed, s.service.kept)
+	}
+}
+
+func TestAStockNeverAnalysedIsAnalysedOnOpening(t *testing.T) {
+	s := &screen{t: t, service: newService()}
+	s.service.status = app.Status{Sources: []app.Source{
+		{Refreshed: app.Refreshed{Dataset: "BAD prices", Ticker: "BAD"}, Tried: "2026-06-30"}, {Refreshed: app.Refreshed{Dataset: "EXM prices", Ticker: "EXM"}},
+	}}
+	s.model = tui.New(context.Background(), s.service, 0)
+	s.finish(s.model.Init())
+	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
+		t.Errorf("updated %q, want only EXM, which was never tried", s.service.refreshed)
+	}
+}
+
+func TestRemoving(t *testing.T) {
+	s := open(t)
+	s.press("2", "x")
+	s.shows("Choose one of your stocks")
+	s.press("r")
+	s.shows("press R for all")
+	s.press("/bad", "enter", "enter", "x") // from its page
+	s.shows("Removed BAD", "[1 My stocks · 1]", "● EXM")
+	if len(s.service.companies) != 1 || s.service.companies[0].Ticker != "EXM" {
+		t.Errorf("left with %v", s.service.companies)
 	}
 }
 
@@ -278,8 +337,8 @@ func TestUpdateKeepsForecastsOnlyFromNewData(t *testing.T) {
 		{Dataset: "Shiller", Added: 1}, {Dataset: "BAD accounts", Ticker: "BAD"}, {Dataset: "EXM accounts", Ticker: "EXM"},
 		{Dataset: "BAD prices", Ticker: "BAD", Error: "no answer"}, {Dataset: "EXM prices", Ticker: "EXM"},
 	}
-	s.press("u")
-	s.shows("Updated · see Data")
+	s.press("R")
+	s.shows("Everything · 1 of 5 downloads failed, see the Data tab")
 	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
 		t.Errorf("forecasts were kept of %q, want EXM only, and not on opening", s.service.kept)
 	}
@@ -288,8 +347,8 @@ func TestUpdateKeepsForecastsOnlyFromNewData(t *testing.T) {
 func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
 	s := open(t)
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
-	s.service.marks.Inputs = "more" // by an agent, while the user's calculation runs
-	s.press("/average", "enter", "r", "/late", "enter", "d")
+	s.service.marks.Inputs = "more" // by an agent, while the user's work runs
+	s.press("/bad", "enter", "x", "/late", "enter", "enter")
 	s.shows("bearish")
 	if len(s.service.kept) != 0 {
 		t.Errorf("forecasts were kept of %q", s.service.kept)
@@ -305,8 +364,8 @@ func TestTheEndOfALongAnswerShows(t *testing.T) {
 
 func TestImport(t *testing.T) {
 	s := open(t)
-	s.press("i")
-	s.shows("Choose a company first")
+	s.press("2", "i")
+	s.shows("Choose one of your stocks first")
 	file := filepath.Join(t.TempDir(), "p.csv")
 	if err := os.WriteFile(file, []byte("prices"), 0o600); err != nil {
 		t.Fatal(err)
@@ -320,32 +379,16 @@ func TestImport(t *testing.T) {
 	s.shows("Problem: ", "no such file")
 }
 
-func TestRunAllCompanies(t *testing.T) {
+func TestAnalysingAStockAgain(t *testing.T) {
 	s := open(t)
-	s.press("r") // on the list of companies, which is selected first
-	if len(s.service.kept) != 1 || s.service.kept[0] != "BAD EXM" {
-		t.Errorf("forecasts were kept of %q, want both companies", s.service.kept)
+	s.press("/EXM", "enter", "enter", "r")
+	for range 40 {
+		s.press("down")
 	}
-	s.press("d")
-	s.shows("BAD · no forecast", "no prices", "EXM · $12.50", "chance of a gain")
-}
-
-func TestRunACalculation(t *testing.T) {
-	s := open(t)
-	s.press("/evidence", "enter", "r")
-	s.shows("Choose a company")
-	s.press("/EXM", "enter", "r")
-	s.shows("Problem: all of them failed")
-	s.press("/average", "enter", "r")
-	s.shows("Calculations · 1 of 2")
-	s.press("/average", "enter", "d")
-	for range 9 { // the US market has the same calculations
-		if strings.Contains(s.text(), "Trust · describes the past") {
-			return
-		}
-		s.press("n", "d")
+	s.shows("Average return", "trust · describes the past")
+	if !slices.Equal(s.service.refreshed, []string{"EXM"}) || !slices.Equal(s.service.kept, []string{"EXM"}) {
+		t.Errorf("updated %q and kept forecasts of %q, want EXM", s.service.refreshed, s.service.kept)
 	}
-	s.shows("Trust · describes the past")
 }
 
 // watching returns an open screen and a function that lets the time to look pass.
@@ -361,7 +404,10 @@ func watching(t *testing.T) (s *screen, look func()) {
 	tick := batch[2]() // the timer runs once, but its message can be sent again
 	return s, func() {
 		due, cmd := s.model.Update(tick)
-		s.model, _ = due.Update(cmd())
+		s.model, cmd = due.Update(cmd())
+		if follow, ok := cmd().(tea.BatchMsg); ok {
+			s.finish(follow[1]) // the first is the timer
+		}
 	}
 }
 
@@ -370,31 +416,23 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
 	s.service.marks.Any++
 	look()
-	s.press("/rates", "enter", "d")
-	s.shows("Source · https://example.com")
+	s.press("/us market", "enter", "enter")
+	s.shows("Rates rose.", "source · https://example.com")
 
 	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}}
 	s.service.marks.Any++
 	look()
-	s.press("/bearish", "enter", "d")
-	s.shows("Debt is rising.", "Untested. No forecast uses it.")
+	s.press("1")
+	s.shows("agent · bearish · untested")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}
 	look()
-	s.press("/late", "enter", "d")
+	s.press("/late", "enter", "enter")
 	s.shows("bearish") // it was analysed
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
 	}
-}
-
-func TestTheLastUpdateShowsAfterARestart(t *testing.T) {
-	s := &screen{t: t, service: newService()}
-	s.service.status = app.Status{Data: app.Freshness{Sources: 5, Failed: 1}}
-	s.model = tui.New(context.Background(), s.service, 0)
-	s.finish(s.model.Init())
-	s.shows("✗ Data", "4 of 5 sources updated")
 }
 
 func TestTheStatusIsCurrentWithoutNewData(t *testing.T) {
@@ -419,37 +457,40 @@ func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 	old := cmd() // read before the company is followed, shown after
 	s.press("a", "qed 42", "enter")
 	s.model, _ = s.model.Update(old)
-	s.shows("Companies · 3")
+	s.shows("My stocks · 3")
 }
 
-func TestOneWorkAtATime(t *testing.T) {
+func TestWorkWaitsItsTurn(t *testing.T) {
 	fake := newService()
 	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, 0)} // still opening
-	s.press("u")
-	s.shows("Wait until")
-	s.press("a", "qed 42", "enter")
-	s.shows("Wait until", "qed 42") // the answer is not lost
-	s.finish(s.model.Init())
-	s.press("enter")
-	s.shows("Following New Corp")
-	if strings.Contains(s.text(), "Wait until") {
-		t.Error("it still says to wait after the work ended")
+	s.press("a", "qed 42", "enter", "a", "chp", "enter", "a", "qed 42", "enter")
+	s.shows("Opening", "2 waiting", "Already asked for")
+	if len(fake.companies) != 2 {
+		t.Error("work ran before what came first had finished")
 	}
+	s.finish(s.model.Init())
+	s.shows("My stocks · 4", "CHP · updated")
+	if strings.Contains(s.text(), "waiting") || !slices.Equal(fake.refreshed, []string{"QED", "CHP"}) {
+		t.Errorf("updated %q, want QED and then CHP\n%s", fake.refreshed, s.text())
+	}
+}
+
+func TestWhyACalculationIsMissing(t *testing.T) {
+	s := open(t)
+	s.service.failure = strings.Repeat("traceback\n", 60) + "the cause"
+	s.press("/EXM", "enter", "enter", "r")
+	for range 120 {
+		s.press("down")
+	}
+	s.shows("the cause")
 }
 
 func TestALongProblem(t *testing.T) {
 	s := open(t)
-	s.service.failure = strings.Repeat("\ntraceback", 60) + "\nthe cause"
-	s.press("/EXM", "enter", "r")
-	s.shows("in full under Problem", "▸ ● EXM", "q quit")
+	s.press("/EXM", "enter", "i", strings.Repeat("folder/", 60)+"p.csv", "enter")
+	s.shows("in full under Problem in the Data tab", "● EXM", "q quit")
 	s.press("/problem", "enter", "enter")
-	for range 60 {
-		s.press("down")
-	}
-	s.shows("the cause")
-	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
-		t.Errorf("running a company kept forecasts of %q, want EXM", s.service.kept)
-	}
+	s.shows("no such file")
 }
 
 func TestQuit(t *testing.T) {
@@ -462,9 +503,9 @@ func TestQuit(t *testing.T) {
 
 func TestTheScreenIsFilledExactly(t *testing.T) {
 	s := open(t)
-	s.press("enter", "/bad", "enter")
+	s.press("/bad", "enter")
 	fills(s)
-	s.press("d")
+	s.press("enter")
 	fills(s)
 }
 

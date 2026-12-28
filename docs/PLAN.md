@@ -95,7 +95,8 @@ All are done. Each is one pull request, or a few where it grew. "Done" always in
 ## Part two: Python calculations, agent tools, one-screen interface
 
 Asked for by the owner on 2026-12-23. All stories are done except 40, which was dropped for the
-reason given below. Story 46 was asked for on 2026-12-25.
+reason given below. Story 46 was asked for on 2026-12-25 and
+story 49 on 2026-12-27.
 
 ### Calculations in Python
 
@@ -156,22 +157,22 @@ will call the worker for it.
 
 ```
 An experiment, for fun. Not financial advice; ...
-● data up to 3 days old · ○ worker starts when needed
-┌─ tree ──────────────────────┬─ details ─────────────────────────────┐
-│ ▾ Companies                 │ the chosen leaf, in full              │
-│   ▾ ● AAPL · Apple Inc.     │                                       │
-│       $428.10 · neutral     │                                       │
-│       ▸ Outlook             │                                       │
-│       ▸ Reasons             │                                       │
-│ ▸ Calculations              │                                       │
-│ ▸ Evidence · 48 tests       │                                       │
-│ ▸ Past forecasts · 6 waiting│                                       │
-└─────────────────────────────┴───────────────────────────────────────┘
-enter open · a follow · u update · i import · r run · / find · q quit
+● data updated today · ● worker ready
+[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
+  ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
+    $284.53 · neutral · $268.9 billion
+    5 years · -14.6% to +23.4% a year · 57% chance of a gain
+  ◐ NVDA · NVIDIA CORP
+    being analysed
+↑↓ move · tab next view · enter open · r analyse again · x remove · / find · q quit
 ```
 
-- Everything is on one screen. Enter opens a branch, or shows a leaf in the details.
-- An item can take several lines. Facts are separated by ` · `.
+- One flow: add a stock from the catalog, let it be analysed, read its page. Adding starts the
+  download, the calculations and the prediction. Work that is asked for meanwhile waits its turn.
+- A stock's page has everything about it: prediction, models with their evidence, fair value,
+  risk, calculations, findings of agents, data and limits.
+- A stock is analysed as soon as it is followed, whoever followed it.
+- Each tab is a view of its own, and keeps what is open and selected in it.
 - Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
 - The tree is a component of its own that knows nothing about companies.
 
@@ -223,6 +224,7 @@ interface shows it as soon as it is in the database.
 | 46 | Browse companies, technology first | Listed by group in the tree; one key follows the selected one; every number and ticker checked with the SEC |
 | 47 | Research by an agent | A skill for one company fetches missing data and runs the models. The agent's opinion is kept beside the forecast, dated, marked untested, and used by no forecast |
 | 48 | Status line for data and worker | It says how old the data is and whether the worker can calculate, without starting it |
+| 49 | Catalog, analysis, page | One key adds a stock and analyses it; its prediction and analysis are on one page; a stock can be removed without losing its past forecasts |
 
 ## Not planned
 
