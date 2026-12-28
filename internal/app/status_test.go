@@ -29,18 +29,25 @@ func TestStatusSurvivesARestart(t *testing.T) {
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
-	check(s, app.Freshness{Sources: 2, Untried: 2})
+	due := func(got app.Status, want ...string) {
+		t.Helper()
+		if !slices.Equal(got.Due, want) {
+			t.Errorf("due are %q, want %q", got.Due, want)
+		}
+	}
+	due(check(s, app.Freshness{Sources: 2, Untried: 2}), "EXM")
 	if _, err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
-	check(start(exchange{}), app.Freshness{Sources: 2, Known: true})
+	due(check(start(exchange{}), app.Freshness{Sources: 2, Known: true}))
 
 	clock.now = clock.now.Add(5 * 24 * time.Hour)
 	s = start(exchange{down: true})
-	check(s, app.Freshness{Sources: 2, Known: true, Days: 5})
-	if _, err := s.Refresh(ctx); err != nil {
-		t.Fatal(err)
+	due(check(s, app.Freshness{Sources: 2, Known: true, Days: 5}), "EXM")
+	if got, err := s.Refresh(ctx); err != nil || got[1].Error == "" {
+		t.Fatal(got, err)
 	}
+	due(check(s, app.Freshness{Sources: 2, Failed: 1, Known: true, Days: 5}), "EXM") // the prices failed
 	clock.now = clock.now.Add(24 * time.Hour)
 	got := check(start(exchange{}), app.Freshness{Sources: 2, Failed: 1, Known: true, Days: 6}) // the prices are older than the accounts
 	want := app.Source{Refreshed: app.Refreshed{Dataset: "EXM prices", Error: "no answer; a price file can be imported instead", Ticker: "EXM"}, Tried: "2026-07-05", Updated: "2026-06-30"}

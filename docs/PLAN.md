@@ -164,7 +164,7 @@ An experiment, for fun. Not financial advice; ...
     5 years · -14.6% to +23.4% a year · 57% chance of a gain
   ◐ NVDA · NVIDIA CORP
     being analysed
-↑↓ move · tab next view · enter open · r analyse again · x remove · / find · q quit
+↑↓ move · tab next view · enter open · x remove · / find · q quit
 ```
 
 - One flow: add a stock from the catalog, let it be analysed, read its page. Adding starts the
@@ -227,6 +227,7 @@ interface shows it as soon as it is in the database.
 | 49 | Catalog, analysis, page | One key adds a stock and analyses it; its prediction and analysis are on one page; a stock can be removed without losing its past forecasts |
 | 50 | Progress of running work | Bars show how many downloads, calculations and predictions have ended and which run now; items being worked on move |
 | 51 | Live screens | Results, downloads and findings of agents show as they come in, without a key press |
+| 52 | Automatic updates | While open, the app brings every stock and the US market up to date once a day, and tries again hourly what failed |
 
 ## Not planned
 
