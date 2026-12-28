@@ -11,8 +11,13 @@ import (
 )
 
 func (s State) market() item {
-	out := item{id: app.USMarket, title: "US market", detail: page(s.calculations(app.USMarket), s.agents(app.USMarket))}
-	if len(out.detail) == 0 {
+	out := item{id: app.USMarket, title: "US market"}
+	for _, part := range []item{s.calculations(app.USMarket), s.agents(app.USMarket)} {
+		if len(part.children) > 0 {
+			out.children = append(out.children, part)
+		}
+	}
+	if len(out.children) == 0 {
 		out.status, out.detail = tree.Empty, []string{"Nothing calculated yet · press R"}
 	}
 	if s.Busy[app.USMarket] {
@@ -77,7 +82,7 @@ func (s State) past() item {
 		return out
 	}
 	summary := fmt.Sprintf("%d waiting · %d judged · %d inside their range · %d due without a price", r.Waiting, r.Judged, r.Inside, r.NoPrice)
-	out.children = []item{{id: "summary", title: summary, detail: []string{summary, "", r.Note}}}
+	out.children = []item{{id: "summary", title: summary, detail: []string{r.Note}}}
 	for _, f := range r.Items {
 		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Ticker })
 		if i < 0 {
@@ -99,10 +104,7 @@ func (s State) past() item {
 func forecast(f app.Result, note string) item {
 	out := item{
 		title: fmt.Sprintf("%s · due %s", years(f.Outlook.Years), f.Due), status: tree.Empty, notes: []string{"made " + f.Made + " · " + f.Status},
-		detail: []string{
-			"Made · " + f.Made, "Due · " + f.Due,
-			"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High) + " a year", "Status · " + f.Status,
-		},
+		detail: []string{"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High) + " a year"},
 	}
 	if f.Growth != nil && f.Inside != nil {
 		out.status = map[bool]tree.Status{true: tree.Ready, false: tree.Failed}[*f.Inside]

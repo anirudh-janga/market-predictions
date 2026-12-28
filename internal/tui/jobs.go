@@ -286,7 +286,7 @@ func outcome(ticker string, sources []app.Refreshed) string {
 		}
 	}
 	if failed > 0 {
-		return fmt.Sprintf("%s · %d of %d downloads failed, see its page", ticker, failed, len(sources))
+		return fmt.Sprintf("%s · %d of %d downloads failed, see its data", ticker, failed, len(sources))
 	}
 	return ticker + " · updated"
 }

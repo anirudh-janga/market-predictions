@@ -226,18 +226,23 @@ func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 		"5 years · -10.0% to +20.0% a year")
 }
 
-func TestAStockOpensAsOnePage(t *testing.T) {
-	const inTree = "BAD · Bad Corp"
+func TestAStockOpensInPlace(t *testing.T) {
+	const inside = "What the models say"
 	s := open(t)
 	s.press("/EXM", "enter", "enter")
-	s.shows("EXM · Example Corp", "Prediction", "5 years  -10.0% to +20.0%", "bearish", "x remove")
-	if strings.Contains(s.text(), inTree) {
-		t.Errorf("the tree shows beside the page:\n%s", s.text())
+	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "5 years  -10.0% to +20.0%", "bearish", inside)
+	s.press("down", "down", "down", "down") // the keys for the stock also work on what is inside it
+	s.shows("r analyse again", "x remove")
+	s.press("r")
+	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
+		t.Errorf("updated %q, want EXM", s.service.refreshed)
 	}
-	s.press("esc")
-	s.shows(inTree)
+	s.press("esc", "esc") // to the stock, and close it
+	if strings.Contains(s.text(), inside) {
+		t.Errorf("the stock stays open:\n%s", s.text())
+	}
 	s.press("/bad", "enter", "enter")
-	s.shows("No prediction", "no prices", "i imports prices from a file")
+	s.shows("no prices", "i imports prices from a file")
 }
 
 func TestTabs(t *testing.T) {
@@ -251,21 +256,21 @@ func TestTabs(t *testing.T) {
 	s.press("4")
 	s.shows("[4 Evidence]", "US market", "Summary · 0 of 48")
 	s.press("enter")
-	s.shows("Nothing calculated yet", "esc back")
-	s.press("tab") // also from a page
+	s.shows("Nothing calculated yet")
+	s.press("tab")
 	s.shows("[5 Data]")
 	s.press("tab")
 	s.shows("[1 My stocks · 2]")
 	s.send(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	s.shows("[5 Data]")
 	s.press("1", "enter")
-	s.shows("EXM · Example Corp", "Prediction") // still selected
+	s.shows("EXM · Example Corp", "What the models say") // still selected
 }
 
 func TestFind(t *testing.T) {
 	s := open(t)
 	s.press("/corp", "enter", "enter")
-	s.shows("bearish") // the page of EXM, as BAD is selected first
+	s.shows("bearish") // inside EXM, as BAD is selected first
 	s.press("n", "enter")
 	s.shows("no prices") // that of BAD
 	s.press("/zebra", "enter")
@@ -311,7 +316,7 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 		t.Errorf("updated %q and kept forecasts of %q, want CHP", s.service.refreshed, s.service.kept)
 	}
 	s.press("enter")
-	s.shows("[1 My stocks · 1]", "CHP · New Corp", "esc back") // its page
+	s.shows("[1 My stocks · 1]", "▾ ✗ CHP · New Corp", "no prices") // open
 	if n := len(s.service.companies); n != 1 {
 		t.Errorf("%d companies are followed, want 1", n)
 	}
@@ -380,7 +385,7 @@ func TestRemoving(t *testing.T) {
 	s.shows("Choose one of your stocks")
 	s.press("r")
 	s.shows("press R for all")
-	s.press("/bad", "enter", "enter", "x") // from its page
+	s.press("/bad", "enter", "enter", "down", "x") // from inside it
 	s.shows("Removed BAD", "[1 My stocks · 1]", "● EXM")
 	if len(s.service.companies) != 1 || s.service.companies[0].Ticker != "EXM" {
 		t.Errorf("left with %v", s.service.companies)
@@ -476,10 +481,7 @@ func TestATokenForPricesIsAskedForOnce(t *testing.T) {
 
 func TestAnalysingAStockAgain(t *testing.T) {
 	s := open(t)
-	s.press("/EXM", "enter", "enter", "r")
-	for range 40 {
-		s.press("down")
-	}
+	s.press("/EXM", "enter", "enter", "r", "/calculations", "enter", "enter", "down", "enter")
 	s.shows("Average return", "trust · describes the past")
 	if !slices.Equal(s.service.refreshed, []string{"EXM"}) || !slices.Equal(s.service.kept, []string{"EXM"}) {
 		t.Errorf("updated %q and kept forecasts of %q, want EXM", s.service.refreshed, s.service.kept)
@@ -512,7 +514,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.marks.Any++
 	look()
 	s.shows("New from an agent · note on the US market")
-	s.press("/us market", "enter", "enter")
+	s.press("/us market", "enter", "enter", "down", "enter", "down", "enter")
 	s.shows("Rates rose.", "source · https://example.com")
 
 	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}}
@@ -575,7 +577,7 @@ func TestWorkWaitsItsTurn(t *testing.T) {
 func TestWhyACalculationIsMissing(t *testing.T) {
 	s := open(t)
 	s.service.failure = strings.Repeat("traceback\n", 60) + "the cause"
-	s.press("/EXM", "enter", "enter", "r")
+	s.press("/EXM", "enter", "enter", "r", "/calculations", "enter", "enter", "/not possible", "enter", "enter")
 	for range 200 {
 		s.press("down")
 	}
@@ -693,7 +695,7 @@ func TestAnAgentWorksInTheBackground(t *testing.T) {
 	fills(s)
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	s.press("enter")
-	s.shows("working now · reading a web page")
+	s.shows("agent · reading a web page", "What the models say")
 	s.press("r") // other work does not wait for the agent
 	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
 		t.Errorf("updated %v while the agent worked", s.service.refreshed)
@@ -701,7 +703,7 @@ func TestAnAgentWorksInTheBackground(t *testing.T) {
 	end <- nil
 	follow()
 	s.shows("The agent finished EXM", "g agent analysis")
-	if strings.Contains(s.text(), "working now") {
+	if strings.Contains(s.text(), "agent · reading") {
 		t.Errorf("the agent still shows:\n%s", s.text())
 	}
 }
@@ -714,7 +716,7 @@ func TestWhyAnAgentFailed(t *testing.T) {
 	follow()
 	s.shows("The agent on EXM did not finish")
 	s.press("enter")
-	s.shows("✗ the last agent did not finish · g tries again", "not signed in")
+	s.shows("The last agent did not finish · g tries again", "not signed in")
 }
 
 func TestStoppingAnAgent(t *testing.T) {

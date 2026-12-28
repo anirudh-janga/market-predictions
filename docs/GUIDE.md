@@ -62,8 +62,9 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 
 `market` opens it. Tabs separate the views. Press `tab` for the next one, or its number:
 
-1. **My stocks** lists those you added, each with its prediction in short. Press enter on one for
-   its page. This tab shows first once you have a stock; before that, the catalog does.
+1. **My stocks** lists those you added, each with its prediction in short. Press enter on one to
+   open it in place: the prediction in full, and below it the models, fair value, risk,
+   calculations, findings of agents, data and limits. Open those in the same way. This tab shows first once you have a stock; before that, the catalog does.
 2. **Catalog** lists well-known technology companies by group, such as Chips or Software. `●` marks
    those you added. Being listed says nothing about how a company may do.
 3. **Past forecasts** compares them with what happened.
@@ -72,10 +73,10 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 
 | Key | Does |
 |---|---|
-| ↑ ↓ | Move |
+| ↑ ↓ | Move; in a text that is longer than the screen, scroll |
 | tab, shift+tab, `1` to `5` | Show another tab |
-| enter | Add the selected company of the catalog and analyse it; open a stock's page, a branch or an item |
-| esc | Back |
+| enter | Add the selected company of the catalog and analyse it; open or close anything marked `▸` |
+| esc | Close the item, or go to the one that holds it |
 | `a` | Add a company by ticker |
 | `r` | Download what is new and analyse the selected stock again |
 | `R` | Do so for every stock, one after another, and then calculate for the US market |
@@ -85,6 +86,8 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Find; `n` goes to the next match |
 | `q` | Quit |
+
+The keys for a stock also work on anything inside it.
 
 `●` ready, `◐` working, `○` no data, `✗` failed. An analysis keeps a forecast if all downloads for
 the stock worked. The first one kept each day is final. What an
@@ -108,12 +111,12 @@ The line under the notice says how old the data is, counted from the last succes
 the source that has waited longest, and how many sources failed last time. It also shows the
 worker, which runs the calculations and starts when one first needs it. "Not available" means
 that Python or uv is missing, and "failed" that the worker stopped. Press `r` on a stock to try
-again; its page gives the reason.
+again; **Calculations** inside the stock gives the reason.
 
 ## Calculations
 
-Every analysis of a stock runs its calculations, and their results are on its page. Below them is
-what agents concluded and noted, with sources. `R` also runs them for the US
+Every analysis of a stock runs its calculations, and their results are inside it under
+**Calculations**. **From agents** has what agents concluded and noted, with sources. `R` also runs them for the US
 market; those are under **Evidence**.
 
 The kinds are returns, volatility, chaos and simulation. They need ten,
@@ -145,7 +148,7 @@ can predict returns. Like forecasts, opinions are never changed or deleted.
 
 **From the interface**, press `g` on a stock. This needs [Claude Code](https://code.claude.com/docs/en/setup),
 installed and signed in, but not the plugin. The agent works in the background for some minutes while
-you go on. The stock shows what it is doing, and its page holds the findings and the opinion, or
+you go on. The stock shows what it is doing, and inside it are the findings and the opinion, or
 why there is none. `g` again stops it. It also stops when you quit, and what it stored is kept.
 
 Such an agent can search the web, read web pages and use this program's tools, except those that

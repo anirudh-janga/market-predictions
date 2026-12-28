@@ -89,41 +89,54 @@ func TestViews(t *testing.T) {
 	}
 }
 
-func TestDetails(t *testing.T) {
-	o := outline.Build(state())
-	for path, want := range map[string]string{
-		"stocks/EXM":            "5 years  -10.0% to +20.0%  +0.0%",
-		"stocks/BAD":            "analyse BAD: no prices",
-		"stocks/NEW":            "Not analysed yet",
-		"evidence/us-market":    "Again.\n  source · https://example.com",
-		"evidence/garch/3":      "Not run on the held-back data",
-		"past/EXM/2024-01-01 1": "Price growth · +3.0% a year",
-		"data/EXM prices":       "no answer\n\nLast updated · 2026-06-18",
-		"data/Shiller":          "Updated · 2026-06-30",
-		"data/NEW prices":       "Not downloaded yet",
+// inside draws what the item at a path holds, with its parents.
+func inside(s outline.State, path string) string {
+	p := tree.Path(strings.Split(path, "/"))
+	return screen(outline.Build(s), p[0], p[1:])
+}
+
+func TestWhatItemsHold(t *testing.T) {
+	for path, wanted := range map[string][]string{
+		"stocks/EXM": {
+			"5 years  -10.0% to +20.0%  +0.0%", "bearish ", "neutral: no model here has shown", "▸ What the models say · 1", "▸ Fair value",
+			"Risk · beta", "▸ Calculations · 1 done", "▸ From agents · 2 · untested", "▸ ✗ Data · 1 failed", "▸ Limits",
+		},
+		"stocks/EXM/models":                {"▸ ● value · for · evidence: 1 year not supported, 3 years weak"},
+		"stocks/EXM/models/value":          {"cheap", "Claims +0.0% in the first year"},
+		"stocks/EXM/fair value":            {"No model fits this company."},
+		"stocks/EXM/calculations":          {"▸ ● Average return", "▸ ✗ Not possible"},
+		"stocks/EXM/calculations/returns":  {"Average · 7.5% a year", "trust · describes the past"},
+		"stocks/EXM/calculations/failed":   {"· chaos: too few prices"},
+		"stocks/EXM/agents/opinion 2":      {"▾ bearish · claude-code · 2026-06-30", "Debt is rising."},
+		"stocks/EXM/data":                  {"✗ EXM prices · failed on 2026-06-30", "no answer"},
+		"stocks/EXM/limits":                {"· mind this", "Cannot say", "· time to fair value"},
+		"stocks/BAD":                       {"analyse BAD: no prices", "i imports prices from a file", "▸ From agents · none yet"},
+		"stocks/BAD/agents":                {"g starts one"},
+		"stocks/NEW":                       {"Not analysed yet"},
+		"evidence/us-market/agents/note 1": {"Rates rose.", "Again.", "source · https://example.com"},
+		"evidence/garch/3":                 {"Not run on the held-back data"},
+		"past/EXM/2024-01-01 1":            {"made 2024-01-01", "Price growth · +3.0% a year"},
+		"data/EXM prices":                  {"no answer", "Last updated · 2026-06-18"},
+		"data/Shiller":                     {"Updated · 2026-06-30"},
+		"data/NEW prices":                  {"Not downloaded yet"},
 	} {
-		if title, text := o.Detail(strings.Split(path, "/")); title == "" || !strings.Contains(text, want) {
-			t.Errorf("%s shows %q and\n%s\nwant %q", path, title, text, want)
+		got := inside(state(), path)
+		for _, want := range wanted {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s lacks %q:\n%s", path, want, got)
+			}
 		}
-	}
-	if title, text := o.Detail(tree.Path{"stocks", "GONE"}); title != "" || text != "" {
-		t.Errorf("an item that is gone shows %q, %q", title, text)
 	}
 }
 
-func TestAStocksPageHasEverything(t *testing.T) {
-	_, text := outline.Build(state()).Detail(outline.Stock("EXM"))
-	at := 0
-	for _, want := range []string{ // in this order
-		"Prediction\n", "bearish", "no model here has shown", "What the models say\n  ● value · for · evidence: 1 year not supported, 3 years weak\n    cheap",
-		"Fair value", "Risk", "Calculations", "Average · 7.5% a year", "trust · describes the past", "Not possible\n  · chaos: too few prices",
-		"From agents · untested", "Debt is rising.", "Data\n  ✗ EXM prices", "no answer", "Limits\n  · mind this", "Cannot say\n  · time to fair value",
-	} {
-		i := strings.Index(text[at:], want)
-		if i < 0 {
-			t.Fatalf("the page lacks %q after what comes before it:\n%s", want, text)
-		}
-		at += i
+func TestAgentAtWork(t *testing.T) {
+	s := state()
+	s.Agents = map[string]outline.Agent{"EXM": {Doing: "reading"}, "BAD": {Problem: "not signed in"}}
+	if got := inside(s, "stocks/EXM"); !strings.Contains(got, "◐ EXM") || !strings.Contains(got, "agent · reading") {
+		t.Errorf("a working agent does not show:\n%s", got)
+	}
+	if got := inside(s, "stocks/BAD"); !strings.Contains(got, "agent · did not finish") || !strings.Contains(got, "not signed in") {
+		t.Errorf("the reason why an agent failed does not show:\n%s", got)
 	}
 }
 
@@ -182,7 +195,7 @@ func TestWhatAPathIsAbout(t *testing.T) {
 	s := state()
 	s.Sectors = []app.Sector{{Name: "T", Groups: []app.Group{{Name: "C", Companies: []app.Candidate{{Company: app.Company{Ticker: "EXM"}}, {Company: app.Company{Ticker: "CHP"}}}}}}}
 	for path, want := range map[string]string{
-		"stocks": "", "stocks/BAD": "BAD", "catalog/T · C/EXM": "EXM", "evidence": "",
+		"stocks": "", "stocks/BAD": "BAD", "stocks/BAD/data": "BAD", "catalog/T · C/EXM": "EXM", "evidence": "",
 	} {
 		if got, ok := s.Subject(strings.Split(path, "/")); got != want || ok != (want != "") {
 			t.Errorf("%s is about %q, %v; want %q", path, got, ok, want)
@@ -197,13 +210,13 @@ func TestAForecastKeepsItsPlace(t *testing.T) {
 	forecast := func(ticker, made string) app.Result {
 		return app.Result{Ticker: ticker, Made: made, Due: made + " later", Outlook: app.Outlook{Years: 1}}
 	}
-	path := tree.Path{"past", "EXM", "2026-06-30 1"}
 	for _, items := range [][]app.Result{
 		{forecast("EXM", "2026-06-30")},
 		{forecast("EXM", "2026-06-01"), forecast("AAA", "2026-06-30"), forecast("EXM", "2026-06-30"), forecast("EXM", "2026-06-30")},
 	} {
-		if _, text := outline.Build(outline.State{Review: app.Review{Items: items}}).Detail(path); !strings.Contains(text, "Due · 2026-06-30 later") {
-			t.Errorf("with %d forecasts the item shows %q", len(items), text)
+		text := inside(outline.State{Review: app.Review{Items: items}}, "past/EXM/2026-06-30 1")
+		if _, after, open := strings.Cut(text, "▾ ○ 1 year · due 2026-06-30 later"); !open || !strings.Contains(after, "Range") {
+			t.Errorf("with %d forecasts it shows\n%s", len(items), text)
 		}
 	}
 }
@@ -218,7 +231,7 @@ func TestSignOfAModel(t *testing.T) {
 		a := s.Analyses["EXM"]
 		a.Reasons = []app.Reason{r}
 		s.Analyses["EXM"] = a
-		if _, got := outline.Build(s).Detail(outline.Stock("EXM")); !strings.Contains(got, want+" value") {
+		if got := inside(s, "stocks/EXM/models"); !strings.Contains(got, want+" value") {
 			t.Errorf("grades %s: want the sign %s in\n%s", grades, want, got)
 		}
 	}

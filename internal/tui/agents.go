@@ -112,13 +112,13 @@ func (m Model) finishAgent(msg agentEnded) Model {
 	m.agents = m.agents.ended(msg.ticker)
 	switch {
 	case msg.err == nil:
-		m.status = "The agent finished " + msg.ticker + " · its opinion is on the stock's page"
+		m.status = "The agent finished " + msg.ticker + " · open the stock to read its opinion"
 		return m.note(msg.ticker, outline.Agent{})
 	case m.state.Agents[msg.ticker].Doing == stopping:
 		m.status = "The agent on " + msg.ticker + " was stopped · what it stored is kept"
 		return m.note(msg.ticker, outline.Agent{})
 	default:
-		m.status = "The agent on " + msg.ticker + " did not finish · the stock's page says why"
+		m.status = "The agent on " + msg.ticker + " did not finish · open the stock to see why"
 		return m.note(msg.ticker, outline.Agent{Problem: msg.err.Error()})
 	}
 }

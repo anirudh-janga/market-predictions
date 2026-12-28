@@ -10,7 +10,6 @@ import (
 
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textinput"
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
@@ -27,8 +26,6 @@ type Model struct {
 	state   outline.State
 	outline outline.Outline
 	tabs    tabs
-	details viewport.Model
-	reading bool // the details show instead of the tab's items
 	asking  question
 	about   string // the company whose file is asked for
 	input   textinput.Model
@@ -65,7 +62,7 @@ type Every struct {
 // it is open, it brings each stock up to date once a day. The researcher starts agents.
 func New(ctx context.Context, s Service, r Researcher, every Every) Model {
 	m := Model{
-		jobs: jobs{ctx, s, &tracker{}}, agents: agents{ctx: ctx, researcher: r}, every: every, details: viewport.New(), input: textinput.New(),
+		jobs: jobs{ctx, s, &tracker{}}, agents: agents{ctx: ctx, researcher: r}, every: every, input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
 	m.work = []task{{doing: "Opening", job: m.jobs.open()}}
@@ -295,11 +292,7 @@ func (m Model) next() (Model, tea.Cmd) {
 	return m, tea.Batch(m.work[0].job, m.busy.Tick)
 }
 
-// turnTo changes the tabs, and shows the details of a newly selected item from their start.
-func (m Model) turnTo(t tabs) Model {
-	if !slices.Equal(t.selected(), m.tabs.selected()) {
-		m.details.GotoTop()
-	}
+func (m Model) with(t tabs) Model {
 	m.tabs = t
 	return m
 }

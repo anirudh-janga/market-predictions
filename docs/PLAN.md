@@ -166,13 +166,13 @@ An experiment, for fun. Not financial advice; ...
     5 years · -14.6% to +23.4% a year · 57% chance of a gain
   ◐ NVDA · NVIDIA CORP
     being analysed
-↑↓ move · tab next view · enter open · x remove · / find · q quit
+↑↓ move · tab next view · enter open or close · x remove · / find · q quit
 ```
 
-- One flow: add a stock from the catalog, let it be analysed, read its page. Adding starts the
+- One flow: add a stock from the catalog, let it be analysed, open it. Adding starts the
   download, the calculations and the prediction. Work that is asked for meanwhile waits its turn.
-- A stock's page has everything about it: prediction, models with their evidence, fair value,
-  risk, calculations, findings of agents, data and limits.
+- A stock opens in place, and has everything about it: prediction, models with their evidence,
+  fair value, risk, calculations, findings of agents, data and limits. There are no separate pages.
 - A stock is analysed as soon as it is followed, whoever followed it.
 - Each tab is a view of its own, and keeps what is open and selected in it.
 - Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
@@ -246,7 +246,8 @@ analysis is what the user starts.
 | 51 | Live screens | Results, downloads and findings of agents show as they come in, without a key press |
 | 52 | Automatic updates | While open, the app brings every stock and the US market up to date once a day, and tries again hourly what failed |
 | 53 | Agent analysis from the interface | One key starts Claude Code in the background on a stock; the stock shows what it is doing, then its opinion or why there is none; it can be stopped and does not outlive the program |
-| 54 | Prices from a documented service | The user pastes a free token once, in the interface; it is checked, kept in a file only they can read, and shown nowhere; prices are adjusted for splits only |
+| 54 | Details in the tree | Everything about a stock, and any other item, opens below it in the tree; long text can be scrolled; there is no separate page |
+| 55 | Prices from a documented service | The user pastes a free token once, in the interface; it is checked, kept in a file only they can read, and shown nowhere; prices are adjusted for splits only |
 
 ## Not planned
 
