@@ -24,7 +24,6 @@ type Service interface {
 	Companies(ctx context.Context) ([]app.Company, error)
 	Browse() ([]app.Sector, error)
 	Unfollow(ctx context.Context, ticker string) error
-	Refresh(ctx context.Context, watch app.Watch) ([]app.Refreshed, error)
 	RefreshCompany(ctx context.Context, ticker string, watch app.Watch) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -265,21 +264,19 @@ func (j jobs) analyse(ticker string) tea.Cmd {
 func (j jobs) analysed(ticker string) finished {
 	j.plan(ticker)
 	sources, err := j.service.RefreshCompany(j.ctx, ticker, j.watchDownload)
-	return j.done(j.calculate(ticker), outcome(ticker, "its page", sources), err, updated(sources)...)
+	return j.done(j.calculate(ticker), outcome(ticker, sources), err, updated(sources)...)
 }
 
-// analyseAll does so for all companies and the US market.
-func (j jobs) analyseAll(all []string) tea.Cmd {
+// market calculates everything about the US market from what is stored.
+func (j jobs) market() tea.Cmd {
 	return func() tea.Msg {
-		subjects := slices.Concat(all, []string{app.USMarket})
-		j.plan(subjects...)
-		sources, err := j.service.Refresh(j.ctx, j.watchDownload)
-		return j.done(j.calculate(subjects...), outcome("Everything", "the Data tab", sources), err, updated(sources)...)
+		j.plan(app.USMarket)
+		return j.done(j.calculate(app.USMarket), "US market · calculated", nil)
 	}
 }
 
 // outcome says how the downloads went, and where to read why any failed.
-func outcome(what, where string, sources []app.Refreshed) string {
+func outcome(ticker string, sources []app.Refreshed) string {
 	failed := 0
 	for _, s := range sources {
 		if s.Error != "" {
@@ -287,9 +284,9 @@ func outcome(what, where string, sources []app.Refreshed) string {
 		}
 	}
 	if failed > 0 {
-		return fmt.Sprintf("%s · %d of %d downloads failed, see %s", what, failed, len(sources), where)
+		return fmt.Sprintf("%s · %d of %d downloads failed, see its page", ticker, failed, len(sources))
 	}
-	return what + " · updated"
+	return ticker + " · updated"
 }
 
 // plan shows the calculations that follow the downloads, so that it is clear what is left.

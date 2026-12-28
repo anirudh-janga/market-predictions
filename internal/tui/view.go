@@ -127,7 +127,7 @@ func (m Model) statusLine() string {
 	if n := len(m.work) - 1; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d waiting", n))
 	}
-	for _, text := range []string{m.hint, m.status} {
+	for _, text := range []string{m.hint, m.status, m.found} {
 		if text != "" {
 			parts = append(parts, text)
 		}

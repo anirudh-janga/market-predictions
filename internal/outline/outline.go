@@ -24,8 +24,9 @@ type State struct {
 	Evidence     app.Evidence
 	Review       app.Review
 	Status       app.Status
-	Problem      string          // the last one, in full
-	Busy         map[string]bool // subjects being worked on; Data for the update
+	Problem      string                  // the last one, in full
+	Busy         map[string]bool         // subjects being worked on
+	Downloads    map[string]app.Progress // of the sources being updated now
 }
 
 // The ids of the views, with which every path begins.
@@ -34,7 +35,7 @@ const (
 	Catalog  = "catalog"
 	Past     = "past"
 	Evidence = "evidence"
-	Data     = "data" // also the subject of an update of all data
+	Data     = "data"
 )
 
 // Outline is the arranged state.

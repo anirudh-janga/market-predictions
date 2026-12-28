@@ -119,7 +119,7 @@ func TestRefreshSurvivesAnExchangeThatIsDown(t *testing.T) {
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Refresh(ctx, nil)
+	got, err := s.Refresh(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func ready(t *testing.T, db *store.Store, found evidence.Report, c *clock) *app.
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Refresh(ctx, nil); err != nil {
+	if _, err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -108,7 +108,7 @@ func TestAnalysisWithoutPricesAdvisesToImportThem(t *testing.T) {
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Refresh(ctx, nil); err != nil {
+	if _, err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Analyse(ctx, "EXM"); !errors.Is(err, domain.ErrNotFound) || !strings.Contains(err.Error(), "import a price file") {

@@ -119,12 +119,26 @@ func (s State) data() item {
 	}
 	for _, r := range s.Status.Sources {
 		one := source(r)
-		if s.Busy[Data] {
-			one.status = tree.Working
+		if p, now := s.Downloads[r.Dataset]; now {
+			one.status, one.notes = downloading(p)
 		}
 		out.children = append(out.children, one)
 	}
 	return out
+}
+
+// downloading says how an update that has not finished is doing with a source.
+func downloading(p app.Progress) (sign tree.Status, notes []string) {
+	switch p {
+	case app.Running:
+		return tree.Working, []string{"downloading"}
+	case app.Done:
+		return tree.Ready, []string{"downloaded just now"}
+	case app.Failed:
+		return tree.Failed, []string{"failed just now"}
+	default:
+		return tree.Empty, []string{"waiting"}
+	}
 }
 
 func source(r app.Source) item {
