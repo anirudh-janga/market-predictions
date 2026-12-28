@@ -149,6 +149,9 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 	ended := m.work[0]
 	m.work, m.hint = m.work[1:], ""
 	m = m.tried(ended.updates)
+	if msg.retry {
+		m.begun = nil
+	}
 	m.ended++
 	if msg.status != "" && !ended.auto {
 		m.status = msg.status

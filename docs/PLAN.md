@@ -20,7 +20,9 @@ Checked from a cloud container on 2026-12-22.
 | Shiller `ie_data.xls`, 1871 onwards | Works, but **the last row is 2023-09** | Market-level validation only |
 | SEC company facts, with filing dates | Works | Company fundamentals |
 | SEC ticker list (`www.sec.gov`) | Refused without a contact in the User-Agent | Ticker lookup when the user supplies one; CIK entry otherwise |
-| Nasdaq and Yahoo prices | **No usable response here**; on 2026-12-25 all of nasdaq.com still dropped the connection | Nasdaq adapter ships untested live; CSV import is the fallback, tried with ten years of real IBM prices |
+| Nasdaq and Yahoo prices | **No usable response here**; on 2026-12-25 all of nasdaq.com still dropped the connection | The Nasdaq adapter is gone, as it failed on the user's own computer too. CSV import was tried with ten years of real IBM prices |
+| Tiingo prices, documented | Answers here; a wrong token is refused | Prices. Needs the user's free token, so real prices were not yet downloaded |
+| Stooq | Checks for a browser | Not used |
 
 Consequences, stated up front:
 
@@ -245,6 +247,7 @@ analysis is what the user starts.
 | 52 | Automatic updates | While open, the app brings every stock and the US market up to date once a day, and tries again hourly what failed |
 | 53 | Agent analysis from the interface | One key starts Claude Code in the background on a stock; the stock shows what it is doing, then its opinion or why there is none; it can be stopped and does not outlive the program |
 | 54 | Details in the tree | Everything about a stock, and any other item, opens below it in the tree; long text can be scrolled; there is no separate page |
+| 55 | Prices from a documented service | The user pastes a free token once, in the interface; it is checked, kept in a file only they can read, and shown nowhere; prices are adjusted for splits only |
 
 ## Not planned
 

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/anirudh-janga/market-predictions/internal/outline"
@@ -16,6 +17,7 @@ const (
 	whichCompany
 	whichFile
 	whichItem
+	whichToken
 )
 
 func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
@@ -40,6 +42,8 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.remove()
 	case "i":
 		return m.askForFile()
+	case "t":
+		return m.askForToken()
 	case "r":
 		return m.analyse()
 	case "R":
@@ -104,7 +108,7 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 func (m Model) ask(q question, prompt, example string) (Model, tea.Cmd) {
 	m.asking = q
 	m.input.Reset()
-	m.input.Prompt, m.input.Placeholder = prompt, example
+	m.input.Prompt, m.input.Placeholder, m.input.EchoMode = prompt, example, textinput.EchoNormal
 	return m, m.input.Focus()
 }
 
@@ -145,6 +149,14 @@ func (m Model) askForFile() (Model, tea.Cmd) {
 	return m.ask(whichFile, "CSV file with prices of "+subject+": ", "~/prices.csv")
 }
 
+// askForToken hides what is typed, and says where to get a token if there is none.
+func (m Model) askForToken() (Model, tea.Cmd) {
+	m, cmd := m.ask(whichToken, "Token for prices: ", "paste it here")
+	m.input.EchoMode = textinput.EchoPassword
+	m.hint = m.state.Status.Needs
+	return m, cmd
+}
+
 func (m Model) pressAnswering(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
 	case "esc":
@@ -171,6 +183,8 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 		return m.stopAsking(), nil
 	case m.asking == whichItem:
 		return m.stopAsking().find(text), nil
+	case m.asking == whichToken:
+		return m.stopAsking().start(task{doing: "Checking the token", job: m.jobs.setToken(text)})
 	case m.asking == whichFile:
 		return m.stopAsking().start(task{doing: "Importing prices of " + m.about, job: m.jobs.importPrices(m.about, text), subjects: []string{m.about}})
 	case len(words) > 2:

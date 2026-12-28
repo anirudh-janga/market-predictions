@@ -36,13 +36,13 @@ func (s State) stock(c app.Company) item {
 			fmt.Sprintf("$%.2f · %s · %s", a.Price, lean, present.Dollars(a.MarketValue)),
 			fmt.Sprintf("%s · %s to %s a year · %s chance of a gain", years(o.Years), present.Percent(o.Low), present.Percent(o.High), present.Chance(o.Gains)),
 		}
-		out.detail = prediction(a)
+		out.detail = slices.Concat(s.toDo(), prediction(a))
 		out.children = []item{reasons(a), fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a)}
 	default:
 		if problem != "" {
 			out.status, out.notes = tree.Failed, []string{"no prediction · enter shows why"}
 		}
-		out.detail = missing(problem)
+		out.detail = slices.Concat(s.toDo(), missing(problem))
 		out.children = []item{s.research(c.Ticker), s.sources(c)}
 	}
 	if all := s.Opinions[c.Ticker]; len(all) > 0 {
@@ -63,6 +63,14 @@ func (s State) stock(c app.Company) item {
 		}
 	}
 	return out
+}
+
+// toDo says how to make price downloads possible, until that is done.
+func (s State) toDo() []string {
+	if s.Status.Needs == "" {
+		return nil
+	}
+	return []string{"To do once · " + s.Status.Needs, "Then press t and paste it. Every stock is analysed by itself from then on.", ""}
 }
 
 func missing(problem string) []string {

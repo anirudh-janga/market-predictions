@@ -1,4 +1,4 @@
-// Package quotes reads daily closing prices, from a file the user has or from Nasdaq.
+// Package quotes reads daily closing prices, from a file the user has or from Tiingo.
 package quotes
 
 import (

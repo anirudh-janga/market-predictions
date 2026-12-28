@@ -25,6 +25,7 @@ type Service interface {
 	Browse() ([]app.Sector, error)
 	Unfollow(ctx context.Context, ticker string) error
 	RefreshCompany(ctx context.Context, ticker string, watch app.Watch) ([]app.Refreshed, error)
+	SetPriceToken(ctx context.Context, token string) error
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
 	Preview(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -48,6 +49,7 @@ type finished struct {
 	status string
 	err    error
 	keep   []string // the stocks to make and keep a forecast of
+	retry  bool     // what could not be updated may work now
 }
 
 // looked is the outcome of looking for new results in the background.
@@ -128,7 +130,7 @@ func tickers(companies []app.Company) []string {
 func (j jobs) done(own change, status string, err error, keep ...string) finished {
 	n, readErr := j.read()
 	n.change = both(own, n.change)
-	return finished{n, status, errors.Join(err, readErr), keep}
+	return finished{news: n, status: status, err: errors.Join(err, readErr), keep: keep}
 }
 
 func (j jobs) open() tea.Cmd {
@@ -343,6 +345,17 @@ func updated(sources []app.Refreshed) []string {
 		failed[s.Ticker] = failed[s.Ticker] || s.Error != ""
 	}
 	return slices.DeleteFunc(all, func(t string) bool { return failed[t] })
+}
+
+func (j jobs) setToken(token string) tea.Cmd {
+	return func() tea.Msg {
+		if err := j.service.SetPriceToken(j.ctx, token); err != nil {
+			return j.done(nil, "", err)
+		}
+		out := j.done(nil, "The token works", nil)
+		out.retry = true
+		return out
+	}
 }
 
 func (j jobs) importPrices(ticker, path string) tea.Cmd {

@@ -27,6 +27,9 @@ up to date once a day by itself. For a company outside the catalog, press `a` an
 ticker and SEC number, such as `KO 21344`. Volatility, chaos measures and simulations are
 calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
 
+Share prices need one step from you: a free account at [Tiingo](https://www.tiingo.com), whose token
+you paste in the app after pressing `t`. The [user guide](docs/GUIDE.md#first-forecast) says more.
+
 AI agents can update the data, run calculations and keep notes through a plugin with skills and
 an MCP server. The [user guide](docs/GUIDE.md#with-an-ai-agent) says how to set it up in Claude
 Code, OpenCode and Antigravity.
@@ -44,6 +47,7 @@ You do everything in the interface. There are no other commands to type.
 | `a` | Add a company by ticker |
 | `r` | Download what is new and analyse the selected stock again |
 | `R` | Do so for all stocks |
+| `t` | Enter the token for prices |
 | `i` | Import a file of prices for the selected stock |
 | `x` | Remove the selected stock; its past forecasts are kept |
 | `/` | Find |

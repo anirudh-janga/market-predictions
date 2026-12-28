@@ -38,42 +38,92 @@ func TestReadCSV(t *testing.T) {
 	}
 }
 
-func TestNasdaq(t *testing.T) {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/BRK.B/historical", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("fromdate") != "2026-01-01" {
+// keeper keeps a token in memory.
+type keeper struct{ token string }
+
+func (k *keeper) Load() (string, error)   { return k.token, nil }
+func (k *keeper) Save(token string) error { k.token = token; return nil }
+
+// tiingo returns a client of a small copy of the service.
+func tiingo(t *testing.T, k *keeper) *quotes.Tiingo {
+	t.Helper()
+	answers := map[string]string{
+		"/tiingo/daily/AAPL": `{"ticker":"AAPL"}`,
+		"/tiingo/daily/BRK-B/prices": `[
+			{"date":"2020-08-28T00:00:00.000Z","close":400,"adjClose":90,"splitFactor":1.0},
+			{"date":"2020-08-31T00:00:00.000Z","close":110,"adjClose":99,"splitFactor":4.0},
+			{"date":"2020-09-01T00:00:00.000Z","close":60,"adjClose":54,"splitFactor":2.0}]`,
+		"/tiingo/daily/NONE/prices":  `[]`,
+		"/tiingo/daily/LIMIT/prices": `{"detail":"Too many requests."}`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/tiingo/daily/DROP/prices" {
+			panic(http.ErrAbortHandler)
+		}
+		if r.Header.Get("Authorization") != "Token good" {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"detail":"Invalid token."}`))
+			return
+		}
+		if q := r.URL.Query(); strings.HasSuffix(r.URL.Path, "/prices") && (q.Get("startDate") != "2020-08-01" || q.Get("endDate") != "2020-09-30") {
 			t.Errorf("query was %s", r.URL.RawQuery)
 		}
-		_, _ = w.Write([]byte(`{"data":{"tradesTable":{"rows":[{"date":"01/30/2026","close":"$480.10"}]}}}`))
-	})
-	mux.HandleFunc("/NONE/historical", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"data":null,"status":{"rCode":400}}`))
-	})
-	mux.HandleFunc("/DROP/historical", func(http.ResponseWriter, *http.Request) {
-		panic(http.ErrAbortHandler) // what Nasdaq did to the machines used for development
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	client := quotes.NewNasdaq(srv.Client(), srv.URL)
-	first, err := domain.ParseDate("2026-01-01")
+		_, _ = w.Write([]byte(answers[r.URL.Path]))
+	}))
+	t.Cleanup(srv.Close)
+	return quotes.NewTiingo(srv.Client(), srv.URL, k)
+}
+
+func fetch(t *testing.T, client *quotes.Tiingo, symbol string) ([]domain.Quote, error) {
+	t.Helper()
+	ticker, err := domain.NewTicker(symbol)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fetch := func(symbol string) ([]domain.Quote, error) {
-		ticker, err := domain.NewTicker(symbol)
-		if err != nil {
-			t.Fatal(err)
+	first, err := domain.ParseDate("2020-08-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client.Fetch(context.Background(), ticker, first, first.AddDays(60))
+}
+
+func TestTiingoAdjustsForSplitsOnly(t *testing.T) {
+	got, err := fetch(t, tiingo(t, &keeper{"good"}), "BRK-B")
+	if err != nil || len(got) != 3 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	for i, want := range []float64{50, 55, 60} {
+		if got[i].Price().USD() != want {
+			t.Errorf("%s: got %g, want %g", got[i].Day(), got[i].Price().USD(), want)
 		}
-		return client.Fetch(context.Background(), ticker, first, first.AddDays(30))
 	}
-	got, err := fetch("BRK-B")
-	if err != nil || len(got) != 1 || got[0].Price().USD() != 480.10 {
-		t.Errorf("got %v, %v", got, err)
+}
+
+func TestTiingoSaysWhyThereAreNoPrices(t *testing.T) {
+	for _, c := range []struct{ token, symbol, want string }{
+		{"", "BRK-B", "no token yet"},
+		{"bad", "BRK-B", "Invalid token."},
+		{"good", "NONE", "no prices"},
+		{"good", "LIMIT", "Too many requests."},
+		{"good", "WRONG", "makes no sense"},
+		{"good", "DROP", "no answer"},
+	} {
+		_, err := fetch(t, tiingo(t, &keeper{c.token}), c.symbol)
+		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "http") {
+			t.Errorf("%s with token %q: got %v; want %q, without the address", c.symbol, c.token, err, c.want)
+		}
 	}
-	if _, err := fetch("NONE"); err == nil {
-		t.Error("an unknown symbol gave no error")
+}
+
+func TestTiingoKeepsOnlyATokenThatWorks(t *testing.T) {
+	k := &keeper{}
+	client := tiingo(t, k)
+	for _, token := range []string{" ", "bad"} {
+		if err := client.Authorize(context.Background(), token); err == nil || k.token != "" || client.Needs() == "" {
+			t.Errorf("token %q: %v, kept %q", token, err, k.token)
+		}
 	}
-	if _, err := fetch("DROP"); err == nil || !strings.Contains(err.Error(), "no answer") || strings.Contains(err.Error(), srv.URL) {
-		t.Errorf("a dropped connection gave %v; want a short reason without the address", err)
+	if err := client.Authorize(context.Background(), " good\n"); err != nil || k.token != "good" || client.Needs() != "" {
+		t.Errorf("a good token: %v, kept %q", err, k.token)
 	}
 }

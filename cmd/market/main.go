@@ -25,6 +25,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/mcpserver"
 	"github.com/anirudh-janga/market-predictions/internal/research"
+	"github.com/anirudh-janga/market-predictions/internal/secret"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
@@ -87,7 +88,7 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	// The interpreter is found, and the scripts unpacked, when a calculation first needs them.
 	python := os.Getenv("MARKETPRED_PYTHON")
 	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), python), compute.Installed(python))
-	return newService(p.db, p.worker)
+	return newService(p.db, p.worker, secret.NewFile(filepath.Join(filepath.Dir(path), "tiingo-token")))
 }
 
 // often is how often the interface looks for results of agents, and tries again what it could
@@ -160,7 +161,7 @@ func databasePath() (string, error) {
 	return filepath.Join(dir, "marketpred.db"), os.MkdirAll(dir, 0o700)
 }
 
-func newService(db *store.Store, worker *compute.Client) (*app.Service, error) {
+func newService(db *store.Store, worker *compute.Client, token quotes.Keeper) (*app.Service, error) {
 	version, err := compute.Version()
 	if err != nil {
 		return nil, err
@@ -173,7 +174,7 @@ func newService(db *store.Store, worker *compute.Client) (*app.Service, error) {
 	return app.NewService(db,
 		// The contact is the user's choice. It is sent to the SEC alone and never stored.
 		sec.NewClient(client, sec.DefaultDataURL, sec.DefaultListURL, os.Getenv("MARKETPRED_SEC_CONTACT")),
-		quotes.NewNasdaq(client, quotes.DefaultNasdaqURL),
+		quotes.NewTiingo(client, quotes.DefaultTiingoURL, token),
 		app.Worker{Calculator: worker, Version: version},
 		research.Datasets(client, french.DefaultURL, shiller.DefaultURL),
 		found, time.Now), nil
