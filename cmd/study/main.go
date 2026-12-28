@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
@@ -27,6 +28,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/store"
+	"github.com/anirudh-janga/market-predictions/internal/uv"
 )
 
 func main() {
@@ -108,7 +110,9 @@ func volatility(ctx context.Context, db *store.Store, path string) error {
 	if err != nil {
 		return err
 	}
-	client := compute.NewClient(compute.Python(filepath.Join(cache, "marketpred"), os.Getenv("MARKETPRED_PYTHON")), compute.Installed(os.Getenv("MARKETPRED_PYTHON")))
+	dir, python := filepath.Join(cache, "marketpred"), os.Getenv("MARKETPRED_PYTHON")
+	installer := uv.New(&http.Client{Timeout: 10 * time.Minute}, dir, uv.Published(runtime.GOOS, runtime.GOARCH))
+	client := compute.NewClient(compute.Python(dir, python, installer), compute.Installed(python, installer))
 	defer client.Close()
 	forecast := func(ctx context.Context, returns []float64, months []int) ([]float64, bool, error) {
 		v, err := client.Volatility(ctx, compute.VolatilityInput{Returns: returns, Months: months})

@@ -68,9 +68,10 @@ linters:
             - "!**/cmd/**"
             - "!**/internal/research/**"
             - "!**/internal/source/**"
+            - "!**/internal/uv/**"
           deny:
             - pkg: net/http
-              desc: only sources reach the network
+              desc: only sources and the download of uv reach the network
         # Front ends show what the service returns.
         front-ends:
           list-mode: lax

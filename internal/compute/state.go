@@ -20,9 +20,9 @@ const (
 
 // Installed returns a check for the program that starts the worker: the interpreter, or uv
 // if none is given. It is quick, and does not look for the packages.
-func Installed(interpreter string) func() bool {
+func Installed(interpreter string, uv Program) func() bool {
 	if interpreter == "" {
-		interpreter = "uv"
+		return uv.Available
 	}
 	return func() bool {
 		_, err := exec.LookPath(interpreter)
