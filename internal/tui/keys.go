@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -28,7 +27,7 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	if m.asking != nothing {
 		return m.pressAnswering(key)
 	}
-	m.status = ""
+	m.status, m.found = "", ""
 	switch key.String() {
 	case "q":
 		return m, tea.Quit
@@ -216,9 +215,21 @@ func (m Model) analyse() (Model, tea.Cmd) {
 	return m, nil
 }
 
+// analyseAll analyses the stocks one after another, so that each result shows once it is there.
 func (m Model) analyseAll() (Model, tea.Cmd) {
-	all := tickers(m.state.Companies)
-	return m.start(task{"Analysing everything", m.jobs.analyseAll(all), slices.Concat(all, []string{outline.Data, app.USMarket})})
+	if len(m.state.Companies) == 0 {
+		m.hint = "Add a stock from the catalog first"
+		return m, nil
+	}
+	idle := len(m.work) == 0
+	for _, t := range tickers(m.state.Companies) {
+		m = m.queue(m.analysis(t))
+	}
+	m = m.queue(task{"Calculating for the US market", m.jobs.market(), []string{app.USMarket}})
+	if idle {
+		return m.next()
+	}
+	return m.arrange(), nil
 }
 
 func (m Model) find(text string) Model {

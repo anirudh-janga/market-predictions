@@ -31,7 +31,7 @@ type service struct {
 	failure    string
 	midway     func()   // runs in the middle of an update
 	refreshed  []string // the companies that were updated alone
-	sources    []app.Refreshed
+	down       string   // the ticker whose prices cannot be downloaded
 	status     app.Status
 }
 
@@ -63,10 +63,11 @@ func (s *service) RefreshCompany(_ context.Context, ticker string, watch app.Wat
 	if s.midway != nil {
 		s.midway()
 	}
-	return []app.Refreshed{{Dataset: ticker + " prices", Ticker: ticker}}, nil
-}
-func (s *service) Refresh(context.Context, app.Watch) ([]app.Refreshed, error) {
-	return s.sources, nil
+	prices := app.Refreshed{Dataset: ticker + " prices", Ticker: ticker}
+	if ticker == s.down {
+		prices.Error = "no answer"
+	}
+	return []app.Refreshed{{Dataset: ticker + " accounts", Ticker: ticker}, prices}, nil
 }
 func (s *service) ImportPrices(_ context.Context, ticker string, csv io.Reader) (int, error) {
 	text, err := io.ReadAll(csv)
@@ -340,12 +341,19 @@ func TestRemoving(t *testing.T) {
 
 func TestUpdateKeepsForecastsOnlyFromNewData(t *testing.T) {
 	s := open(t)
-	s.service.sources = []app.Refreshed{
-		{Dataset: "Shiller", Added: 1}, {Dataset: "BAD accounts", Ticker: "BAD"}, {Dataset: "EXM accounts", Ticker: "EXM"},
-		{Dataset: "BAD prices", Ticker: "BAD", Error: "no answer"}, {Dataset: "EXM prices", Ticker: "EXM"},
+	s.service.down = "BAD"
+	s.service.midway = func() {
+		s.service.midway = nil
+		s.model, _ = s.model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		s.shows("Analysing BAD · 2 waiting")
+		s.press("R") // changes nothing
+		s.shows("Analysing BAD · 2 waiting")
 	}
 	s.press("R")
-	s.shows("Everything · 1 of 5 downloads failed, see the Data tab")
+	s.shows("US market · calculated")
+	if !slices.Equal(s.service.refreshed, []string{"BAD", "EXM"}) {
+		t.Errorf("updated %q, want each stock once", s.service.refreshed)
+	}
 	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
 		t.Errorf("forecasts were kept of %q, want EXM only, and not on opening", s.service.kept)
 	}
@@ -423,12 +431,14 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.notes = []app.Note{{Text: "Rates rose.", Source: "https://example.com"}}
 	s.service.marks.Any++
 	look()
+	s.shows("New from an agent · note on the US market")
 	s.press("/us market", "enter", "enter")
 	s.shows("Rates rose.", "source · https://example.com")
 
 	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}}
 	s.service.marks.Any++
 	look()
+	s.shows("New from an agent · bearish opinion on EXM")
 	s.press("1")
 	s.shows("agent · bearish · untested")
 
@@ -547,7 +557,17 @@ func TestProgressShowsWhileWorkRuns(t *testing.T) {
 		s.model, _ = s.model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 		seen = s.text()
 		fills(s)
+		s.model, _ = s.model.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		s.press("5")
+		s.shows("✗ NEW accounts", "failed just now", "◐ NEW prices", "downloading", "○ Shiller", "waiting")
 	}
+	s.service.status = app.Status{Sources: []app.Source{
+		{Refreshed: app.Refreshed{Dataset: "Shiller"}, Tried: "2026-06-30"},
+		{Refreshed: app.Refreshed{Dataset: "NEW accounts"}}, {Refreshed: app.Refreshed{Dataset: "NEW prices"}},
+	}}
+	s = &screen{t: t, service: s.service, model: tui.New(context.Background(), s.service, 0)}
+	s.finish(s.model.Init())
+	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	s.press("a", "new 7", "enter")
 	for _, want := range []string{"Adding and analysing NEW", "Look up   ", " 1 of 1", "Download  ", " 1 of 3 · 1 failed · NEW prices", "Calculate ", " 0 of 2"} {
 		if !strings.Contains(seen, want) {

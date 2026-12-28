@@ -87,7 +87,7 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 }
 
 // lookEvery is how often the interface looks for results that agents have stored.
-const lookEvery = 3 * time.Second
+const lookEvery = time.Second
 
 // interactive opens the terminal interface.
 func (p *program) interactive(ctx context.Context) error {

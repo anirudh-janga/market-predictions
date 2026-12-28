@@ -69,7 +69,7 @@ func calculating(t *testing.T) (*app.Service, *calculator, *clock) {
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Refresh(ctx, nil); err != nil {
+	if _, err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return s, fake, clock

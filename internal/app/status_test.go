@@ -30,7 +30,7 @@ func TestStatusSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(s, app.Freshness{Sources: 2, Untried: 2})
-	if _, err := s.Refresh(ctx, nil); err != nil {
+	if _, err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
 	check(start(exchange{}), app.Freshness{Sources: 2, Known: true})
@@ -38,7 +38,7 @@ func TestStatusSurvivesARestart(t *testing.T) {
 	clock.now = clock.now.Add(5 * 24 * time.Hour)
 	s = start(exchange{down: true})
 	check(s, app.Freshness{Sources: 2, Known: true, Days: 5})
-	if _, err := s.Refresh(ctx, nil); err != nil {
+	if _, err := s.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
 	clock.now = clock.now.Add(24 * time.Hour)
@@ -66,7 +66,7 @@ func TestAnInterruptedRefreshIsNotKept(t *testing.T) {
 func interrupted(s *app.Service) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := s.Refresh(ctx, nil)
+	_, err := s.Refresh(ctx)
 	return err
 }
 

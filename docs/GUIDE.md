@@ -77,7 +77,7 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 | esc | Back |
 | `a` | Add a company by ticker |
 | `r` | Download what is new and analyse the selected stock again |
-| `R` | Do so for all stocks and the US market |
+| `R` | Do so for every stock, one after another, and then calculate for the US market |
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Find; `n` goes to the next match |
@@ -85,7 +85,10 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 
 `●` ready, `◐` working, `○` no data, `✗` failed. An analysis keeps a forecast if all downloads for
 the stock worked. The first one kept each day is final. Opening the interface keeps none. What an
-agent stores appears within a few seconds.
+agent stores appears within about a second, and a line above the keys says what it was.
+
+Every screen changes by itself while work runs: each stock shows its result once it is there, and
+**Data** shows what becomes of each source.
 
 A stock that an agent starts to follow is analysed as well: at once while the interface is open,
 and otherwise when you next open it.

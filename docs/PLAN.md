@@ -226,6 +226,7 @@ interface shows it as soon as it is in the database.
 | 48 | Status line for data and worker | It says how old the data is and whether the worker can calculate, without starting it |
 | 49 | Catalog, analysis, page | One key adds a stock and analyses it; its prediction and analysis are on one page; a stock can be removed without losing its past forecasts |
 | 50 | Progress of running work | Bars show how many downloads, calculations and predictions have ended and which run now; items being worked on move |
+| 51 | Live screens | Results, downloads and findings of agents show as they come in, without a key press |
 
 ## Not planned
 

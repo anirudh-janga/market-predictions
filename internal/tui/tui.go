@@ -13,6 +13,7 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
 )
@@ -36,6 +37,7 @@ type Model struct {
 	ended   int             // how much work has finished
 	marks   domain.Changes
 	status  string // the last outcome or problem
+	found   string // what agents stored last
 	hint    string // why the last key did nothing
 	sought  string
 	width   int
@@ -76,7 +78,10 @@ func (m Model) lookLater() tea.Cmd {
 // Update handles a key, a new size or the outcome of work.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.handle(msg)
-	next.meter.steps = next.jobs.track.snapshot()
+	if steps := next.jobs.track.snapshot(); !slices.Equal(steps, next.meter.steps) {
+		next.meter.steps = steps
+		next = next.arrange()
+	}
 	return next.fit(), cmd
 }
 
@@ -172,10 +177,14 @@ func (m Model) analysis(ticker string) task {
 	return task{"Analysing " + ticker, m.jobs.analyse(ticker), []string{ticker}}
 }
 
-// show applies what was read to what is known.
+// show applies what was read to what is known, and says what agents have added.
 func (m Model) show(n news) Model {
+	before, opening := m.state, m.marks == (domain.Changes{})
 	if n.change != nil {
 		m.state, m.marks = n.change(m.state), n.marks
+	}
+	if found := m.state.FoundSince(before); found != "" && !opening {
+		m.found = found
 	}
 	return m.arrange()
 }
@@ -187,6 +196,12 @@ func (m Model) arrange() Model {
 			m.state.Busy[subject] = true
 		}
 	}
+	m.state.Downloads = map[string]app.Progress{}
+	for _, s := range m.meter.steps {
+		if s.phase == download {
+			m.state.Downloads[s.name] = s.state
+		}
+	}
 	m.outline = outline.Build(m.state)
 	m.tabs = m.tabs.set(m.outline.Views())
 	return m.fit()
@@ -195,15 +210,24 @@ func (m Model) arrange() Model {
 // start runs work once all that was asked for before it has finished. Meanwhile the user can
 // look around and ask for more.
 func (m Model) start(t task) (Model, tea.Cmd) {
-	if slices.ContainsFunc(m.work, func(other task) bool { return other.doing == t.doing }) {
+	before := len(m.work)
+	m = m.queue(t)
+	switch {
+	case len(m.work) == before:
 		m.hint = "Already asked for"
 		return m, nil
-	}
-	m.work = slices.Concat(m.work, []task{t}) // a copy, because earlier models share it
-	if len(m.work) > 1 {
+	case before > 0:
 		return m.arrange(), nil
 	}
 	return m.next()
+}
+
+// queue adds work unless the same is there already.
+func (m Model) queue(t task) Model {
+	if !slices.ContainsFunc(m.work, func(other task) bool { return other.doing == t.doing }) {
+		m.work = slices.Concat(m.work, []task{t}) // a copy, because earlier models share it
+	}
+	return m
 }
 
 // next runs the first task, if there is one.

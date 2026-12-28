@@ -69,12 +69,12 @@ const priceHistoryMonths = 126
 // prices, and keeps what it did for Status. Each source that fails is named in the result and
 // does not stop the others; there is an error only if every one failed, or the outcome could
 // not be kept.
-func (s updates) Refresh(ctx context.Context, watch Watch) ([]Refreshed, error) {
+func (s updates) Refresh(ctx context.Context) ([]Refreshed, error) {
 	listings, err := s.store.Companies(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.refresh(ctx, s.research, listings, watch)
+	return s.refresh(ctx, s.research, listings, nil)
 }
 
 // RefreshCompany is Refresh for one followed company. It leaves out research data that was
