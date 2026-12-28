@@ -255,7 +255,7 @@ func (j jobs) analysed(ticker string) finished {
 func (j jobs) analyseAll(all []string) tea.Cmd {
 	return func() tea.Msg {
 		sources, err := j.service.Refresh(j.ctx)
-		return j.done(j.calculate(slices.Concat(all, []string{app.USMarket})...), outcome("Everything", "Data under More", sources), err, updated(sources)...)
+		return j.done(j.calculate(slices.Concat(all, []string{app.USMarket})...), outcome("Everything", "the Data tab", sources), err, updated(sources)...)
 	}
 }
 

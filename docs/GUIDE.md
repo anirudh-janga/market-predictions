@@ -38,7 +38,7 @@ command there to `market`.
 1. Run `market`. It opens the interface, where you do everything.
 2. Move to a company in the catalog and press enter. This adds it to **My stocks**, downloads its
    data and analyses it. You can add more meanwhile; they wait their turn.
-3. When it shows `●`, open it under **My stocks** to read the prediction and the analysis.
+3. When it shows `●`, open it in the tab **My stocks** to read the prediction and the analysis.
 
 For a company outside the catalog, press `a` and type its ticker and SEC number, such as
 `KO 21344`.
@@ -59,22 +59,25 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 
 ## The interface
 
-`market` opens it. There are three parts:
+`market` opens it. Tabs separate the views. Press `tab` for the next one, or its number:
 
-- **My stocks** lists those you added, each with its prediction in short. Press enter on one for
-  its page.
-- **Catalog** lists well-known technology companies by group, such as Chips or Software. `●` marks
-  those you added. Being listed says nothing about how a company may do.
-- **More** has the US market, the evidence for every model, past forecasts, and the last result
-  for each source of data.
+1. **My stocks** lists those you added, each with its prediction in short. Press enter on one for
+   its page. This tab shows first once you have a stock; before that, the catalog does.
+2. **Catalog** lists well-known technology companies by group, such as Chips or Software. `●` marks
+   those you added. Being listed says nothing about how a company may do.
+3. **Past forecasts** compares them with what happened.
+4. **Evidence** has the test results of every model, and the calculations about the US market.
+5. **Data** has the last result for each source, and the last problem in full.
 
 | Key | Does |
 |---|---|
 | ↑ ↓ | Move |
+| tab, shift+tab, `1` to `5` | Show another tab |
 | enter | Add the selected company of the catalog and analyse it; open a stock's page, a branch or an item |
 | esc | Back |
 | `a` | Add a company by ticker |
-| `r` | Download what is new and analyse the selected stock again; elsewhere, all stocks and the US market |
+| `r` | Download what is new and analyse the selected stock again |
+| `R` | Do so for all stocks and the US market |
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Find; `n` goes to the next match |
@@ -98,7 +101,8 @@ again; its page gives the reason.
 ## Calculations
 
 Every analysis of a stock runs its calculations, and their results are on its page. Below them is
-what agents concluded and noted, with sources. `r` on **My stocks** also runs them for the US market.
+what agents concluded and noted, with sources. `R` also runs them for the US
+market; those are under **Evidence**.
 
 The kinds are returns, volatility, chaos and simulation. They need ten,
 five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
@@ -106,9 +110,9 @@ shown to predict.
 
 ## Every day
 
-1. Press `r` on **My stocks** for new accounts, prices and research data, and new predictions.
+1. Press `R` for new accounts, prices and research data, and new predictions.
 2. Compare the stocks in the list, and open one to see why.
-3. Open **Past forecasts** under **More** to compare them with what happened.
+3. Open the tab **Past forecasts** to compare them with what happened.
 
 The first forecast of each day is kept and can never be changed. The first verdict comes a
 year after the first forecast. To have this done for you, ask an agent for a daily refresh.

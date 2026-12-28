@@ -9,12 +9,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
-	"github.com/anirudh-janga/market-predictions/internal/outline"
 )
 
 var (
 	noticeStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
 	titleStyle  = lipgloss.NewStyle().Bold(true)
+	activeStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
 	quietStyle  = lipgloss.NewStyle().Faint(true)
 )
 
@@ -29,8 +29,8 @@ func (m Model) rows() int {
 func (m Model) fit() Model {
 	m.input.SetWidth(max(m.width-ansi.StringWidth(m.input.Prompt)-1, 1)) // the last column is for the cursor
 	rows := m.rows()
-	m.tree = m.tree.SetSize(m.width, rows)
-	_, text := m.outline.Detail(m.tree.Selected())
+	m.tabs = m.tabs.with(m.tabs.tree().SetSize(m.width, rows))
+	_, text := m.outline.Detail(m.tabs.selected())
 	m.details.SetWidth(m.width)
 	m.details.SetHeight(rows - 1) // the title takes one
 	m.details.SetContent(indented(text, m.width))
@@ -39,9 +39,11 @@ func (m Model) fit() Model {
 
 // View draws the screen, with the notice first.
 func (m Model) View() tea.View {
-	body := m.tree.View()
+	body := m.tabs.tree().View()
 	if m.reading {
 		body = m.title() + "\n" + m.details.View()
+	} else if len(m.tabs.selected()) == 1 { // the tab is empty, and its details say why
+		body = m.details.View()
 	}
 	v := tea.NewView(m.top() + "\n" + block(body, m.width, m.rows()) + "\n" + m.bottom())
 	v.AltScreen = true
@@ -50,7 +52,7 @@ func (m Model) View() tea.View {
 }
 
 func (m Model) title() string {
-	title, _ := m.outline.Detail(m.tree.Selected())
+	title, _ := m.outline.Detail(m.tabs.selected())
 	return titleStyle.Render(ansi.Truncate(title, m.width, "…"))
 }
 
@@ -60,7 +62,19 @@ func block(text string, width, height int) string {
 }
 
 func (m Model) top() string {
-	return m.wrap(noticeStyle, app.Notice) + "\n" + m.wrap(lipgloss.NewStyle(), m.state.StatusLine())
+	return m.wrap(noticeStyle, app.Notice) + "\n" + m.wrap(lipgloss.NewStyle(), m.state.StatusLine()) + "\n" + m.tabBar()
+}
+
+// tabBar names the tabs with their keys. Brackets mark the current one without colour.
+func (m Model) tabBar() string {
+	names := make([]string, len(m.tabs.all))
+	for i, t := range m.tabs.all {
+		names[i] = fmt.Sprintf(" %d %s ", i+1, t.title)
+		if i == m.tabs.current {
+			names[i] = activeStyle.Render(fmt.Sprintf("[%d %s]", i+1, t.title))
+		}
+	}
+	return ansi.Wrap(m.flow(names, " "), m.width, "")
 }
 
 // maxStatus is the most lines that an outcome may take from the tree.
@@ -69,7 +83,7 @@ const maxStatus = 3
 func (m Model) bottom() string {
 	lines := strings.Split(m.wrap(lipgloss.NewStyle(), m.statusLine()), "\n")
 	if len(lines) > maxStatus {
-		lines = append(lines[:maxStatus-1], "… in full under Problem")
+		lines = append(lines[:maxStatus-1], "… in full under Problem in the Data tab")
 	}
 	if m.asking != nothing {
 		lines = append(lines, m.input.View())
@@ -77,19 +91,22 @@ func (m Model) bottom() string {
 	return strings.Join(lines, "\n") + "\n" + m.legend()
 }
 
-// legend breaks lines between keys, so that each stays beside what it does.
 func (m Model) legend() string {
 	const gap = " · "
-	keys := strings.Split(m.help(), gap)
-	text, line := keys[0], keys[0]
-	for _, key := range keys[1:] {
-		if ansi.StringWidth(line+gap+key) > m.width {
-			text, line = text+"\n"+key, key
+	return m.wrap(quietStyle, m.flow(strings.Split(m.help(), gap), gap))
+}
+
+// flow breaks lines between parts, so that each stays whole.
+func (m Model) flow(parts []string, gap string) string {
+	text, line := parts[0], parts[0]
+	for _, part := range parts[1:] {
+		if ansi.StringWidth(line+gap+part) > m.width {
+			text, line = text+"\n"+part, part
 			continue
 		}
-		text, line = text+gap+key, line+gap+key
+		text, line = text+gap+part, line+gap+part
 	}
-	return m.wrap(quietStyle, text)
+	return text
 }
 
 func (m Model) wrap(style lipgloss.Style, text string) string {
@@ -113,7 +130,7 @@ func (m Model) statusLine() string {
 }
 
 func (m Model) help() string {
-	path := m.tree.Selected()
+	path := m.tabs.selected()
 	_, added := m.state.Subject(path)
 	_, listed := m.state.Candidate(path)
 	switch {
@@ -124,13 +141,11 @@ func (m Model) help() string {
 	case m.reading:
 		return "↑↓ scroll · esc back · q quit"
 	case added:
-		return "↑↓ move · enter open · r analyse again · x remove · / find · q quit"
+		return "↑↓ move · tab next view · enter open · r analyse again · R all · x remove · / find · q quit"
 	case listed:
-		return "↑↓ move · enter add and analyse · esc back · / find · q quit"
-	case len(path) == 1 && path[0] == outline.Stocks:
-		return "↑↓ move · enter open · a add by ticker · r analyse all again · q quit"
+		return "↑↓ move · tab next view · enter add and analyse · / find · q quit"
 	default:
-		return "↑↓ move · enter open · a add by ticker · / find · q quit"
+		return "↑↓ move · tab next view · enter open · a add by ticker · / find · q quit"
 	}
 }
 

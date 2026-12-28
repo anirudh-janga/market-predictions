@@ -3,24 +3,17 @@ package outline
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/present"
 	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
-// more holds what is not about one of the user's stocks.
-func (s State) more() item {
-	return item{
-		id: More, title: "More", notes: []string{"US market · evidence · past forecasts · data"},
-		children: []item{s.market(), s.evidence(), s.past(), s.data()},
-	}
-}
-
 func (s State) market() item {
 	out := item{id: app.USMarket, title: "US market", detail: page(s.calculations(app.USMarket), s.agents(app.USMarket))}
 	if len(out.detail) == 0 {
-		out.status, out.detail = tree.Empty, []string{"Nothing calculated yet · press r on My stocks"}
+		out.status, out.detail = tree.Empty, []string{"Nothing calculated yet · press R"}
 	}
 	if s.Busy[app.USMarket] {
 		out.status = tree.Working
@@ -31,9 +24,9 @@ func (s State) market() item {
 func (s State) evidence() item {
 	e := s.Evidence
 	out := item{
-		id: "evidence", title: fmt.Sprintf("Evidence · %d of %d supported", e.Supported, e.Tested),
-		children: []item{{
-			id: "summary", title: "Summary",
+		id: Evidence, title: "Evidence",
+		children: []item{s.market(), {
+			id: "summary", title: fmt.Sprintf("Summary · %d of %d tests support a model", e.Supported, e.Tested),
 			detail: []string{e.Summary, "", "Nonlinear structure in market returns · " + e.Structure, "", "Data through · " + e.DataThrough},
 		}},
 	}
@@ -78,16 +71,13 @@ func finding(f app.Finding) item {
 
 func (s State) past() item {
 	r := s.Review
-	out := item{
-		id: "past", title: fmt.Sprintf("Past forecasts · %d waiting", r.Waiting),
-		notes: []string{fmt.Sprintf("%d judged · %d inside their range", r.Judged, r.Inside)},
-	}
+	out := item{id: Past, title: "Past forecasts"}
 	if len(r.Items) == 0 {
-		out.detail = []string{"The first analysis of a stock each day keeps a forecast here. It is judged when it falls due."}
+		out.detail = []string{"No forecasts yet. The first analysis of a stock each day keeps one here, which is judged when it falls due."}
+		return out
 	}
-	if r.NoPrice > 0 {
-		out.notes = append(out.notes, fmt.Sprintf("%d due without a price", r.NoPrice))
-	}
+	summary := fmt.Sprintf("%d waiting · %d judged · %d inside their range · %d due without a price", r.Waiting, r.Judged, r.Inside, r.NoPrice)
+	out.children = []item{{id: "summary", title: summary, detail: []string{summary, "", r.Note}}}
 	for _, f := range r.Items {
 		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Ticker })
 		if i < 0 {
@@ -122,16 +112,17 @@ func forecast(f app.Result, note string) item {
 }
 
 func (s State) data() item {
-	out := item{id: Data, title: "Data", detail: []string{"Nothing downloaded yet. Add a stock from the catalog."}}
+	out := item{id: Data, title: "Data"}
+	if s.Problem != "" {
+		first, _, _ := strings.Cut(s.Problem, "\n")
+		out.children = []item{{id: "problem", title: "Problem", status: tree.Failed, notes: []string{first}, detail: []string{s.Problem}}}
+	}
 	for _, r := range s.Status.Sources {
-		out.children = append(out.children, source(r))
-	}
-	if d := s.Status.Data; d.Untried < d.Sources {
-		out.status = freshness(d)
-		out.notes = []string{fmt.Sprintf("%d of %d sources updated", d.Sources-d.Failed-d.Untried, d.Sources)}
-	}
-	if s.Busy[Data] {
-		out.status = tree.Working
+		one := source(r)
+		if s.Busy[Data] {
+			one.status = tree.Working
+		}
+		out.children = append(out.children, one)
 	}
 	return out
 }

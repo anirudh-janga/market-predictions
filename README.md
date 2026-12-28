@@ -39,8 +39,10 @@ You do everything in the interface. There are no other commands to type.
 | Key | Does |
 |---|---|
 | enter | Add the selected company of the catalog and analyse it; open a stock's page |
+| tab, `1` to `5` | Show another tab: my stocks, catalog, past forecasts, evidence or data |
 | `a` | Add a company by ticker |
-| `r` | Download what is new and analyse the selected stock again; elsewhere, all of them |
+| `r` | Download what is new and analyse the selected stock again |
+| `R` | Do so for all stocks |
 | `i` | Import a file of prices for the selected stock |
 | `x` | Remove the selected stock; its past forecasts are kept |
 | `/` | Find |

@@ -158,15 +158,13 @@ will call the worker for it.
 ```
 An experiment, for fun. Not financial advice; ...
 ● data updated today · ● worker ready
-▾ My stocks · 2
-    ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
-      $284.53 · neutral · $268.9 billion
-      5 years · -14.6% to +23.4% a year · 57% chance of a gain
-    ◐ NVDA · NVIDIA CORP
-      being analysed
-▸ Catalog
-▸ More
-↑↓ move · enter open · r analyse again · x remove · / find · q quit
+[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
+  ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
+    $284.53 · neutral · $268.9 billion
+    5 years · -14.6% to +23.4% a year · 57% chance of a gain
+  ◐ NVDA · NVIDIA CORP
+    being analysed
+↑↓ move · tab next view · enter open · r analyse again · x remove · / find · q quit
 ```
 
 - One flow: add a stock from the catalog, let it be analysed, read its page. Adding starts the
@@ -174,7 +172,7 @@ An experiment, for fun. Not financial advice; ...
 - A stock's page has everything about it: prediction, models with their evidence, fair value,
   risk, calculations, findings of agents, data and limits.
 - A stock is analysed as soon as it is followed, whoever followed it.
-- What is not about one stock is under More.
+- Each tab is a view of its own, and keeps what is open and selected in it.
 - Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
 - The tree is a component of its own that knows nothing about companies.
 

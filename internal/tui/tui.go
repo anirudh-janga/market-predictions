@@ -1,5 +1,6 @@
-// Package tui is the terminal user interface, built on Bubble Tea. One screen shows the
-// user's stocks and a catalog to add more from or, on a key press, one stock's whole analysis.
+// Package tui is the terminal user interface, built on Bubble Tea. Tabs separate the
+// user's stocks, a catalog to add more from, past forecasts, evidence and data. A key press opens
+// the selected item, such as one stock's whole analysis.
 package tui
 
 import (
@@ -14,7 +15,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
-	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
 // Model is the state of the interface.
@@ -23,9 +23,9 @@ type Model struct {
 	every   time.Duration // how often to look for what others stored
 	state   outline.State
 	outline outline.Outline
-	tree    tree.Model
+	tabs    tabs
 	details viewport.Model
-	reading bool // the details show instead of the tree
+	reading bool // the details show instead of the tab's items
 	asking  question
 	about   string // the company whose file is asked for
 	input   textinput.Model
@@ -122,7 +122,7 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 	before := m.marks.Inputs
 	m = m.show(msg.news)
 	if m.ended == 1 { // opened
-		m.tree = m.tree.Reveal(outline.Stock("")).Reveal(m.state.Start())
+		m.tabs = m.tabs.reveal(m.state.Start())
 	}
 	var preview []string
 	if m.marks.Inputs != before { // by this work, or by an agent meanwhile
@@ -181,7 +181,7 @@ func (m Model) arrange() Model {
 		}
 	}
 	m.outline = outline.Build(m.state)
-	m.tree = m.tree.SetNodes(m.outline.Nodes()...)
+	m.tabs = m.tabs.set(m.outline.Views())
 	return m.fit()
 }
 
@@ -208,11 +208,11 @@ func (m Model) next() (Model, tea.Cmd) {
 	return m, tea.Batch(m.work[0].job, m.busy.Tick)
 }
 
-// sel changes the tree, and shows the details of a newly selected item from their start.
-func (m Model) sel(t tree.Model) Model {
-	if !slices.Equal(t.Selected(), m.tree.Selected()) {
+// turnTo changes the tabs, and shows the details of a newly selected item from their start.
+func (m Model) turnTo(t tabs) Model {
+	if !slices.Equal(t.selected(), m.tabs.selected()) {
 		m.details.GotoTop()
 	}
-	m.tree = t
+	m.tabs = t
 	return m
 }

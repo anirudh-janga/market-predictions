@@ -28,15 +28,14 @@ type State struct {
 	Busy         map[string]bool // subjects being worked on; Data for the update
 }
 
-// The ids of the top items.
+// The ids of the views, with which every path begins.
 const (
-	Stocks  = "stocks"
-	Catalog = "catalog"
-	More    = "more"
+	Stocks   = "stocks"
+	Catalog  = "catalog"
+	Past     = "past"
+	Evidence = "evidence"
+	Data     = "data" // also the subject of an update of all data
 )
-
-// Data is the subject of an update of all data.
-const Data = "data"
 
 // Outline is the arranged state.
 type Outline struct{ items []item }
@@ -51,16 +50,23 @@ type item struct {
 
 // Build arranges the state.
 func Build(s State) Outline {
-	items := []item{s.stocks(), s.catalog(), s.more()}
-	if s.Problem != "" {
-		first, _, _ := strings.Cut(s.Problem, "\n")
-		items = append(items, item{id: "problem", title: "Problem", status: tree.Failed, notes: []string{first}, detail: []string{s.Problem}})
-	}
-	return Outline{items}
+	return Outline{[]item{s.stocks(), s.catalog(), s.past(), s.evidence(), s.data()}}
 }
 
-// Nodes returns the items for the tree component.
-func (o Outline) Nodes() []tree.Node { return nodes(o.items) }
+// View is a part of the outline that shows on its own.
+type View struct {
+	ID, Title string
+	Nodes     []tree.Node
+}
+
+// Views returns the parts, in the order to show them.
+func (o Outline) Views() []View {
+	var out []View
+	for _, i := range o.items {
+		out = append(out, View{i.id, i.title, nodes(i.children)})
+	}
+	return out
+}
 
 func nodes(items []item) []tree.Node {
 	var out []tree.Node
@@ -70,7 +76,8 @@ func nodes(items []item) []tree.Node {
 	return out
 }
 
-// Detail returns the title of the item at a path and everything known about it.
+// Detail returns the title of the item at a path and everything known about it. That of a
+// view says why it is empty.
 func (o Outline) Detail(path tree.Path) (title, text string) {
 	found, items := item{}, o.items
 	for _, id := range path {
@@ -118,17 +125,12 @@ func walk(parent tree.Path, items []item, visit func(tree.Path, item)) {
 // Stock returns the path to a stock that was added.
 func Stock(ticker string) tree.Path { return tree.Path{Stocks, ticker} }
 
-// Start returns the path to show first: the user's stocks or, without any, the catalog.
+// Start returns the view to show first: the user's stocks or, without any, the catalog.
 func (s State) Start() tree.Path {
 	if len(s.Companies) > 0 {
-		return Stock(s.Companies[0].Ticker)
+		return tree.Path{Stocks}
 	}
-	for _, sector := range s.Sectors {
-		for _, g := range sector.Groups {
-			return tree.Path{Catalog, groupID(sector, g)}
-		}
-	}
-	return tree.Path{Stocks}
+	return tree.Path{Catalog}
 }
 
 // Subject returns the ticker of the added stock that a path is about, also in the catalog.

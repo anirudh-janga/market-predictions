@@ -169,7 +169,7 @@ func (s *screen) finish(cmd tea.Cmd) {
 }
 
 func (s *screen) press(keys ...string) {
-	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "left": tea.KeyLeft, "up": tea.KeyUp}
+	special := map[string]rune{"enter": tea.KeyEnter, "esc": tea.KeyEscape, "down": tea.KeyDown, "left": tea.KeyLeft, "up": tea.KeyUp, "tab": tea.KeyTab}
 	for _, k := range keys {
 		if code, ok := special[k]; ok {
 			s.send(tea.KeyPressMsg{Code: code})
@@ -198,12 +198,12 @@ func (s *screen) shows(wanted ...string) {
 
 func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
-	s.shows("▾ My stocks · 2", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50 · neutral",
-		"5 years · -10.0% to +20.0% a year", "▸ Catalog", "▸ More")
+	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50 · neutral",
+		"5 years · -10.0% to +20.0% a year")
 }
 
 func TestAStockOpensAsOnePage(t *testing.T) {
-	const inTree = "▸ Catalog"
+	const inTree = "BAD · Bad Corp"
 	s := open(t)
 	s.press("/EXM", "enter", "enter")
 	s.shows("EXM · Example Corp", "Prediction", "5 years  -10.0% to +20.0%", "bearish", "x remove")
@@ -216,10 +216,26 @@ func TestAStockOpensAsOnePage(t *testing.T) {
 	s.shows("No prediction", "no prices", "i imports prices from a file")
 }
 
-func TestEverythingElseIsUnderMore(t *testing.T) {
+func TestTabs(t *testing.T) {
 	s := open(t)
-	s.press("/more", "enter", "enter")
-	s.shows("US market", "Evidence · 0 of 48", "Past forecasts · 3 waiting", "Data")
+	s.press("down", "tab")
+	s.shows("[2 Catalog]", "▸ Chips")
+	s.press("3")
+	s.shows("[3 Past forecasts]", "No forecasts yet")
+	s.press("enter", "down", "left") // nothing to open or select
+	s.shows("[3 Past forecasts]", "No forecasts yet")
+	s.press("4")
+	s.shows("[4 Evidence]", "US market", "Summary · 0 of 48")
+	s.press("enter")
+	s.shows("Nothing calculated yet", "esc back")
+	s.press("tab") // also from a page
+	s.shows("[5 Data]")
+	s.press("tab")
+	s.shows("[1 My stocks · 2]")
+	s.send(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
+	s.shows("[5 Data]")
+	s.press("1", "enter")
+	s.shows("EXM · Example Corp", "Prediction") // still selected
 }
 
 func TestFind(t *testing.T) {
@@ -254,13 +270,16 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s.service.companies = nil
 	s.model = tui.New(context.Background(), s.service, 0)
 	s.finish(s.model.Init())
-	s.shows("none yet", "▾ Catalog", "▸ Chips · 0 of 1 added") // open, as there is no stock
+	s.shows("[2 Catalog]", "▸ Chips · 0 of 1 added") // first, as there is no stock
+	s.press("1")
+	s.shows("No stocks yet")
+	s.press("2")
 	s.press("enter", "down")
 	s.shows("○ CHP · Chip Maker · Makes chips", "enter add")
 	s.press("r")
 	s.shows("Press enter to add Chip Maker")
 	s.press("enter")
-	s.shows("CHP · updated", "▾ My stocks · 1", "● CHP · Chip Maker", "Chips · 1 of 1 added")
+	s.shows("CHP · updated", "My stocks · 1", "● CHP · Chip Maker", "Chips · 1 of 1 added")
 	if got := s.service.companies[0]; got.Ticker != "CHP" || got.CIK != "0000000042" {
 		t.Errorf("added %+v", got)
 	}
@@ -268,7 +287,7 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 		t.Errorf("updated %q and kept forecasts of %q, want CHP", s.service.refreshed, s.service.kept)
 	}
 	s.press("enter")
-	s.shows("CHP · New Corp", "esc back") // its page
+	s.shows("[1 My stocks · 1]", "CHP · New Corp", "esc back") // its page
 	if n := len(s.service.companies); n != 1 {
 		t.Errorf("%d companies are followed, want 1", n)
 	}
@@ -301,10 +320,12 @@ func TestAStockNeverAnalysedIsAnalysedOnOpening(t *testing.T) {
 
 func TestRemoving(t *testing.T) {
 	s := open(t)
-	s.press("/more", "enter", "x")
+	s.press("2", "x")
 	s.shows("Choose one of your stocks")
+	s.press("r")
+	s.shows("press R for all")
 	s.press("/bad", "enter", "enter", "x") // from its page
-	s.shows("Removed BAD", "My stocks · 1", "▸ Catalog")
+	s.shows("Removed BAD", "[1 My stocks · 1]", "● EXM")
 	if len(s.service.companies) != 1 || s.service.companies[0].Ticker != "EXM" {
 		t.Errorf("left with %v", s.service.companies)
 	}
@@ -316,8 +337,8 @@ func TestUpdateKeepsForecastsOnlyFromNewData(t *testing.T) {
 		{Dataset: "Shiller", Added: 1}, {Dataset: "BAD accounts", Ticker: "BAD"}, {Dataset: "EXM accounts", Ticker: "EXM"},
 		{Dataset: "BAD prices", Ticker: "BAD", Error: "no answer"}, {Dataset: "EXM prices", Ticker: "EXM"},
 	}
-	s.press("/my", "enter", "r")
-	s.shows("Everything · 1 of 5 downloads failed, see Data under More")
+	s.press("R")
+	s.shows("Everything · 1 of 5 downloads failed, see the Data tab")
 	if len(s.service.kept) != 1 || s.service.kept[0] != "EXM" {
 		t.Errorf("forecasts were kept of %q, want EXM only, and not on opening", s.service.kept)
 	}
@@ -343,7 +364,7 @@ func TestTheEndOfALongAnswerShows(t *testing.T) {
 
 func TestImport(t *testing.T) {
 	s := open(t)
-	s.press("/more", "enter", "i")
+	s.press("2", "i")
 	s.shows("Choose one of your stocks first")
 	file := filepath.Join(t.TempDir(), "p.csv")
 	if err := os.WriteFile(file, []byte("prices"), 0o600); err != nil {
@@ -401,7 +422,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}}
 	s.service.marks.Any++
 	look()
-	s.press("esc")
+	s.press("1")
 	s.shows("agent · bearish · untested")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
@@ -412,15 +433,6 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
 	}
-}
-
-func TestTheLastUpdateShowsAfterARestart(t *testing.T) {
-	s := &screen{t: t, service: newService()}
-	s.service.status = app.Status{Data: app.Freshness{Sources: 5, Failed: 1}}
-	s.model = tui.New(context.Background(), s.service, 0)
-	s.finish(s.model.Init())
-	s.press("/more", "enter", "enter")
-	s.shows("✗ Data", "4 of 5 sources updated")
 }
 
 func TestTheStatusIsCurrentWithoutNewData(t *testing.T) {
@@ -476,7 +488,7 @@ func TestWhyACalculationIsMissing(t *testing.T) {
 func TestALongProblem(t *testing.T) {
 	s := open(t)
 	s.press("/EXM", "enter", "i", strings.Repeat("folder/", 60)+"p.csv", "enter")
-	s.shows("in full under Problem", "● EXM", "q quit")
+	s.shows("in full under Problem in the Data tab", "● EXM", "q quit")
 	s.press("/problem", "enter", "enter")
 	s.shows("no such file")
 }

@@ -49,43 +49,58 @@ func state() outline.State {
 	}
 }
 
-// screen draws the tree with the branches at the paths open.
-func screen(o outline.Outline, open ...tree.Path) string {
-	m := tree.Model{}.SetSize(70, 60).SetNodes(o.Nodes()...)
+// screen draws a view with the branches at the paths open.
+func screen(o outline.Outline, view string, open ...tree.Path) string {
+	views := o.Views()
+	i := slices.IndexFunc(views, func(v outline.View) bool { return v.ID == view })
+	m := tree.Model{}.SetSize(70, 60).SetNodes(views[i].Nodes...)
 	for _, p := range open {
 		m = m.Reveal(append(slices.Clone(p), "-"))
 	}
 	return ansi.Strip(m.View())
 }
 
-func TestTree(t *testing.T) {
-	got := screen(outline.Build(state()), tree.Path{"stocks"}, tree.Path{"more"}, tree.Path{"more", "evidence"}, tree.Path{"more", "data"})
-	for _, want := range []string{
-		"● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "5 years · -10.0% to +20.0% a year · 0% chance of a gain", "agent · bearish · untested",
-		"✗ BAD · Bad Corp", "no prediction · enter shows why", "◐ NEW · New Corp", "being analysed",
-		"Evidence · 0 of 2 supported", "✗ garch · risk", "Past forecasts · 1 waiting", "✗ EXM prices", "1 of 3 sources updated", "○ NEW prices",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the tree lacks %q", want)
-		}
+func TestViews(t *testing.T) {
+	s := state()
+	s.Problem = "it broke\nbadly"
+	o := outline.Build(s)
+	var titles []string
+	for _, v := range o.Views() {
+		titles = append(titles, v.Title)
 	}
-	if t.Failed() {
-		t.Log("\n" + got)
+	if want := []string{"My stocks · 3", "Catalog", "Past forecasts", "Evidence", "Data"}; !slices.Equal(titles, want) {
+		t.Errorf("the views are %q, want %q", titles, want)
+	}
+	for view, wanted := range map[string][]string{
+		outline.Stocks: {
+			"● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "5 years · -10.0% to +20.0% a year · 0% chance of a gain", "agent · bearish · untested",
+			"✗ BAD · Bad Corp", "no prediction · enter shows why", "◐ NEW · New Corp", "being analysed",
+		},
+		outline.Evidence: {"US market", "Summary · 0 of 2 tests support a model", "✗ garch · risk"},
+		outline.Past:     {"1 waiting · 1 judged", "▸ EXM"},
+		outline.Data:     {"✗ Problem", "it broke", "✗ EXM prices", "○ NEW prices"},
+	} {
+		got := screen(o, view)
+		for _, want := range wanted {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s lacks %q:\n%s", view, want, got)
+			}
+		}
 	}
 }
 
 func TestDetails(t *testing.T) {
 	o := outline.Build(state())
 	for path, want := range map[string]string{
-		"stocks/EXM":                 "5 years  -10.0% to +20.0%  +0.0%",
-		"stocks/BAD":                 "analyse BAD: no prices",
-		"stocks/NEW":                 "Not analysed yet",
-		"more/us-market":             "Again.\n  source · https://example.com",
-		"more/evidence/garch/3":      "Not run on the held-back data",
-		"more/past/EXM/2024-01-01 1": "Price growth · +3.0% a year",
-		"more/data/EXM prices":       "no answer\n\nLast updated · 2026-06-18",
-		"more/data/Shiller":          "Updated · 2026-06-30",
-		"more/data/NEW prices":       "Not downloaded yet",
+		"stocks/EXM":            "5 years  -10.0% to +20.0%  +0.0%",
+		"stocks/BAD":            "analyse BAD: no prices",
+		"stocks/NEW":            "Not analysed yet",
+		"evidence/us-market":    "Again.\n  source · https://example.com",
+		"evidence/garch/3":      "Not run on the held-back data",
+		"past/EXM/2024-01-01 1": "Price growth · +3.0% a year",
+		"data/EXM prices":       "no answer\n\nLast updated · 2026-06-18",
+		"data/Shiller":          "Updated · 2026-06-30",
+		"data/NEW prices":       "Not downloaded yet",
 	} {
 		if title, text := o.Detail(strings.Split(path, "/")); title == "" || !strings.Contains(text, want) {
 			t.Errorf("%s shows %q and\n%s\nwant %q", path, title, text, want)
@@ -114,12 +129,11 @@ func TestAStocksPageHasEverything(t *testing.T) {
 
 func TestStart(t *testing.T) {
 	s := state()
-	if got := s.Start(); !slices.Equal(got, tree.Path{"stocks", "EXM"}) {
+	if got := s.Start(); !slices.Equal(got, tree.Path{"stocks"}) {
 		t.Errorf("with stocks it starts at %v", got)
 	}
 	s.Companies = nil
-	s.Sectors = []app.Sector{{Name: "Technology", Groups: []app.Group{{Name: "Chips"}}}}
-	if got := s.Start(); !slices.Equal(got, tree.Path{"catalog", "Technology · Chips"}) {
+	if got := s.Start(); !slices.Equal(got, tree.Path{"catalog"}) {
 		t.Errorf("without stocks it starts at %v", got)
 	}
 }
@@ -129,7 +143,7 @@ func TestCandidate(t *testing.T) {
 	s.Sectors = []app.Sector{{Name: "Technology", Groups: []app.Group{{Name: "Chips", Companies: []app.Candidate{
 		{Company: app.Company{Ticker: "EXM", Name: "Example"}}, {Company: app.Company{Ticker: "CHP", Name: "Chip Maker"}},
 	}}}}}
-	got := screen(outline.Build(s), tree.Path{"catalog"}, tree.Path{"catalog", "Technology · Chips"})
+	got := screen(outline.Build(s), "catalog", tree.Path{"Technology · Chips"})
 	for _, want := range []string{"▾ Chips · 1 of 2 added", "● EXM · Example", "○ CHP · Chip Maker"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tree lacks %q:\n%s", want, got)
@@ -147,7 +161,7 @@ func TestCandidate(t *testing.T) {
 func TestFind(t *testing.T) {
 	o := outline.Build(state())
 	first, ok := o.Find(nil, "GARCH")
-	if !ok || !slices.Equal(first, tree.Path{"more", "evidence", "garch"}) {
+	if !ok || !slices.Equal(first, tree.Path{"evidence", "garch"}) {
 		t.Errorf("found %v, %v", first, ok)
 	}
 	here := tree.Path{}
@@ -168,7 +182,7 @@ func TestWhatAPathIsAbout(t *testing.T) {
 	s := state()
 	s.Sectors = []app.Sector{{Name: "T", Groups: []app.Group{{Name: "C", Companies: []app.Candidate{{Company: app.Company{Ticker: "EXM"}}, {Company: app.Company{Ticker: "CHP"}}}}}}}
 	for path, want := range map[string]string{
-		"stocks": "", "stocks/BAD": "BAD", "catalog/T · C/EXM": "EXM", "more/evidence": "",
+		"stocks": "", "stocks/BAD": "BAD", "catalog/T · C/EXM": "EXM", "evidence": "",
 	} {
 		if got, ok := s.Subject(strings.Split(path, "/")); got != want || ok != (want != "") {
 			t.Errorf("%s is about %q, %v; want %q", path, got, ok, want)
@@ -183,7 +197,7 @@ func TestAForecastKeepsItsPlace(t *testing.T) {
 	forecast := func(ticker, made string) app.Result {
 		return app.Result{Ticker: ticker, Made: made, Due: made + " later", Outlook: app.Outlook{Years: 1}}
 	}
-	path := tree.Path{"more", "past", "EXM", "2026-06-30 1"}
+	path := tree.Path{"past", "EXM", "2026-06-30 1"}
 	for _, items := range [][]app.Result{
 		{forecast("EXM", "2026-06-30")},
 		{forecast("EXM", "2026-06-01"), forecast("AAA", "2026-06-30"), forecast("EXM", "2026-06-30"), forecast("EXM", "2026-06-30")},

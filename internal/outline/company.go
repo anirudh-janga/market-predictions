@@ -13,8 +13,7 @@ import (
 func (s State) stocks() item {
 	out := item{id: Stocks, title: fmt.Sprintf("My stocks · %d", len(s.Companies))}
 	if len(s.Companies) == 0 {
-		out.status, out.notes = tree.Empty, []string{"none yet · add one from the catalog"}
-		out.detail = []string{"Choose a company in the catalog and press enter. Its data is downloaded and analysed, and it appears here."}
+		out.detail = []string{"No stocks yet. Choose one in the catalog and press enter: it is analysed and appears here."}
 	}
 	for _, c := range s.Companies {
 		out.children = append(out.children, s.stock(c))

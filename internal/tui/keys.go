@@ -40,6 +40,14 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		return m.askForFile()
 	case "r":
 		return m.analyse()
+	case "R":
+		return m.analyseAll()
+	case "tab":
+		return m.leave(m.tabs.turn(1)), nil
+	case "shift+tab":
+		return m.leave(m.tabs.turn(-1)), nil
+	case "1", "2", "3", "4", "5":
+		return m.leave(m.tabs.turn(int(key.Code-'1') - m.tabs.current)), nil
 	case "/":
 		return m.ask(whichItem, "Find: ", "value")
 	case "n":
@@ -54,19 +62,28 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	return m.pressBrowsing(key), nil
 }
 
+// leave shows another tab, from its items.
+func (m Model) leave(t tabs) Model {
+	m.reading = false
+	return m.turnTo(t)
+}
+
 // enter adds the selected company of the catalog, or opens the page of a stock that was
 // added. Elsewhere it opens a branch, or shows the details of a leaf.
 func (m Model) enter() (Model, tea.Cmd) {
-	if _, ok := m.state.Candidate(m.tree.Selected()); !ok {
-		next, isBranch := m.tree.Toggle()
-		m.tree, m.reading = next, !isBranch
+	if _, ok := m.state.Candidate(m.tabs.selected()); !ok {
+		if len(m.tabs.selected()) == 1 {
+			return m, nil // the tab is empty
+		}
+		next, isBranch := m.tabs.tree().Toggle()
+		m.tabs, m.reading = m.tabs.with(next), !isBranch
 		return m, nil
 	}
-	ticker, added := m.state.Subject(m.tree.Selected())
+	ticker, added := m.state.Subject(m.tabs.selected())
 	if !added {
 		return m.add()
 	}
-	m = m.sel(m.tree.Reveal(outline.Stock(ticker)))
+	m = m.turnTo(m.tabs.reveal(outline.Stock(ticker)))
 	m.reading = true
 	return m, nil
 }
@@ -74,17 +91,18 @@ func (m Model) enter() (Model, tea.Cmd) {
 func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 	switch key.String() {
 	case "up", "k":
-		return m.sel(m.tree.Move(-1))
+		return m.turnTo(m.tabs.with(m.tabs.tree().Move(-1)))
 	case "down", "j":
-		return m.sel(m.tree.Move(1))
+		return m.turnTo(m.tabs.with(m.tabs.tree().Move(1)))
 	case "pgup":
-		return m.sel(m.tree.Move(-10))
+		return m.turnTo(m.tabs.with(m.tabs.tree().Move(-10)))
 	case "pgdown":
-		return m.sel(m.tree.Move(10))
+		return m.turnTo(m.tabs.with(m.tabs.tree().Move(10)))
 	case "left", "h", "esc":
-		return m.sel(m.tree.Out())
+		return m.turnTo(m.tabs.with(m.tabs.tree().Out()))
 	case "right", "l":
-		m.tree, _ = m.tree.Toggle()
+		next, _ := m.tabs.tree().Toggle()
+		m.tabs = m.tabs.with(next)
 	}
 	return m
 }
@@ -110,7 +128,7 @@ func (m Model) ask(q question, prompt, example string) (Model, tea.Cmd) {
 
 // add adds the company selected in the catalog and analyses it. Anywhere else it asks which.
 func (m Model) add() (Model, tea.Cmd) {
-	c, ok := m.state.Candidate(m.tree.Selected())
+	c, ok := m.state.Candidate(m.tabs.selected())
 	if !ok {
 		return m.ask(whichCompany, "Ticker and SEC number: ", "AAPL 320193")
 	}
@@ -126,7 +144,7 @@ func (m Model) addCompany(ticker, cik string) (Model, tea.Cmd) {
 }
 
 func (m Model) remove() (Model, tea.Cmd) {
-	subject, ok := m.state.Subject(m.tree.Selected())
+	subject, ok := m.state.Subject(m.tabs.selected())
 	if !ok {
 		m.hint = "Choose one of your stocks first"
 		return m, nil
@@ -136,7 +154,7 @@ func (m Model) remove() (Model, tea.Cmd) {
 }
 
 func (m Model) askForFile() (Model, tea.Cmd) {
-	subject, ok := m.state.Subject(m.tree.Selected())
+	subject, ok := m.state.Subject(m.tabs.selected())
 	if !ok {
 		m.hint = "Choose one of your stocks first"
 		return m, nil
@@ -184,9 +202,9 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 	return m.stopAsking().addCompany(ticker, cik)
 }
 
-// analyse downloads what is new and analyses the selected stock or, elsewhere, all of them.
+// analyse downloads what is new about the selected stock and analyses it.
 func (m Model) analyse() (Model, tea.Cmd) {
-	path := m.tree.Selected()
+	path := m.tabs.selected()
 	if subject, ok := m.state.Subject(path); ok {
 		return m.start(m.analysis(subject))
 	}
@@ -194,16 +212,21 @@ func (m Model) analyse() (Model, tea.Cmd) {
 		m.hint = "Press enter to add " + c.Name + " first"
 		return m, nil
 	}
+	m.hint = "Choose one of your stocks first, or press R for all"
+	return m, nil
+}
+
+func (m Model) analyseAll() (Model, tea.Cmd) {
 	all := tickers(m.state.Companies)
 	return m.start(task{"Analysing everything", m.jobs.analyseAll(all), slices.Concat(all, []string{outline.Data, app.USMarket})})
 }
 
 func (m Model) find(text string) Model {
-	path, ok := m.outline.Find(m.tree.Selected(), text)
+	path, ok := m.outline.Find(m.tabs.selected(), text)
 	if !ok {
 		m.hint = "Nothing found"
 		return m
 	}
 	m.sought, m.reading = text, false
-	return m.sel(m.tree.Reveal(path))
+	return m.turnTo(m.tabs.reveal(path))
 }
