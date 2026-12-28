@@ -18,10 +18,16 @@ import (
 //go:embed worker/worker.py worker/worker.py.lock worker/marketmath/*.py
 var scripts embed.FS
 
+// Program is one that may have to be downloaded before it can run.
+type Program interface {
+	Available() bool // whether Path can be expected to work; quick
+	Path(ctx context.Context) (string, error)
+}
+
 // Python returns the command of the real worker. Its scripts are written to a directory
 // inside dir. The interpreter is the one given, which must have the packages. If none is
 // given, uv installs the locked packages on first use.
-func Python(dir, interpreter string) Command {
+func Python(dir, interpreter string, uv Program) Command {
 	return func(ctx context.Context) (*exec.Cmd, error) {
 		root, err := unpack.To(dir, "worker", scripts)
 		if err != nil {
@@ -30,7 +36,7 @@ func Python(dir, interpreter string) Command {
 		script := filepath.Join(root, "worker", "worker.py")
 		python := interpreter
 		if python == "" {
-			python, err = prepare(ctx, script)
+			python, err = prepare(ctx, uv, script)
 		} else {
 			err = check(ctx, python)
 		}
@@ -59,10 +65,13 @@ func environment() []string {
 
 // prepare has uv install the packages and returns the interpreter that has them. The worker
 // is then started without uv in between, so that stopping it stops the calculation.
-func prepare(ctx context.Context, script string) (string, error) {
-	uv, err := exec.LookPath("uv")
+func prepare(ctx context.Context, program Program, script string) (string, error) {
+	uv, err := program.Path(ctx)
+	if ctx.Err() != nil {
+		return "", context.Cause(ctx)
+	}
 	if err != nil {
-		return "", fmt.Errorf("%w: install uv (https://docs.astral.sh/uv/), or set MARKETPRED_PYTHON to a Python that has numpy, scipy, statsmodels and arch", ErrUnavailable)
+		return "", fmt.Errorf("%w: %w; install uv (https://docs.astral.sh/uv/), or set MARKETPRED_PYTHON to a Python that has numpy, scipy, statsmodels and arch", ErrUnavailable, err)
 	}
 	if _, err := output(ctx, uv, "sync", "--quiet", "--locked", "--script", script); err != nil {
 		return "", fmt.Errorf("install Python packages: %w", err)

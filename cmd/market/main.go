@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -32,6 +33,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 	"github.com/anirudh-janga/market-predictions/internal/tui"
+	"github.com/anirudh-janga/market-predictions/internal/uv"
 )
 
 func main() {
@@ -87,7 +89,8 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	}
 	// The interpreter is found, and the scripts unpacked, when a calculation first needs them.
 	python := os.Getenv("MARKETPRED_PYTHON")
-	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), python), compute.Installed(python))
+	installer := uv.New(&http.Client{Timeout: 10 * time.Minute}, filepath.Dir(path), uv.Published(runtime.GOOS, runtime.GOARCH))
+	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), python, installer), compute.Installed(python, installer))
 	return newService(p.db, p.worker, secret.NewFile(filepath.Join(filepath.Dir(path), "tiingo-token")))
 }
 

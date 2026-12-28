@@ -5,8 +5,10 @@
 
 ## Install
 
-You need Go 1.27 or later. Calculations also need [uv](https://docs.astral.sh/uv/), which
-fetches Python and its packages on first use. If you prefer your own Python 3.12 or later with
+You need Go 1.27 or later. Calculations also need Python with some packages. The app gets them on
+first use with [uv](https://docs.astral.sh/uv/): your own if it is installed, or else a fixed
+version that it downloads from the Python Package Index, checks and keeps beside the database.
+This takes about 25 MB for uv and more for Python and its packages. If you prefer your own Python 3.12 or later with
 numpy, scipy, statsmodels and arch, set `MARKETPRED_PYTHON` to its path. Forecasts work without
 either.
 
@@ -110,8 +112,8 @@ Importing a file of prices does not count as an update of the data.
 The line under the notice says how old the data is, counted from the last successful update of
 the source that has waited longest, and how many sources failed last time. It also shows the
 worker, which runs the calculations and starts when one first needs it. "Not available" means
-that Python or uv is missing, and "failed" that the worker stopped. Press `r` on a stock to try
-again; **Calculations** inside the stock gives the reason.
+that Python or uv is missing and could not be downloaded, and "failed" that the worker stopped.
+Press `r` on a stock to try again; **Calculations** inside the stock gives the reason.
 
 ## Calculations
 
@@ -220,4 +222,4 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 | `MARKETPRED_PYTHON` | A Python with the packages, instead of uv |
 
 To remove everything the program stored, delete the database file, `tiingo-token` and the directories beside it
-that start with `worker-`, `plugin-` and `bin-`.
+that start with `worker-`, `uv-`, `plugin-` and `bin-`.

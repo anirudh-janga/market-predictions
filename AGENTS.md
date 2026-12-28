@@ -45,6 +45,7 @@ trust.
 | `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
 | `internal/secret` | Keeps the user's token in a file that only they can read |
 | `internal/unpack` | Writes files that ship inside the program to disk |
+| `internal/uv` | Finds the program uv, or downloads it, to set up Python |
 | `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory. The program carries a copy of the skills |
 
 Dependencies point one way: front ends → app → everything else → domain.

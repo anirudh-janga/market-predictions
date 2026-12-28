@@ -19,7 +19,7 @@ func TestState(t *testing.T) {
 		"it refuses input": {shell(t, `read line; echo '{"id": 1, "error": {"kind": "input", "message": "no"}}'; read line`), Unstarted, Ready},
 		"it crashes":       {shell(t, "exit 3"), Unstarted, Failed},
 		"it is missing": {NewClient(func(context.Context) (*exec.Cmd, error) { return nil, ErrUnavailable },
-			Installed("/no/such/python")), Unavailable, Unavailable},
+			Installed("/no/such/python", nil)), Unavailable, Unavailable},
 	} {
 		if got := c.client.State(); got != c.before {
 			t.Errorf("%s: state %d before the first request, want %d", name, got, c.before)

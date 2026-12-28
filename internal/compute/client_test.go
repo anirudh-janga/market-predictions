@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	scriptDir = dir
-	shared = NewClient(Python(scriptDir, ""), Installed(""))
+	shared = NewClient(Python(scriptDir, "", onPath{}), Installed("", onPath{}))
 	code := m.Run()
 	shared.Close()
 	_ = os.RemoveAll(dir)
@@ -34,7 +34,7 @@ func TestMain(m *testing.M) {
 // realWorker starts the Python worker. It needs uv, and its packages on the first run.
 func realWorker(t *testing.T) *Client {
 	t.Helper()
-	c := NewClient(Python(scriptDir, ""), Installed(""))
+	c := NewClient(Python(scriptDir, "", onPath{}), Installed("", onPath{}))
 	t.Cleanup(c.Close)
 	return c
 }
@@ -42,7 +42,7 @@ func realWorker(t *testing.T) *Client {
 // shell is a worker that runs a script, to misbehave in ways the real one does not.
 func shell(t *testing.T, script string) *Client {
 	t.Helper()
-	c := NewClient(func(context.Context) (*exec.Cmd, error) { return exec.Command("sh", "-c", script), nil }, Installed("sh"))
+	c := NewClient(func(context.Context) (*exec.Cmd, error) { return exec.Command("sh", "-c", script), nil }, Installed("sh", nil))
 	t.Cleanup(c.Close)
 	return c
 }
@@ -206,18 +206,27 @@ func TestPythonWithoutPackages(t *testing.T) {
 	if err := os.WriteFile(python, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err := NewClient(Python(t.TempDir(), python), Installed(python)).Describe(context.Background())
+	_, err := NewClient(Python(t.TempDir(), python, nil), Installed(python, nil)).Describe(context.Background())
 	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "scipy") {
 		t.Errorf("got %v, want ErrUnavailable naming scipy", err)
 	}
 }
 
+// onPath is uv as installed on this computer. Tests do not download it.
+type onPath struct{}
+
+func (onPath) Path(context.Context) (string, error) { return exec.LookPath("uv") }
+func (onPath) Available() bool {
+	_, err := exec.LookPath("uv")
+	return err == nil
+}
+
 func TestMissingPython(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if _, err := NewClient(Python(t.TempDir(), ""), Installed("")).Describe(context.Background()); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "uv") {
+	if _, err := NewClient(Python(t.TempDir(), "", onPath{}), Installed("", onPath{})).Describe(context.Background()); !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "uv") {
 		t.Errorf("without uv: got %v, want ErrUnavailable with advice", err)
 	}
-	if _, err := NewClient(Python(t.TempDir(), "/no/such/python"), Installed("/no/such/python")).Describe(context.Background()); !errors.Is(err, ErrUnavailable) {
+	if _, err := NewClient(Python(t.TempDir(), "/no/such/python", nil), Installed("/no/such/python", nil)).Describe(context.Background()); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("without Python: got %v, want ErrUnavailable", err)
 	}
 }

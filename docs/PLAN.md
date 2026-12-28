@@ -248,6 +248,7 @@ analysis is what the user starts.
 | 53 | Agent analysis from the interface | One key starts Claude Code in the background on a stock; the stock shows what it is doing, then its opinion or why there is none; it can be stopped and does not outlive the program |
 | 54 | Details in the tree | Everything about a stock, and any other item, opens below it in the tree; long text can be scrolled; there is no separate page |
 | 55 | Prices from a documented service | The user pastes a free token once, in the interface; it is checked, kept in a file only they can read, and shown nowhere; prices are adjusted for splits only |
+| 56 | Python without a step by the user | Without uv, the program downloads a fixed version of it, checks its hash and uses that; the calculations then run |
 
 ## Not planned
 
