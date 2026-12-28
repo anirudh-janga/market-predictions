@@ -1,5 +1,5 @@
 // Package outline arranges everything the program knows as nested items, each with a
-// status, short notes and full details.
+// status, short notes and the text it opens to.
 package outline
 
 import (
@@ -52,7 +52,7 @@ type item struct {
 	id, title string
 	status    tree.Status
 	notes     []string
-	detail    []string // paragraphs or lines
+	detail    []string // paragraphs or lines that show once the item is open
 	children  []item
 }
 
@@ -65,13 +65,14 @@ func Build(s State) Outline {
 type View struct {
 	ID, Title string
 	Nodes     []tree.Node
+	Empty     string // why there are no nodes, if there are none
 }
 
 // Views returns the parts, in the order to show them.
 func (o Outline) Views() []View {
 	var out []View
 	for _, i := range o.items {
-		out = append(out, View{i.id, i.title, nodes(i.children)})
+		out = append(out, View{i.id, i.title, nodes(i.children), strings.Join(i.detail, "\n")})
 	}
 	return out
 }
@@ -79,23 +80,9 @@ func (o Outline) Views() []View {
 func nodes(items []item) []tree.Node {
 	var out []tree.Node
 	for _, i := range items {
-		out = append(out, tree.Branch(i.id, i.title, nodes(i.children)...).With(i.status, i.notes...))
+		out = append(out, tree.Branch(i.id, i.title, nodes(i.children)...).With(i.status, i.notes...).Holding(strings.Join(i.detail, "\n")))
 	}
 	return out
-}
-
-// Detail returns the title of the item at a path and everything known about it. That of a
-// view says why it is empty.
-func (o Outline) Detail(path tree.Path) (title, text string) {
-	found, items := item{}, o.items
-	for _, id := range path {
-		i := slices.IndexFunc(items, func(i item) bool { return i.id == id })
-		if i < 0 {
-			return "", ""
-		}
-		found, items = items[i], items[i].children
-	}
-	return found.title, strings.Join(found.detail, "\n")
 }
 
 // Find returns the next item after a path whose title contains the text, starting again
@@ -146,7 +133,7 @@ func (s State) Subject(p tree.Path) (string, bool) {
 	if c, ok := s.Candidate(p); ok {
 		return c.Ticker, s.Has(c.Ticker)
 	}
-	if len(p) == 2 && p[0] == Stocks {
+	if len(p) >= 2 && p[0] == Stocks { // also anything that is shown inside it
 		return p[1], true
 	}
 	return "", false

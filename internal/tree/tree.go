@@ -41,14 +41,17 @@ var (
 	noteStyle     = lipgloss.NewStyle().Faint(true)
 )
 
-// Node is an item. One with children is a branch, any other a leaf.
+// Node is an item. One with children is a branch, any other a leaf. Either can hold text.
 type Node struct {
 	id       string
 	title    string
 	status   Status
 	notes    []string
+	text     []string // shows while the item is open
 	children []Node
 }
+
+func (n Node) opens() bool { return len(n.children)+len(n.text) > 0 }
 
 // Leaf returns an item without children. The id must be unique among its siblings.
 func Leaf(id, title string) Node { return Node{id: id, title: oneLine(title)} }
@@ -63,6 +66,19 @@ func (n Node) With(s Status, notes ...string) Node {
 	n.status, n.notes = s, nil
 	for line := range strings.Lines(strings.Join(notes, "\n")) {
 		n.notes = append(n.notes, oneLine(line))
+	}
+	return n
+}
+
+// Holding returns the item with text that shows below it while it is open. Lines that are
+// too long wrap, and keep the indent they begin with.
+func (n Node) Holding(text string) Node {
+	n.text = nil
+	if text == "" {
+		return n
+	}
+	for line := range strings.SplitSeq(text, "\n") {
+		n.text = append(n.text, strings.TrimRight(oneLine(line), " "))
 	}
 	return n
 }
@@ -119,18 +135,32 @@ func (m Model) Selected() Path {
 }
 
 // Move selects the item that is the given number of items further down, or up if negative.
+// While part of the selected item is off the screen that way, it scrolls that many lines
+// instead, so that long text can be read.
 func (m Model) Move(by int) Model {
+	first, last := m.extent()
+	switch end := last - m.height; {
+	case by > 0 && m.top < end:
+		m.top = min(m.top+by, end)
+		return m
+	case by < 0 && m.top > first:
+		m.top = max(m.top+by, first)
+		return m
+	}
 	m.selected = min(max(m.selected+by, 0), max(len(m.rows)-1, 0))
 	return m.scroll()
 }
 
-// Toggle opens or closes the selected branch. It reports false on a leaf.
+// Toggle opens or closes the selected item. It reports false if there is nothing to open.
 func (m Model) Toggle() (Model, bool) {
-	if len(m.rows) == 0 || len(m.rows[m.selected].node.children) == 0 {
+	if len(m.rows) == 0 || !m.rows[m.selected].node.opens() {
 		return m, false
 	}
 	return m.setOpen(m.Selected(), !m.isOpen(m.rows[m.selected])), true
 }
+
+// Open opens the selected item.
+func (m Model) Open() Model { return m.setOpen(m.Selected(), true) }
 
 // Reveal opens the parents of an item and selects it.
 func (m Model) Reveal(path Path) Model {
@@ -140,7 +170,7 @@ func (m Model) Reveal(path Path) Model {
 	return m.arrange(path)
 }
 
-// Out closes the selected branch, or selects the parent if there is nothing to close.
+// Out closes the selected item, or selects the parent if there is nothing to close.
 func (m Model) Out() Model {
 	path := m.Selected()
 	if len(path) > 0 && m.isOpen(m.rows[m.selected]) {
@@ -152,8 +182,8 @@ func (m Model) Out() Model {
 	return m.arrange(path[:len(path)-1])
 }
 
-// isOpen reports whether a row's children show. An item can lose its children while open.
-func (m Model) isOpen(r row) bool { return len(r.node.children) > 0 && m.open[r.path.key()] }
+// isOpen reports whether what a row holds shows. An item can lose that while open.
+func (m Model) isOpen(r row) bool { return r.node.opens() && m.open[r.path.key()] }
 
 // setOpen copies the set, because earlier values of the model share it.
 func (m Model) setOpen(path Path, open bool) Model {
@@ -196,22 +226,30 @@ func (m Model) visible(rows []row, nodes []Node, parent Path) []row {
 	return rows
 }
 
-// scroll moves the screen as little as needed to show the selected item in full, or its
-// start if it is taller than the screen.
-func (m Model) scroll() Model {
-	first, last, total := 0, 0, 0
-	for i, r := range m.rows {
-		if i == m.selected {
-			first, last = total, total+r.height()
-		}
-		total += r.height()
+// extent returns the lines that the selected item takes, from its first to before its last.
+func (m Model) extent() (first, last int) {
+	if len(m.rows) == 0 {
+		return 0, 0
 	}
-	m.top = min(m.top, max(total-m.height, 0)) // no blank lines while items are hidden above
-	m.top = min(max(m.top, last-m.height), first)
-	return m
+	for _, r := range m.rows[:m.selected] {
+		first += len(m.draw(r, false))
+	}
+	return first, first + len(m.draw(m.rows[m.selected], false))
 }
 
-func (r row) height() int { return 1 + len(r.node.notes) }
+// scroll moves the screen as little as needed to show the selected item in full, or to fill
+// the screen with it if it is taller.
+func (m Model) scroll() Model {
+	first, last := m.extent()
+	total := last
+	for _, r := range m.rows[min(m.selected+1, len(m.rows)):] {
+		total += len(m.draw(r, false))
+	}
+	end := last - m.height
+	m.top = min(m.top, max(total-m.height, 0)) // no blank lines while items are hidden above
+	m.top = min(max(m.top, min(first, end)), max(first, end))
+	return m
+}
 
 // View draws the part of the tree that fits.
 func (m Model) View() string {
@@ -223,11 +261,11 @@ func (m Model) View() string {
 	return strings.Join(lines[:min(m.height, len(lines))], "\n")
 }
 
-// draw returns the lines of an item: its title and then its notes.
+// draw returns the lines of an item: its title, its notes and, if it is open, its text.
 func (m Model) draw(r row, selected bool) []string {
 	indent := strings.Repeat("  ", r.depth)
 	marker := "  "
-	if len(r.node.children) > 0 {
+	if r.node.opens() {
 		marker = "▸ "
 		if m.isOpen(r) {
 			marker = "▾ "
@@ -244,7 +282,27 @@ func (m Model) draw(r row, selected bool) []string {
 	for _, note := range r.node.notes {
 		lines = append(lines, m.cut(indent+"    "+noteStyle.Render(note)))
 	}
+	if !m.isOpen(r) {
+		return lines
+	}
+	for _, line := range r.node.text {
+		lines = append(lines, wrapped(indent+"    "+line, m.width)...)
+	}
 	return lines
+}
+
+// wrapped breaks a line so that what follows stays below its start.
+func wrapped(line string, width int) []string {
+	rest := strings.TrimLeft(line, " ")
+	indent := line[:len(line)-len(rest)]
+	if len(indent) >= width {
+		indent = ""
+	}
+	parts := strings.Split(ansi.Wrap(rest, width-len(indent), ""), "\n")
+	for i, part := range parts {
+		parts[i] = indent + part
+	}
+	return parts
 }
 
 // Animate moves the signs of items that are being worked on by one frame.

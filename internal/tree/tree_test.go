@@ -158,3 +158,43 @@ func TestWorkingItemsMove(t *testing.T) {
 		t.Errorf("the frames are %v", seen)
 	}
 }
+
+func TestText(t *testing.T) {
+	m := tree.Model{}.SetSize(16, 20).SetNodes(
+		tree.Branch("a", "A", tree.Leaf("b", "B")).With(tree.None, "note").Holding("one two three\n\n  four five six"), tree.Leaf("c", "C").Holding(""))
+	if got := lines(m); !slices.Equal(got, []string{"▸ A", "    note", "  C"}) {
+		t.Errorf("closed it shows %q", got)
+	}
+	want := []string{"▾ A", "    note", "    one two", "    three", "    ", "      four five", "      six", "    B", "  C"}
+	if got := lines(open(t, m)); !slices.Equal(got, want) {
+		t.Errorf("open it shows %q, want %q", got, want)
+	}
+	if got := lines(m.Open().Out()); len(got) != 3 {
+		t.Errorf("closed again it shows %q", got)
+	}
+	if _, ok := m.Move(1).Toggle(); ok {
+		t.Error("an item with empty text opened")
+	}
+}
+
+func TestLongTextScrolls(t *testing.T) {
+	m := tree.Model{}.SetSize(20, 3).SetNodes(tree.Leaf("a", "A").Holding("1\n2\n3\n4"), tree.Leaf("b", "B")).Open()
+	for i, step := range []struct {
+		by   int
+		want string
+	}{
+		{0, "▾ A|1|2"}, {1, "1|2|3"}, {1, "2|3|4"}, {1, "3|4|B"}, {-1, "2|3|4"}, {-1, "1|2|3"}, {-9, "▾ A|1|2"}, {9, "2|3|4"},
+	} {
+		if step.by != 0 {
+			m = m.Move(step.by)
+		}
+		m = m.SetNodes(tree.Leaf("a", "A").Holding("1\n2\n3\n4"), tree.Leaf("b", "B")) // new results keep the place
+		got := lines(m)
+		for j := range got {
+			got[j] = strings.TrimSpace(got[j])
+		}
+		if text := strings.Join(got, "|"); text != step.want {
+			t.Errorf("step %d shows %q, want %q", i, text, step.want)
+		}
+	}
+}

@@ -13,7 +13,6 @@ import (
 
 var (
 	noticeStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
-	titleStyle  = lipgloss.NewStyle().Bold(true)
 	activeStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
 	quietStyle  = lipgloss.NewStyle().Faint(true)
 )
@@ -24,36 +23,23 @@ func (m Model) rows() int {
 	return max(m.height-lipgloss.Height(m.top())-lipgloss.Height(m.bottom()), 1)
 }
 
-// fit gives the tree and the details the same space, as only one of them shows at a time,
-// and the details their text.
+// fit gives the tree the space that is left.
 func (m Model) fit() Model {
 	m.input.SetWidth(max(m.width-ansi.StringWidth(m.input.Prompt)-1, 1)) // the last column is for the cursor
-	rows := m.rows()
-	m.tabs = m.tabs.with(m.tabs.tree().SetSize(m.width, rows))
-	_, text := m.outline.Detail(m.tabs.selected())
-	m.details.SetWidth(m.width)
-	m.details.SetHeight(rows - 1) // the title takes one
-	m.details.SetContent(indented(text, m.width))
+	m.tabs = m.tabs.with(m.tabs.tree().SetSize(m.width, m.rows()))
 	return m
 }
 
 // View draws the screen, with the notice first.
 func (m Model) View() tea.View {
 	body := m.tabs.tree().View()
-	if m.reading {
-		body = m.title() + "\n" + m.details.View()
-	} else if len(m.tabs.selected()) == 1 { // the tab is empty, and its details say why
-		body = m.details.View()
+	if len(m.tabs.selected()) == 1 {
+		body = m.tabs.all[m.tabs.current].empty
 	}
 	v := tea.NewView(m.top() + "\n" + block(body, m.width, m.rows()) + "\n" + m.bottom())
 	v.AltScreen = true
 	v.WindowTitle = "market"
 	return v
-}
-
-func (m Model) title() string {
-	title, _ := m.outline.Detail(m.tabs.selected())
-	return titleStyle.Render(ansi.Truncate(title, m.width, "…"))
 }
 
 // block cuts or fills text to an exact size.
@@ -149,31 +135,11 @@ func (m Model) help() string {
 	switch {
 	case m.asking != nothing:
 		return "enter confirm · esc back"
-	case m.reading && added:
-		return "↑↓ scroll · esc back · " + agent + " · r analyse again · i import prices · x remove · q quit"
-	case m.reading:
-		return "↑↓ scroll · esc back · q quit"
 	case added:
-		return "↑↓ move · tab next view · enter open · " + agent + " · x remove · / find · q quit"
+		return "↑↓ move · tab next view · enter open or close · " + agent + " · r analyse again · i import prices · x remove · / find · q quit"
 	case listed:
 		return "↑↓ move · tab next view · enter add and analyse · / find · q quit"
 	default:
-		return "↑↓ move · tab next view · enter open · a add by ticker · / find · q quit"
+		return "↑↓ move · tab next view · enter open or close · a add by ticker · / find · q quit"
 	}
-}
-
-// indented wraps each line so that what follows stays below its start.
-func indented(text string, width int) string {
-	var out []string
-	for line := range strings.SplitSeq(text, "\n") {
-		rest := strings.TrimLeft(line, " ")
-		indent := line[:len(line)-len(rest)]
-		if len(indent) >= width {
-			indent = ""
-		}
-		for part := range strings.SplitSeq(ansi.Wrap(rest, width-len(indent), ""), "\n") {
-			out = append(out, indent+part)
-		}
-	}
-	return strings.Join(out, "\n")
 }

@@ -45,18 +45,15 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "R":
 		return m.analyseAll()
 	case "tab":
-		return m.leave(m.tabs.turn(1)), nil
+		return m.with(m.tabs.turn(1)), nil
 	case "shift+tab":
-		return m.leave(m.tabs.turn(-1)), nil
+		return m.with(m.tabs.turn(-1)), nil
 	case "1", "2", "3", "4", "5":
-		return m.leave(m.tabs.turn(int(key.Code-'1') - m.tabs.current)), nil
+		return m.with(m.tabs.turn(int(key.Code-'1') - m.tabs.current)), nil
 	case "/":
 		return m.ask(whichItem, "Find: ", "value")
 	case "n":
 		return m.find(m.sought), nil
-	}
-	if m.reading {
-		return m.pressReading(key)
 	}
 	if key.String() == "enter" {
 		return m.enter()
@@ -64,60 +61,43 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	return m.pressBrowsing(key), nil
 }
 
-// leave shows another tab, from its items.
-func (m Model) leave(t tabs) Model {
-	m.reading = false
-	return m.turnTo(t)
-}
-
-// enter adds the selected company of the catalog, or opens the page of a stock that was
-// added. Elsewhere it opens a branch, or shows the details of a leaf.
+// enter adds the selected company of the catalog, or goes to the stock if it was added.
+// Elsewhere it opens or closes the item.
 func (m Model) enter() (Model, tea.Cmd) {
 	if _, ok := m.state.Candidate(m.tabs.selected()); !ok {
-		if len(m.tabs.selected()) == 1 {
-			return m, nil // the tab is empty
-		}
-		next, isBranch := m.tabs.tree().Toggle()
-		m.tabs, m.reading = m.tabs.with(next), !isBranch
-		return m, nil
+		return m.toggle(), nil
 	}
 	ticker, added := m.state.Subject(m.tabs.selected())
 	if !added {
 		return m.add()
 	}
-	m = m.turnTo(m.tabs.reveal(outline.Stock(ticker)))
-	m.reading = true
+	stocks := m.tabs.reveal(outline.Stock(ticker))
+	m.tabs = stocks.with(stocks.tree().Open())
 	return m, nil
+}
+
+func (m Model) toggle() Model {
+	next, _ := m.tabs.tree().Toggle()
+	m.tabs = m.tabs.with(next)
+	return m
 }
 
 func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 	switch key.String() {
 	case "up", "k":
-		return m.turnTo(m.tabs.with(m.tabs.tree().Move(-1)))
+		return m.with(m.tabs.with(m.tabs.tree().Move(-1)))
 	case "down", "j":
-		return m.turnTo(m.tabs.with(m.tabs.tree().Move(1)))
+		return m.with(m.tabs.with(m.tabs.tree().Move(1)))
 	case "pgup":
-		return m.turnTo(m.tabs.with(m.tabs.tree().Move(-10)))
+		return m.with(m.tabs.with(m.tabs.tree().Move(-10)))
 	case "pgdown":
-		return m.turnTo(m.tabs.with(m.tabs.tree().Move(10)))
+		return m.with(m.tabs.with(m.tabs.tree().Move(10)))
 	case "left", "h", "esc":
-		return m.turnTo(m.tabs.with(m.tabs.tree().Out()))
+		return m.with(m.tabs.with(m.tabs.tree().Out()))
 	case "right", "l":
-		next, _ := m.tabs.tree().Toggle()
-		m.tabs = m.tabs.with(next)
+		return m.toggle()
 	}
 	return m
-}
-
-func (m Model) pressReading(key tea.KeyPressMsg) (Model, tea.Cmd) {
-	switch key.String() {
-	case "esc", "left", "h", "enter":
-		m.reading = false
-		return m, nil
-	}
-	var cmd tea.Cmd
-	m.details, cmd = m.details.Update(key)
-	return m, cmd
 }
 
 // ask puts a question on the status line.
@@ -151,7 +131,6 @@ func (m Model) remove() (Model, tea.Cmd) {
 		m.hint = "Choose one of your stocks first"
 		return m, nil
 	}
-	m.reading = false
 	m = m.stopAgent(subject)
 	return m.start(task{doing: "Removing " + subject, job: m.jobs.remove(subject)})
 }
@@ -242,6 +221,6 @@ func (m Model) find(text string) Model {
 		m.hint = "Nothing found"
 		return m
 	}
-	m.sought, m.reading = text, false
-	return m.turnTo(m.tabs.reveal(path))
+	m.sought = text
+	return m.with(m.tabs.reveal(path))
 }
