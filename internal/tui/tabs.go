@@ -10,6 +10,7 @@ import (
 // tab is a view of its own. What is open and selected in it stays while another one shows.
 type tab struct {
 	id, title string
+	empty     string // why it holds nothing, if so
 	tree      tree.Model
 }
 
@@ -23,7 +24,7 @@ type tabs struct {
 func (t tabs) set(views []outline.View) tabs {
 	next := tabs{current: t.current}
 	for _, v := range views {
-		one := tab{id: v.ID, title: v.Title}
+		one := tab{id: v.ID, title: v.Title, empty: v.Empty}
 		if i := t.index(v.ID); i >= 0 {
 			one.tree = t.all[i].tree
 		}

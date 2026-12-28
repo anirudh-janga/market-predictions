@@ -21,8 +21,8 @@ and game theory, could be shown to predict long-term returns or risk. See
 
 This opens a catalog of well-known companies. Press enter on one to add it to **My stocks**. The
 app then downloads its data, runs the calculations and makes a prediction. Press enter on the stock
-to read it all on one page: the prediction, what each model says and the evidence for it, fair
-value, risk and what is not known. While it is open, the app brings every stock
+to open it in place: the prediction shows first, and below it are what each model says and the
+evidence for it, fair value, risk and what is not known, each to open in turn. While it is open, the app brings every stock
 up to date once a day by itself. For a company outside the catalog, press `a` and type its
 ticker and SEC number, such as `KO 21344`. Volatility, chaos measures and simulations are
 calculated in Python, which [uv](https://docs.astral.sh/uv/) sets up on first use.
@@ -39,7 +39,7 @@ You do everything in the interface. There are no other commands to type.
 
 | Key | Does |
 |---|---|
-| enter | Add the selected company of the catalog and analyse it; open a stock's page |
+| enter | Add the selected company of the catalog and analyse it; open or close a stock or any other item |
 | tab, `1` to `5` | Show another tab: my stocks, catalog, past forecasts, evidence or data |
 | `a` | Add a company by ticker |
 | `r` | Download what is new and analyse the selected stock again |
