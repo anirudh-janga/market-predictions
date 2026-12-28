@@ -35,6 +35,7 @@ trust.
 | `internal/forecast` | Applies the studied premiums to a company, as far as evidence supports them |
 | `internal/verdict` | Settles a forecast with the prices that came after it |
 | `internal/app` | The service. All use cases live here |
+| `internal/agent` | Has Claude Code research a company in the background |
 | `internal/research` | Lists the research files that the commands download |
 | `internal/tui`, `internal/mcpserver` | Front ends. No business logic |
 | `internal/present` | Writes figures as short text for the interface |
@@ -43,7 +44,7 @@ trust.
 | `internal/compute` | Go client of the Python worker |
 | `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
 | `internal/unpack` | Writes files that ship inside the program to disk |
-| `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory |
+| `plugin` | Skills and MCP settings for Claude Code and Antigravity, in one directory. The program carries a copy of the skills |
 
 Dependencies point one way: front ends → app → everything else → domain.
 `golangci-lint` checks this with the rules in [.golangci.yml](.golangci.yml). When you add a

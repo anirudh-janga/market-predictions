@@ -35,20 +35,24 @@ func (s State) stock(c app.Company) item {
 			fmt.Sprintf("$%.2f · %s · %s", a.Price, lean, present.Dollars(a.MarketValue)),
 			fmt.Sprintf("%s · %s to %s a year · %s chance of a gain", years(o.Years), present.Percent(o.Low), present.Percent(o.High), present.Chance(o.Gains)),
 		}
-		out.detail = page(prediction(a), reasons(a), fairValue(a), risk(a), s.calculations(c.Ticker), s.agents(c.Ticker), s.sources(c), limits(a))
+		out.detail = page(s.run(c.Ticker), prediction(a), reasons(a), fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a))
 	default:
 		if problem != "" {
 			out.status, out.notes = tree.Failed, []string{"no prediction · enter shows why"}
 		}
-		out.detail = page(missing(problem), s.sources(c), s.agents(c.Ticker))
+		out.detail = page(s.run(c.Ticker), missing(problem), s.sources(c), s.research(c.Ticker))
 	}
 	if all := s.Opinions[c.Ticker]; len(all) > 0 {
 		out.notes = append(out.notes, "agent · "+all[0].Lean+" · untested")
 	}
+	if doing := s.Agents[c.Ticker].Doing; doing != "" {
+		out.status = tree.Working
+		out.notes = append(out.notes, "agent · "+doing)
+	}
 	if s.Busy[c.Ticker] {
 		out.status = tree.Working
 		if !known {
-			out.notes = []string{"being analysed"}
+			out.notes[0] = "being analysed"
 		}
 	}
 	return out

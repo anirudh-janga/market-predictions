@@ -21,12 +21,19 @@ type State struct {
 	Failures     map[string][]string // calculations that could not be done last time
 	Notes        map[string][]app.Note
 	Opinions     map[string][]app.Opinion // newest first
+	Agents       map[string]Agent         // how the agent that the user started is doing
 	Evidence     app.Evidence
 	Review       app.Review
 	Status       app.Status
 	Problem      string                  // the last one, in full
 	Busy         map[string]bool         // subjects being worked on
 	Downloads    map[string]app.Progress // of the sources being updated now
+}
+
+// Agent is how an agent's work on a stock is going. The zero value is nothing to tell.
+type Agent struct {
+	Doing   string // what it does now; empty if it is not running
+	Problem string // why the last run failed, if it did
 }
 
 // The ids of the views, with which every path begins.

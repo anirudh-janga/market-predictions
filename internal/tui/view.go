@@ -127,6 +127,9 @@ func (m Model) statusLine() string {
 	if n := len(m.work) - 1; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d waiting", n))
 	}
+	for _, ticker := range m.agents.running() {
+		parts = append(parts, m.busy.View()+"Agent on "+ticker+": "+m.state.Agents[ticker].Doing)
+	}
 	for _, text := range []string{m.hint, m.status, m.found} {
 		if text != "" {
 			parts = append(parts, text)
@@ -137,17 +140,21 @@ func (m Model) statusLine() string {
 
 func (m Model) help() string {
 	path := m.tabs.selected()
-	_, added := m.state.Subject(path)
+	ticker, added := m.state.Subject(path)
+	agent := "g agent analysis"
+	if m.agents.stops[ticker] != nil {
+		agent = "g stop agent"
+	}
 	_, listed := m.state.Candidate(path)
 	switch {
 	case m.asking != nothing:
 		return "enter confirm · esc back"
 	case m.reading && added:
-		return "↑↓ scroll · esc back · r analyse again · i import prices · x remove · q quit"
+		return "↑↓ scroll · esc back · " + agent + " · r analyse again · i import prices · x remove · q quit"
 	case m.reading:
 		return "↑↓ scroll · esc back · q quit"
 	case added:
-		return "↑↓ move · tab next view · enter open · x remove · / find · q quit"
+		return "↑↓ move · tab next view · enter open · " + agent + " · x remove · / find · q quit"
 	case listed:
 		return "↑↓ move · tab next view · enter add and analyse · / find · q quit"
 	default:

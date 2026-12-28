@@ -198,6 +198,21 @@ interface shows it as soon as it is in the database.
 - **Origin.** Data that an agent stores is marked with where it came from. It never replaces
   figures from the SEC or the research publishers.
 
+### Agent analysis from the interface
+
+Added on 2026-12-28 at the user's request: everything else runs by itself, and an agent's
+analysis is what the user starts.
+
+- **A background process, no window.** `g` on a stock runs Claude Code on the research skill.
+  The stock shows what the agent is doing. `g` again stops it, and it ends with the program.
+- **Same data path.** The agent stores what it finds through the MCP tools alone. The program
+  reads the process only to tell what it is doing and why it failed.
+- **Little within reach.** Nobody answers its questions, and web pages can carry instructions. So
+  it has web search, web pages and this program's tools: no shell, no files, none of the user's
+  other connections. It cannot import prices, because it sees pages only as retold by a model.
+- **Limits.** One agent per stock, thirty minutes at most. A run without an opinion counts as
+  failed, and its last words say why.
+
 ### Stories
 
 | # | Story | Accepted when |
@@ -228,6 +243,7 @@ interface shows it as soon as it is in the database.
 | 50 | Progress of running work | Bars show how many downloads, calculations and predictions have ended and which run now; items being worked on move |
 | 51 | Live screens | Results, downloads and findings of agents show as they come in, without a key press |
 | 52 | Automatic updates | While open, the app brings every stock and the US market up to date once a day, and tries again hourly what failed |
+| 53 | Agent analysis from the interface | One key starts Claude Code in the background on a stock; the stock shows what it is doing, then its opinion or why there is none; it can be stopped and does not outlive the program |
 
 ## Not planned
 
