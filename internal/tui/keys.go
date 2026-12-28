@@ -5,7 +5,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/outline"
 )
 
@@ -143,7 +142,7 @@ func (m Model) add() (Model, tea.Cmd) {
 }
 
 func (m Model) addCompany(ticker, cik string) (Model, tea.Cmd) {
-	return m.start(task{"Adding and analysing " + ticker, m.jobs.add(ticker, cik), []string{ticker}})
+	return m.start(task{doing: "Adding and analysing " + ticker, job: m.jobs.add(ticker, cik), subjects: []string{ticker}, updates: ticker})
 }
 
 func (m Model) remove() (Model, tea.Cmd) {
@@ -154,7 +153,7 @@ func (m Model) remove() (Model, tea.Cmd) {
 	}
 	m.reading = false
 	m = m.stopAgent(subject)
-	return m.start(task{"Removing " + subject, m.jobs.remove(subject), nil})
+	return m.start(task{doing: "Removing " + subject, job: m.jobs.remove(subject)})
 }
 
 func (m Model) askForFile() (Model, tea.Cmd) {
@@ -194,7 +193,7 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 	case m.asking == whichItem:
 		return m.stopAsking().find(text), nil
 	case m.asking == whichFile:
-		return m.stopAsking().start(task{"Importing prices of " + m.about, m.jobs.importPrices(m.about, text), []string{m.about}})
+		return m.stopAsking().start(task{doing: "Importing prices of " + m.about, job: m.jobs.importPrices(m.about, text), subjects: []string{m.about}})
 	case len(words) > 2:
 		m.hint = "Type a ticker, then the company's SEC number (CIK)"
 		return m, nil
@@ -230,7 +229,7 @@ func (m Model) analyseAll() (Model, tea.Cmd) {
 	for _, t := range tickers(m.state.Companies) {
 		m = m.queue(m.analysis(t))
 	}
-	m = m.queue(task{"Calculating for the US market", m.jobs.market(), []string{app.USMarket}})
+	m = m.queue(m.market())
 	if idle {
 		return m.next()
 	}

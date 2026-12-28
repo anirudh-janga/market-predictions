@@ -154,7 +154,7 @@ func (m Model) help() string {
 	case m.reading:
 		return "↑↓ scroll · esc back · q quit"
 	case added:
-		return "↑↓ move · tab next view · enter open · " + agent + " · r analyse again · R all · x remove · / find · q quit"
+		return "↑↓ move · tab next view · enter open · " + agent + " · x remove · / find · q quit"
 	case listed:
 		return "↑↓ move · tab next view · enter add and analyse · / find · q quit"
 	default:

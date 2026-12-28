@@ -150,7 +150,7 @@ type screen struct {
 func open(t *testing.T) *screen {
 	t.Helper()
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, tui.Every{})}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return s
@@ -282,7 +282,7 @@ func TestAddingByTicker(t *testing.T) {
 func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s := open(t)
 	s.service.companies = nil
-	s.model = tui.New(context.Background(), s.service, s.service, 0)
+	s.model = tui.New(context.Background(), s.service, s.service, tui.Every{})
 	s.finish(s.model.Init())
 	s.shows("[2 Catalog]", "▸ Chips · 0 of 1 added") // first, as there is no stock
 	s.press("1")
@@ -310,25 +310,57 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 func TestAStockFollowedByAnAgentIsAnalysed(t *testing.T) {
 	s, look := watching(t)
 	s.service.companies = append(s.service.companies, app.Company{Ticker: "NEW", Name: "New Corp"})
-	s.service.status = app.Status{Sources: []app.Source{{Refreshed: app.Refreshed{Dataset: "NEW prices", Ticker: "NEW"}}}}
+	s.service.status = app.Status{Sources: []app.Source{{Refreshed: app.Refreshed{Dataset: "NEW prices", Ticker: "NEW"}}}, Due: []string{"NEW"}}
 	s.service.marks = domain.Changes{Any: 2, Inputs: "more"}
 	look()
-	look() // the store never says that it was tried, but once is enough
-	s.shows("NEW · updated")
+	look() // it stays due, as if it could not be downloaded, but once is enough
 	if !slices.Equal(s.service.refreshed, []string{"NEW"}) || !slices.Equal(s.service.kept, []string{"NEW"}) {
 		t.Errorf("updated %q and kept forecasts of %q, want NEW once", s.service.refreshed, s.service.kept)
 	}
 }
 
-func TestAStockNeverAnalysedIsAnalysedOnOpening(t *testing.T) {
+func TestWhatIsDueIsUpdatedWithoutAKeyPress(t *testing.T) {
+	fake := newService()
+	fake.status.Due = []string{"EXM"}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, tui.Every{Look: 1, Retry: 1})}
+	batch, ok := s.model.Init()().(tea.BatchMsg)
+	if !ok {
+		t.Fatal("no batch")
+	}
+	s.finish(batch[0])
+	if !slices.Equal(fake.refreshed, []string{"EXM"}) || !slices.Equal(fake.kept, []string{"EXM"}) {
+		t.Errorf("updated %q and kept forecasts of %q, want EXM, which is due", fake.refreshed, fake.kept)
+	}
+	if len(fake.calculated) != 1 || fake.calculated[0].Subject != app.USMarket {
+		t.Errorf("last calculated %+v, want the US market", fake.calculated)
+	}
+	s.press("/exm", "enter", "r")
+	if n := len(fake.refreshed); n != 2 {
+		t.Errorf("updated %d times, want once more, as asked", n)
+	}
+	var retry tea.Cmd
+	s.model, retry = s.model.Update(batch[3]())
+	follow, ok := retry().(tea.BatchMsg)
+	if !ok || len(follow) != 2 {
+		t.Fatal("nothing is tried again")
+	}
+	s.finish(follow[1])
+	if n := len(fake.refreshed); n != 3 {
+		t.Errorf("updated %d times, want another try for what is still due", n)
+	}
+}
+
+func TestWhatTheUserAsksForGoesFirst(t *testing.T) {
 	s := &screen{t: t, service: newService()}
-	s.service.status = app.Status{Sources: []app.Source{
-		{Refreshed: app.Refreshed{Dataset: "BAD prices", Ticker: "BAD"}, Tried: "2026-06-30"}, {Refreshed: app.Refreshed{Dataset: "EXM prices", Ticker: "EXM"}},
-	}}
-	s.model = tui.New(context.Background(), s.service, s.service, 0)
+	s.service.status.Due = []string{"BAD", "EXM"}
+	s.service.midway = func() {
+		s.service.midway = nil
+		s.press("a", "chp", "enter")
+	}
+	s.model = tui.New(context.Background(), s.service, s.service, tui.Every{})
 	s.finish(s.model.Init())
-	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
-		t.Errorf("updated %q, want only EXM, which was never tried", s.service.refreshed)
+	if want := []string{"BAD", "CHP", "EXM"}; !slices.Equal(s.service.refreshed, want) {
+		t.Errorf("updated %q, want %q", s.service.refreshed, want)
 	}
 }
 
@@ -416,9 +448,9 @@ func TestAnalysingAStockAgain(t *testing.T) {
 func watching(t *testing.T) (s *screen, look func()) {
 	t.Helper()
 	fake := newService()
-	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
+	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, tui.Every{Look: 1, Retry: 1})}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
-	if !ok || len(batch) != 3 {
+	if !ok || len(batch) != 4 {
 		t.Fatal("opening does not start a timer")
 	}
 	s.finish(batch[0])
@@ -468,7 +500,7 @@ func TestTheStatusIsCurrentWithoutNewData(t *testing.T) {
 
 func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 1)}
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, tui.Every{Look: 1, Retry: 1})}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
 	if !ok {
 		t.Fatal("no batch")
@@ -485,7 +517,7 @@ func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 
 func TestWorkWaitsItsTurn(t *testing.T) {
 	fake := newService()
-	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, 0)} // still opening
+	s := &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, tui.Every{})} // still opening
 	s.press("a", "qed 42", "enter", "a", "chp", "enter", "a", "qed 42", "enter")
 	s.shows("Opening", "2 waiting", "Already asked for")
 	if len(fake.companies) != 2 {
@@ -502,7 +534,7 @@ func TestWhyACalculationIsMissing(t *testing.T) {
 	s := open(t)
 	s.service.failure = strings.Repeat("traceback\n", 60) + "the cause"
 	s.press("/EXM", "enter", "enter", "r")
-	for range 120 {
+	for range 200 {
 		s.press("down")
 	}
 	s.shows("the cause")
@@ -571,7 +603,7 @@ func TestProgressShowsWhileWorkRuns(t *testing.T) {
 		{Refreshed: app.Refreshed{Dataset: "Shiller"}, Tried: "2026-06-30"},
 		{Refreshed: app.Refreshed{Dataset: "NEW accounts"}}, {Refreshed: app.Refreshed{Dataset: "NEW prices"}},
 	}}
-	s = &screen{t: t, service: s.service, model: tui.New(context.Background(), s.service, s.service, 0)}
+	s = &screen{t: t, service: s.service, model: tui.New(context.Background(), s.service, s.service, tui.Every{})}
 	s.finish(s.model.Init())
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	s.press("a", "new 7", "enter")

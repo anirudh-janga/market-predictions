@@ -85,14 +85,16 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 | `q` | Quit |
 
 `●` ready, `◐` working, `○` no data, `✗` failed. An analysis keeps a forecast if all downloads for
-the stock worked. The first one kept each day is final. Opening the interface keeps none. What an
+the stock worked. The first one kept each day is final. What an
 agent stores appears within about a second, and a line above the keys says what it was.
 
 Every screen changes by itself while work runs: each stock shows its result once it is there, and
 **Data** shows what becomes of each source.
 
-A stock that an agent starts to follow is analysed as well: at once while the interface is open,
-and otherwise when you next open it.
+The app keeps itself up to date while it is open. When you open it, and when a new day (UTC) begins, it
+downloads what is new for each stock, analyses it, and then calculates for the US market. It does
+so once a day, and tries again every hour what it could not download. Stocks that an agent follows are
+included. What you ask for goes before what is waiting. `r` and `R` do the same at once.
 
 While the app works, bars above the keys show how many downloads, calculations and predictions
 have ended, and which run now. Up to four downloads run at once. The bars show the work of the
@@ -118,12 +120,13 @@ shown to predict.
 
 ## Every day
 
-1. Press `R` for new accounts, prices and research data, and new predictions.
+1. Open the app. It updates everything by itself.
 2. Compare the stocks in the list, and open one to see why.
 3. Open the tab **Past forecasts** to compare them with what happened.
 
 The first forecast of each day is kept and can never be changed. The first verdict comes a
-year after the first forecast. To have this done for you, ask an agent for a daily refresh.
+year after the first forecast. To have this done while the
+app is closed, ask an agent for a daily refresh.
 
 ## With an AI agent
 

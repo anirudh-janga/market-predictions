@@ -90,8 +90,9 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	return newService(p.db, p.worker)
 }
 
-// lookEvery is how often the interface looks for results that agents have stored.
-const lookEvery = time.Second
+// often is how often the interface looks for results of agents, and tries again what it could
+// not download.
+var often = tui.Every{Look: time.Second, Retry: time.Hour}
 
 // interactive opens the terminal interface.
 func (p *program) interactive(ctx context.Context) error {
@@ -109,7 +110,7 @@ func (p *program) interactive(ctx context.Context) error {
 	p.agent = agent.NewClaudeCode(filepath.Dir(p.path), itself, p.path)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // stops a use case or an agent that is still running when the user quits
-	_, err = tea.NewProgram(tui.New(ctx, service, app.NewResearcher(service, p.agent), lookEvery), tea.WithContext(ctx)).Run()
+	_, err = tea.NewProgram(tui.New(ctx, service, app.NewResearcher(service, p.agent), often), tea.WithContext(ctx)).Run()
 	return err
 }
 

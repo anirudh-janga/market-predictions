@@ -69,20 +69,23 @@ func (s State) agents(subject string) section {
 	return out
 }
 
-// research is what agents found out about a stock, after how the one at work is doing.
+// run says how the agent at work on a stock is doing, or why the last one failed. It comes
+// first on the page, as the user started it.
+func (s State) run(ticker string) section {
+	switch a := s.Agents[ticker]; {
+	case a.Doing != "":
+		return section{"Agent", []string{tree.Working.String() + " working now · " + a.Doing}}
+	case a.Problem != "":
+		return section{"Agent", []string{tree.Failed.String() + " the last agent did not finish · g tries again", a.Problem}}
+	}
+	return section{}
+}
+
+// research is what agents found out about a stock, or how to have one do so.
 func (s State) research(ticker string) section {
 	out := s.agents(ticker)
-	var now []string
-	switch run := s.Agents[ticker]; {
-	case run.Doing != "":
-		now = []string{tree.Working.String() + " working now · " + run.Doing}
-	case run.Problem != "":
-		now = []string{tree.Failed.String() + " the last agent did not finish · g tries again", run.Problem}
-	case len(out.lines) == 0:
-		now = []string{"None yet · g starts one, which uses your own Claude account"}
+	if len(out.lines) == 0 {
+		out.lines = []string{"None yet · g starts one, which uses your own Claude account"}
 	}
-	if len(now) > 0 && len(out.lines) > 0 {
-		now = append(now, "")
-	}
-	return section{out.heading, slices.Concat(now, out.lines)}
+	return out
 }
