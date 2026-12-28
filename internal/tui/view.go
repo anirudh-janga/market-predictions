@@ -77,6 +77,9 @@ func (m Model) tabBar() string {
 	return ansi.Wrap(m.flow(names, " "), m.width, "")
 }
 
+// roomForBars is the lowest screen that shows progress bars.
+const roomForBars = 18
+
 // maxStatus is the most lines that an outcome may take from the tree.
 const maxStatus = 3
 
@@ -84,6 +87,9 @@ func (m Model) bottom() string {
 	lines := strings.Split(m.wrap(lipgloss.NewStyle(), m.statusLine()), "\n")
 	if len(lines) > maxStatus {
 		lines = append(lines[:maxStatus-1], "… in full under Problem in the Data tab")
+	}
+	if bars := m.meter.view(m.width); bars != "" && len(m.work) > 0 && m.height >= roomForBars {
+		lines = append(lines, bars)
 	}
 	if m.asking != nothing {
 		lines = append(lines, m.input.View())

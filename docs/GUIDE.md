@@ -90,6 +90,10 @@ agent stores appears within a few seconds.
 A stock that an agent starts to follow is analysed as well: at once while the interface is open,
 and otherwise when you next open it.
 
+While the app works, bars above the keys show how many downloads, calculations and predictions
+have ended, and which run now. Up to four downloads run at once. The bars show the work of the
+interface only, not that of an agent.
+
 Importing a file of prices does not count as an update of the data.
 
 The line under the notice says how old the data is, counted from the last successful update of

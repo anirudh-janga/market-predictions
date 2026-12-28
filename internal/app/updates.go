@@ -69,17 +69,17 @@ const priceHistoryMonths = 126
 // prices, and keeps what it did for Status. Each source that fails is named in the result and
 // does not stop the others; there is an error only if every one failed, or the outcome could
 // not be kept.
-func (s updates) Refresh(ctx context.Context) ([]Refreshed, error) {
+func (s updates) Refresh(ctx context.Context, watch Watch) ([]Refreshed, error) {
 	listings, err := s.store.Companies(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.refresh(ctx, s.research, listings)
+	return s.refresh(ctx, s.research, listings, watch)
 }
 
 // RefreshCompany is Refresh for one followed company. It leaves out research data that was
 // already updated today, so that companies can be added one after another.
-func (s updates) RefreshCompany(ctx context.Context, ticker string) ([]Refreshed, error) {
+func (s updates) RefreshCompany(ctx context.Context, ticker string, watch Watch) ([]Refreshed, error) {
 	t, err := domain.NewTicker(ticker)
 	if err != nil {
 		return nil, err
@@ -98,22 +98,31 @@ func (s updates) RefreshCompany(ctx context.Context, ticker string) ([]Refreshed
 			return h.Source() == d.name && ok && day == s.clock.today()
 		})
 	}
-	return s.refresh(ctx, slices.DeleteFunc(slices.Clone(s.research), isCurrent), []domain.Listing{l})
+	return s.refresh(ctx, slices.DeleteFunc(slices.Clone(s.research), isCurrent), []domain.Listing{l}, watch)
 }
 
-func (s updates) refresh(ctx context.Context, research []Dataset, listings []domain.Listing) ([]Refreshed, error) {
+func (s updates) refresh(ctx context.Context, research []Dataset, listings []domain.Listing, watch Watch) ([]Refreshed, error) {
 	datasets := slices.Clone(research)
 	for _, l := range listings {
 		datasets = append(datasets, Dataset{accountsOf(l.Ticker()), func(ctx context.Context) (map[timeline.Name][]timeline.Observation, error) {
 			return s.accounts(ctx, l.CIK())
 		}})
 	}
-	out := refreshAll(ctx, s.store, s.clock.today(), datasets)
+	for _, d := range datasets {
+		watch.tell(d.name, Waiting)
+	}
+	for _, l := range listings {
+		watch.tell(pricesOf(l.Ticker()), Waiting)
+	}
+	out := refreshAll(ctx, s.store, s.clock.today(), datasets, watch)
 	for i, l := range listings {
 		out[len(research)+i].Ticker = l.Ticker().String()
 	}
 	for _, l := range listings {
-		out = append(out, s.refreshPrices(ctx, l.Ticker()))
+		watch.tell(pricesOf(l.Ticker()), Running)
+		prices := s.refreshPrices(ctx, l.Ticker())
+		watch.ended(prices.Dataset, prices.Error)
+		out = append(out, prices)
 	}
 	return out, errors.Join(allFailed(out), s.remember(ctx, out))
 }

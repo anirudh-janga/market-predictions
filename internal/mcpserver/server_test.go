@@ -26,7 +26,7 @@ func (service) Follow(_ context.Context, ticker, cik string) (app.Company, error
 func (service) Companies(context.Context) ([]app.Company, error) {
 	return []app.Company{{Ticker: "EXM", Name: "Example Corp"}}, nil
 }
-func (service) Refresh(context.Context) ([]app.Refreshed, error) {
+func (service) Refresh(context.Context, app.Watch) ([]app.Refreshed, error) {
 	return []app.Refreshed{{Dataset: "EXM prices", Error: "no answer"}}, nil
 }
 func (service) ImportPrices(_ context.Context, _ string, csv io.Reader) (int, error) {
@@ -181,7 +181,7 @@ func TestInstructionsBeginWithTheNotice(t *testing.T) {
 // broken is a service whose sources are all down.
 type broken struct{ service }
 
-func (broken) Refresh(context.Context) ([]app.Refreshed, error) {
+func (broken) Refresh(context.Context, app.Watch) ([]app.Refreshed, error) {
 	return []app.Refreshed{{Dataset: "A", Error: "down"}, {Dataset: "B", Error: "also down"}}, errors.New("nothing could be refreshed")
 }
 
@@ -197,7 +197,7 @@ type slow struct {
 	started chan struct{}
 }
 
-func (s slow) Refresh(ctx context.Context) ([]app.Refreshed, error) {
+func (s slow) Refresh(ctx context.Context, _ app.Watch) ([]app.Refreshed, error) {
 	close(s.started)
 	<-ctx.Done()
 	return nil, ctx.Err()

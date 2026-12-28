@@ -225,6 +225,7 @@ interface shows it as soon as it is in the database.
 | 47 | Research by an agent | A skill for one company fetches missing data and runs the models. The agent's opinion is kept beside the forecast, dated, marked untested, and used by no forecast |
 | 48 | Status line for data and worker | It says how old the data is and whether the worker can calculate, without starting it |
 | 49 | Catalog, analysis, page | One key adds a stock and analyses it; its prediction and analysis are on one page; a stock can be removed without losing its past forecasts |
+| 50 | Progress of running work | Bars show how many downloads, calculations and predictions have ended and which run now; items being worked on move |
 
 ## Not planned
 

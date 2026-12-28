@@ -18,7 +18,7 @@ import (
 type Service interface {
 	Follow(ctx context.Context, ticker, cik string) (app.Company, error)
 	Companies(ctx context.Context) ([]app.Company, error)
-	Refresh(ctx context.Context) ([]app.Refreshed, error)
+	Refresh(ctx context.Context, watch app.Watch) ([]app.Refreshed, error)
 	ImportPrices(ctx context.Context, ticker string, csv io.Reader) (int, error)
 	Analyse(ctx context.Context, ticker string) (app.Analysis, error)
 	Compare(ctx context.Context, tickers ...string) (app.Comparison, error)
@@ -159,7 +159,7 @@ type refreshOutput struct {
 }
 
 func (t tools) refresh(ctx context.Context, _ *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, refreshOutput, error) {
-	done, err := t.service.Refresh(ctx)
+	done, err := t.service.Refresh(ctx, nil)
 	if err == nil {
 		return nil, refreshOutput{done}, nil
 	}
