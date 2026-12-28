@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
+	"github.com/anirudh-janga/market-predictions/internal/outline"
 )
 
 var (
@@ -112,22 +113,24 @@ func (m Model) statusLine() string {
 }
 
 func (m Model) help() string {
-	const stock = " · r analyse · i import prices · x remove"
-	subject, added := m.state.Subject(m.tree.Selected())
-	_, listed := m.state.Candidate(m.tree.Selected())
+	path := m.tree.Selected()
+	_, added := m.state.Subject(path)
+	_, listed := m.state.Candidate(path)
 	switch {
 	case m.asking != nothing:
 		return "enter confirm · esc back"
 	case m.reading && added:
-		return "↑↓ scroll · esc back" + stock + " · q quit"
+		return "↑↓ scroll · esc back · r analyse again · i import prices · x remove · q quit"
 	case m.reading:
 		return "↑↓ scroll · esc back · q quit"
 	case added:
-		return "↑↓ move · enter open " + subject + stock + " · / find · q quit"
+		return "↑↓ move · enter open · r analyse again · x remove · / find · q quit"
 	case listed:
 		return "↑↓ move · enter add and analyse · esc back · / find · q quit"
+	case len(path) == 1 && path[0] == outline.Stocks:
+		return "↑↓ move · enter open · a add by ticker · r analyse all again · q quit"
 	default:
-		return "↑↓ move · enter open · a add by ticker · r analyse all · / find · q quit"
+		return "↑↓ move · enter open · a add by ticker · / find · q quit"
 	}
 }
 

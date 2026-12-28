@@ -100,7 +100,7 @@ func TestAStocksPageHasEverything(t *testing.T) {
 	_, text := outline.Build(state()).Detail(outline.Stock("EXM"))
 	at := 0
 	for _, want := range []string{ // in this order
-		"Prediction\n", "bearish", "no model here has shown", "What the models say\n  ● value · for\n    cheap", "1 year not supported · 3 years weak",
+		"Prediction\n", "bearish", "no model here has shown", "What the models say\n  ● value · for · evidence: 1 year not supported, 3 years weak\n    cheap",
 		"Fair value", "Risk", "Calculations", "Average · 7.5% a year", "trust · describes the past", "Not possible\n  · chaos: too few prices",
 		"From agents · untested", "Debt is rising.", "Data\n  ✗ EXM prices", "no answer", "Limits\n  · mind this", "Cannot say\n  · time to fair value",
 	} {
@@ -119,7 +119,7 @@ func TestStart(t *testing.T) {
 	}
 	s.Companies = nil
 	s.Sectors = []app.Sector{{Name: "Technology", Groups: []app.Group{{Name: "Chips"}}}}
-	if got := s.Start(); !slices.Equal(got, tree.Path{"catalog", "Technology", "Chips"}) {
+	if got := s.Start(); !slices.Equal(got, tree.Path{"catalog", "Technology · Chips"}) {
 		t.Errorf("without stocks it starts at %v", got)
 	}
 }
@@ -129,14 +129,14 @@ func TestCandidate(t *testing.T) {
 	s.Sectors = []app.Sector{{Name: "Technology", Groups: []app.Group{{Name: "Chips", Companies: []app.Candidate{
 		{Company: app.Company{Ticker: "EXM", Name: "Example"}}, {Company: app.Company{Ticker: "CHP", Name: "Chip Maker"}},
 	}}}}}
-	got := screen(outline.Build(s), tree.Path{"catalog"}, tree.Path{"catalog", "Technology"}, tree.Path{"catalog", "Technology", "Chips"})
-	for _, want := range []string{"▾ Technology · 1 of 2 added", "▾ Chips · 1 of 2 added", "● EXM · Example", "○ CHP · Chip Maker"} {
+	got := screen(outline.Build(s), tree.Path{"catalog"}, tree.Path{"catalog", "Technology · Chips"})
+	for _, want := range []string{"▾ Chips · 1 of 2 added", "● EXM · Example", "○ CHP · Chip Maker"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tree lacks %q:\n%s", want, got)
 		}
 	}
 	for path, want := range map[string]string{
-		"catalog/Technology/Chips/CHP": "CHP", "catalog/Technology/Chips": "", "catalog/Technology/Chips/GONE": "", "stocks/EXM": "",
+		"catalog/Technology · Chips/CHP": "CHP", "catalog/Technology · Chips": "", "catalog/Technology · Chips/GONE": "", "stocks/EXM": "",
 	} {
 		if c, ok := s.Candidate(strings.Split(path, "/")); c.Ticker != want || ok != (want != "") {
 			t.Errorf("%s is %q, %v; want %q", path, c.Ticker, ok, want)
@@ -168,13 +168,13 @@ func TestWhatAPathIsAbout(t *testing.T) {
 	s := state()
 	s.Sectors = []app.Sector{{Name: "T", Groups: []app.Group{{Name: "C", Companies: []app.Candidate{{Company: app.Company{Ticker: "EXM"}}, {Company: app.Company{Ticker: "CHP"}}}}}}}
 	for path, want := range map[string]string{
-		"stocks": "", "stocks/BAD": "BAD", "catalog/T/C/EXM": "EXM", "more/evidence": "",
+		"stocks": "", "stocks/BAD": "BAD", "catalog/T · C/EXM": "EXM", "more/evidence": "",
 	} {
 		if got, ok := s.Subject(strings.Split(path, "/")); got != want || ok != (want != "") {
 			t.Errorf("%s is about %q, %v; want %q", path, got, ok, want)
 		}
 	}
-	if _, added := s.Subject(tree.Path{"catalog", "T", "C", "CHP"}); added {
+	if _, added := s.Subject(tree.Path{"catalog", "T · C", "CHP"}); added {
 		t.Error("a company of the catalog counts as added")
 	}
 }

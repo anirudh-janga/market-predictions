@@ -84,6 +84,9 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 the stock worked. The first one kept each day is final. Opening the interface keeps none. What an
 agent stores appears within a few seconds.
 
+A stock that an agent starts to follow is analysed as well: at once while the interface is open,
+and otherwise when you next open it.
+
 Importing a file of prices does not count as an update of the data.
 
 The line under the notice says how old the data is, counted from the last successful update of

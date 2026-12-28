@@ -125,7 +125,7 @@ func (s State) Start() tree.Path {
 	}
 	for _, sector := range s.Sectors {
 		for _, g := range sector.Groups {
-			return tree.Path{Catalog, sector.Name, g.Name}
+			return tree.Path{Catalog, groupID(sector, g)}
 		}
 	}
 	return tree.Path{Stocks}

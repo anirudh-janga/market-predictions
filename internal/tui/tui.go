@@ -30,8 +30,9 @@ type Model struct {
 	about   string // the company whose file is asked for
 	input   textinput.Model
 	busy    spinner.Model
-	work    []task // the first is running, the others wait for it
-	ended   int    // how much work has finished
+	work    []task          // the first is running, the others wait for it
+	begun   map[string]bool // stocks whose first analysis was started here
+	ended   int             // how much work has finished
 	marks   domain.Changes
 	status  string // the last outcome or problem
 	hint    string // why the last key did nothing
@@ -97,7 +98,8 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 		if msg.after == m.ended { // otherwise it may be older than what is shown
 			m = m.show(msg.news)
 		}
-		return m, m.lookLater()
+		m, cmd := m.analyseNew()
+		return m, tea.Batch(m.lookLater(), cmd)
 	case finished:
 		return m.finish(msg)
 	}
@@ -129,7 +131,38 @@ func (m Model) finish(msg finished) (Model, tea.Cmd) {
 	if about := slices.Concat(msg.keep, preview); len(about) > 0 {
 		m.work = slices.Concat([]task{{"Predicting", m.jobs.predict(msg.keep, preview), about}}, m.work)
 	}
-	return m.next()
+	return m.queueNew().next()
+}
+
+// analyseNew analyses stocks that nothing is known of yet, such as those an agent followed.
+func (m Model) analyseNew() (Model, tea.Cmd) {
+	idle := len(m.work) == 0
+	m = m.queueNew()
+	if idle && len(m.work) > 0 {
+		return m.next()
+	}
+	return m.arrange(), nil
+}
+
+// queueNew asks once for each, so that a stock that cannot be updated is not tried forever.
+func (m Model) queueNew() Model {
+	for _, ticker := range m.state.Status.New() {
+		if m.begun[ticker] || m.pending(ticker) {
+			continue
+		}
+		m.begun = copied(m.begun)
+		m.begun[ticker] = true
+		m.work = slices.Concat(m.work, []task{m.analysis(ticker)})
+	}
+	return m
+}
+
+func (m Model) pending(subject string) bool {
+	return slices.ContainsFunc(m.work, func(t task) bool { return t.doing != "Predicting" && slices.Contains(t.subjects, subject) })
+}
+
+func (m Model) analysis(ticker string) task {
+	return task{"Analysing " + ticker, m.jobs.analyse(ticker), []string{ticker}}
 }
 
 // show applies what was read to what is known.

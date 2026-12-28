@@ -166,13 +166,14 @@ An experiment, for fun. Not financial advice; ...
       being analysed
 ▸ Catalog
 ▸ More
-↑↓ move · enter open · r analyse · i import prices · x remove · / find · q quit
+↑↓ move · enter open · r analyse again · x remove · / find · q quit
 ```
 
 - One flow: add a stock from the catalog, let it be analysed, read its page. Adding starts the
   download, the calculations and the prediction. Work that is asked for meanwhile waits its turn.
 - A stock's page has everything about it: prediction, models with their evidence, fair value,
   risk, calculations, findings of agents, data and limits.
+- A stock is analysed as soon as it is followed, whoever followed it.
 - What is not about one stock is under More.
 - Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
 - The tree is a component of its own that knows nothing about companies.

@@ -8,24 +8,21 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
+// catalog lists the groups of all sectors, to have few levels to open.
 func (s State) catalog() item {
-	out := item{id: Catalog, title: "Catalog", notes: []string{"well-known companies · enter adds one and analyses it"}}
+	out := item{id: Catalog, title: "Catalog"}
 	for _, sector := range s.Sectors {
-		one, added, total := item{id: sector.Name}, 0, 0
 		for _, g := range sector.Groups {
-			group, n := s.group(g)
-			one.children = append(one.children, group)
-			added, total = added+n, total+len(g.Companies)
+			out.children = append(out.children, s.group(groupID(sector, g), g))
 		}
-		one.title = addedOf(sector.Name, added, total)
-		out.children = append(out.children, one)
 	}
 	return out
 }
 
-// group also returns how many of its companies were added.
-func (s State) group(g app.Group) (item, int) {
-	out, added := item{id: g.Name}, 0
+func groupID(s app.Sector, g app.Group) string { return s.Name + " · " + g.Name }
+
+func (s State) group(id string, g app.Group) item {
+	out, added := item{id: id}, 0
 	for _, c := range g.Companies {
 		one := item{id: c.Ticker, title: c.Ticker + " · " + c.Name + " · " + c.About, status: tree.Empty}
 		if s.Has(c.Ticker) {
@@ -37,12 +34,8 @@ func (s State) group(g app.Group) (item, int) {
 		}
 		out.children = append(out.children, one)
 	}
-	out.title = addedOf(g.Name, added, len(g.Companies))
-	return out, added
-}
-
-func addedOf(name string, added, total int) string {
-	return fmt.Sprintf("%s · %d of %d added", name, added, total)
+	out.title = fmt.Sprintf("%s · %d of %d added", g.Name, added, len(g.Companies))
+	return out
 }
 
 // Has reports whether a stock was added.
@@ -64,8 +57,8 @@ func (s State) Listed(ticker string) (app.Candidate, bool) {
 
 // Candidate returns the company in the catalog that a path leads to, if it leads to one.
 func (s State) Candidate(p tree.Path) (app.Candidate, bool) {
-	if len(p) != 4 || p[0] != Catalog {
+	if len(p) != 3 || p[0] != Catalog {
 		return app.Candidate{}, false
 	}
-	return s.Listed(p[3])
+	return s.Listed(p[2])
 }

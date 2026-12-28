@@ -188,7 +188,7 @@ func (m Model) answer(text string) (Model, tea.Cmd) {
 func (m Model) analyse() (Model, tea.Cmd) {
 	path := m.tree.Selected()
 	if subject, ok := m.state.Subject(path); ok {
-		return m.start(task{"Analysing " + subject, m.jobs.analyse(subject), []string{subject}})
+		return m.start(m.analysis(subject))
 	}
 	if c, ok := m.state.Candidate(path); ok {
 		m.hint = "Press enter to add " + c.Name + " first"

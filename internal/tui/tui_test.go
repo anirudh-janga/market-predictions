@@ -254,13 +254,13 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s.service.companies = nil
 	s.model = tui.New(context.Background(), s.service, 0)
 	s.finish(s.model.Init())
-	s.shows("none yet", "▾ Catalog", "▾ Technology · 0 of 2 added", "▸ Chips · 0 of 1 added") // open, as there is no stock
+	s.shows("none yet", "▾ Catalog", "▸ Chips · 0 of 1 added") // open, as there is no stock
 	s.press("enter", "down")
 	s.shows("○ CHP · Chip Maker · Makes chips", "enter add")
 	s.press("r")
 	s.shows("Press enter to add Chip Maker")
 	s.press("enter")
-	s.shows("CHP · updated", "▾ My stocks · 1", "● CHP · Chip Maker", "Technology · 1 of 2 added")
+	s.shows("CHP · updated", "▾ My stocks · 1", "● CHP · Chip Maker", "Chips · 1 of 1 added")
 	if got := s.service.companies[0]; got.Ticker != "CHP" || got.CIK != "0000000042" {
 		t.Errorf("added %+v", got)
 	}
@@ -271,6 +271,31 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s.shows("CHP · New Corp", "esc back") // its page
 	if n := len(s.service.companies); n != 1 {
 		t.Errorf("%d companies are followed, want 1", n)
+	}
+}
+
+func TestAStockFollowedByAnAgentIsAnalysed(t *testing.T) {
+	s, look := watching(t)
+	s.service.companies = append(s.service.companies, app.Company{Ticker: "NEW", Name: "New Corp"})
+	s.service.status = app.Status{Sources: []app.Source{{Refreshed: app.Refreshed{Dataset: "NEW prices", Ticker: "NEW"}}}}
+	s.service.marks = domain.Changes{Any: 2, Inputs: "more"}
+	look()
+	look() // the store never says that it was tried, but once is enough
+	s.shows("NEW · updated")
+	if !slices.Equal(s.service.refreshed, []string{"NEW"}) || !slices.Equal(s.service.kept, []string{"NEW"}) {
+		t.Errorf("updated %q and kept forecasts of %q, want NEW once", s.service.refreshed, s.service.kept)
+	}
+}
+
+func TestAStockNeverAnalysedIsAnalysedOnOpening(t *testing.T) {
+	s := &screen{t: t, service: newService()}
+	s.service.status = app.Status{Sources: []app.Source{
+		{Refreshed: app.Refreshed{Dataset: "BAD prices", Ticker: "BAD"}, Tried: "2026-06-30"}, {Refreshed: app.Refreshed{Dataset: "EXM prices", Ticker: "EXM"}},
+	}}
+	s.model = tui.New(context.Background(), s.service, 0)
+	s.finish(s.model.Init())
+	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
+		t.Errorf("updated %q, want only EXM, which was never tried", s.service.refreshed)
 	}
 }
 
@@ -358,7 +383,10 @@ func watching(t *testing.T) (s *screen, look func()) {
 	tick := batch[2]() // the timer runs once, but its message can be sent again
 	return s, func() {
 		due, cmd := s.model.Update(tick)
-		s.model, _ = due.Update(cmd())
+		s.model, cmd = due.Update(cmd())
+		if follow, ok := cmd().(tea.BatchMsg); ok {
+			s.finish(follow[1]) // the first is the timer
+		}
 	}
 }
 

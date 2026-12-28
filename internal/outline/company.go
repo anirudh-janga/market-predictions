@@ -41,7 +41,7 @@ func (s State) stock(c app.Company) item {
 		if problem != "" {
 			out.status, out.notes = tree.Failed, []string{"no prediction · enter shows why"}
 		}
-		out.detail = page(missing(problem), s.sources(c), s.calculations(c.Ticker), s.agents(c.Ticker))
+		out.detail = page(missing(problem), s.sources(c), s.agents(c.Ticker))
 	}
 	if all := s.Opinions[c.Ticker]; len(all) > 0 {
 		out.notes = append(out.notes, "agent · "+all[0].Lean+" · untested")
@@ -85,12 +85,18 @@ func reasons(a app.Analysis) section {
 		status, grades := tree.Empty, make([]string, len(r.Grades))
 		for i, g := range r.Grades {
 			status = better(status, gradeStatus(g.Grade))
-			grades[i] = years(g.Years) + " " + g.Text
+			grades[i] = g.Text
+		}
+		if len(slices.Compact(slices.Clone(grades))) == 1 {
+			grades = grades[:1]
+		} else {
+			for i, g := range r.Grades {
+				grades[i] = years(g.Years) + " " + g.Text
+			}
 		}
 		out.lines = append(out.lines,
-			fmt.Sprintf("%s %s · %s", status, r.Model, r.Side), "  "+r.Finding,
-			fmt.Sprintf("  claims %s in the first year beyond the market", present.Percent(r.Effect)),
-			"  evidence · "+strings.Join(grades, " · "))
+			fmt.Sprintf("%s %s · %s · evidence: %s", status, r.Model, r.Side, strings.Join(grades, ", ")), "  "+r.Finding,
+			fmt.Sprintf("  claims %s in the first year beyond the market", present.Percent(r.Effect)))
 	}
 	return out
 }
@@ -130,16 +136,21 @@ func (s State) sources(c app.Company) section {
 	out := section{heading: "Data"}
 	for _, r := range s.Status.Sources {
 		if r.Ticker == c.Ticker {
-			one := source(r)
-			out.lines = append(out.lines, one.status.String()+" "+one.title)
-			for _, line := range one.detail {
-				if line != "" {
-					out.lines = append(out.lines, "  "+line)
-				}
-			}
+			out.lines = append(out.lines, lastDownload(r)...)
 		}
 	}
 	return section{out.heading, append(out.lines, "SEC number · "+c.CIK)}
+}
+
+func lastDownload(r app.Source) []string {
+	switch {
+	case r.Tried == "":
+		return []string{tree.Empty.String() + " " + r.Dataset + " · not downloaded yet"}
+	case r.Error == "":
+		return []string{tree.Ready.String() + " " + r.Dataset + " · updated " + r.Updated}
+	default:
+		return []string{tree.Failed.String() + " " + r.Dataset + " · failed on " + r.Tried, "  " + r.Error}
+	}
 }
 
 func bullets(all []string) []string {
