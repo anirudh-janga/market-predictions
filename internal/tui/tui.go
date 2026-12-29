@@ -21,6 +21,7 @@ import (
 type Model struct {
 	jobs    jobs
 	agents  agents
+	styles  styles
 	leaving bool // q was pressed while an agent runs
 	every   Every
 	state   outline.State
@@ -62,7 +63,7 @@ type Every struct {
 // it is open, it brings each stock up to date once a day. The researcher starts agents.
 func New(ctx context.Context, s Service, r Researcher, every Every) Model {
 	m := Model{
-		jobs: jobs{ctx, s, &tracker{}}, agents: agents{ctx: ctx, researcher: r}, every: every, input: textinput.New(),
+		jobs: jobs{ctx, s, &tracker{}}, agents: agents{ctx: ctx, researcher: r}, every: every, styles: newStyles(true), input: textinput.New(),
 		busy: spinner.New(spinner.WithSpinner(spinner.Dot)), width: 80, height: 24,
 	}
 	m.work = []task{{doing: "Opening", job: m.jobs.open()}}
@@ -71,7 +72,7 @@ func New(ctx context.Context, s Service, r Researcher, every Every) Model {
 
 // Init loads what is stored.
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(m.work[0].job, m.busy.Tick, m.lookLater(), m.retryLater())
+	return tea.Batch(m.work[0].job, m.busy.Tick, m.lookLater(), m.retryLater(), tea.RequestBackgroundColor)
 }
 
 // lookDue says that it is time to look for new results.
@@ -106,6 +107,9 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = max(msg.Width, 1), max(msg.Height, 1)
 		return m, nil
+	case tea.BackgroundColorMsg:
+		m.styles = newStyles(msg.IsDark())
+		return m.arrange(), nil
 	case tea.KeyPressMsg:
 		return m.press(msg)
 	case spinner.TickMsg:
@@ -250,7 +254,7 @@ func (m Model) arrange() Model {
 		}
 	}
 	m.outline = outline.Build(m.state)
-	m.tabs = m.tabs.set(m.outline.Views())
+	m.tabs = m.tabs.set(m.outline.Views(), m.styles.tree)
 	return m.fit()
 }
 
