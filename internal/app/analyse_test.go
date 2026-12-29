@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestOnlyModelsOfVolatilityReachAForecast(t *testing.T) {
 		Holdout:     &evidence.Holdout{Blocks: 9, RSquared: 0.1, PValue: 0.01, Coverage: 0.8},
 	}}}
 	plain := analyse(t, ready(t, openWithResearch(t), evidence.Report{}, newClock()))
-	if got := analyse(t, ready(t, openWithResearch(t), proven, newClock())); got.Outlooks[1] != plain.Outlooks[1] {
+	if got := analyse(t, ready(t, openWithResearch(t), proven, newClock())); !reflect.DeepEqual(got.Outlooks[1], plain.Outlooks[1]) {
 		t.Errorf("the forecast is %+v, want %+v", got.Outlooks[1], plain.Outlooks[1])
 	}
 }

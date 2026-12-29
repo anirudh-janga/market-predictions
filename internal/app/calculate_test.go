@@ -57,7 +57,7 @@ func calculating(t *testing.T) (*app.Service, *calculator, *clock) {
 	if err := db.SaveCalculation(ctx, dropped); err != nil { // kept by an earlier version
 		t.Fatal(err)
 	}
-	s := app.NewService(db, registry{}, exchange{}, app.Worker{Calculator: fake, Version: "1"}, nil, published,
+	s := app.NewService(db, registry{}, exchange{}, app.Worker{Calculator: fake, Version: "1"}, app.Expert{}, nil, published,
 		func() time.Time { return clock.now })
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)

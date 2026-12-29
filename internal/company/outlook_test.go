@@ -7,7 +7,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -114,15 +113,19 @@ func count(b bool) float64 {
 	return 0
 }
 
-// Of two companies that moved as much over five years, the one that moved more lately must
-// get the wider range, and as wide as the model says.
+// Of two companies that moved as much over five years, the one expected to move more must get the
+// wider range, and as wide as the method says.
 func TestRecentMovementsSetTheWidth(t *testing.T) {
-	fit := model.Linear{Terms: []model.Term{{Feature: "one-month", Weight: 1}}} // next is as last month
 	width := func(recent float64) float64 {
 		m := market(t, domain.OneQuarter)
-		r, scaled, err := trading(t, recent).Expect(m, "last-month", fit)
-		if err != nil || r.Method() != "last-month" {
-			t.Fatalf("method %q, %v", r.Method(), err)
+		r := trading(t, recent)
+		past, ok := r.Past()
+		if !ok {
+			t.Fatal("daily prices were not recognised")
+		}
+		r, scaled := r.Expect(m, "last-month", past.Expected(past.Features()["one-month"]))
+		if r.Method() != "last-month" {
+			t.Fatalf("method %q", r.Method())
 		}
 		o, err := company.Forecast(scaled, r)
 		if err != nil {
@@ -175,10 +178,9 @@ func trading(t *testing.T, recent float64) company.Risk {
 	return r
 }
 
-func TestMonthlyPricesKeepTheAverage(t *testing.T) {
-	r, m := risky(t, 1, 0.3), market(t, domain.OneMonth)
-	same, scaled, err := r.Expect(m, "last-month", model.Linear{Constant: 5})
-	if err != nil || same.Method() != company.PastAverage || scaled != m || same.Own() != r.Own() {
-		t.Errorf("monthly prices were taken for daily ones: %+v, %v", same, err)
+func TestMonthlyPricesAreNotTakenForDailyOnes(t *testing.T) {
+	r := risky(t, 1, 0.3)
+	if _, ok := r.Past(); ok || r.Method() != company.PastAverage {
+		t.Errorf("method %q, and a past of monthly prices: %v", r.Method(), ok)
 	}
 }

@@ -1,21 +1,31 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Basis is what a forecast was made with, and what the plain average would have said, so that
 // methods can be compared later on the same outcomes.
 type Basis struct {
 	version, method string
 	plain           Interval
+	estimates       []Estimate
 }
 
 // NewBasis names the version of the models and the method behind the width of the range. The
-// plain interval is the one that follows from the average movement.
-func NewBasis(version, method string, plain Interval) (Basis, error) {
+// plain interval is the one that follows from the average movement. The
+// estimates are those of every method that had one, whether or not the range uses it.
+func NewBasis(version, method string, plain Interval, estimates ...Estimate) (Basis, error) {
 	if version == "" || method == "" {
 		return Basis{}, fmt.Errorf("a forecast needs the version (%q) and the method (%q) it was made with", version, method)
 	}
-	return Basis{version, method, plain}, nil
+	for i, e := range estimates {
+		if slices.ContainsFunc(estimates[:i], func(o Estimate) bool { return o.method == e.method }) {
+			return Basis{}, fmt.Errorf("a forecast cannot have two estimates by %s", e.method)
+		}
+	}
+	return Basis{version, method, plain, slices.Clone(estimates)}, nil
 }
 
 // Forecast is a dated statement about a share, kept to be judged later.
@@ -39,7 +49,7 @@ func NewForecast(t Ticker, made Date, q Quote, h Horizon, b Basis, middle float6
 	if !i.Contains(middle) {
 		return Forecast{}, fmt.Errorf("forecast for %s: %v is outside its own interval", t, middle)
 	}
-	if b == (Basis{}) {
+	if b.version == "" {
 		return Forecast{}, fmt.Errorf("forecast for %s: it does not say what it is based on", t)
 	}
 	return Forecast{t, h, b, q, made, middle, i, gains, beats}, nil
@@ -68,6 +78,9 @@ func (f Forecast) Method() string { return f.basis.method }
 
 // Plain returns the interval of yearly returns that follows from the average movement.
 func (f Forecast) Plain() Interval { return f.basis.plain }
+
+// Estimates returns what each method expected, in the order in which they were given.
+func (f Forecast) Estimates() []Estimate { return slices.Clone(f.basis.estimates) }
 
 // Return returns the middling yearly return.
 func (f Forecast) Return() float64 { return f.middle }

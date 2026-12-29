@@ -29,7 +29,13 @@ func (s *Store) SaveForecasts(ctx context.Context, forecasts []domain.Forecast) 
 			if err != nil {
 				return err
 			}
-			added += int(n)
+			if n == 0 {
+				continue // its estimates stand as well
+			}
+			added++
+			if err := saveEstimates(ctx, tx, result, f.Estimates()); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -39,10 +45,53 @@ func (s *Store) SaveForecasts(ctx context.Context, forecasts []domain.Forecast) 
 	return added, nil
 }
 
+// saveEstimates keeps the estimates behind the forecast that was just added.
+func saveEstimates(ctx context.Context, tx *sql.Tx, added sql.Result, estimates []domain.Estimate) error {
+	id, err := added.LastInsertId()
+	if err != nil {
+		return err
+	}
+	for _, e := range estimates {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO forecast_estimate (forecast, method, volatility) VALUES (?, ?, ?)`,
+			id, e.Method(), e.Volatility()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// estimates returns those behind every forecast, by its id.
+func (s *Store) estimates(ctx context.Context) (map[int64][]domain.Estimate, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT forecast, method, volatility FROM forecast_estimate ORDER BY forecast, method`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64][]domain.Estimate{}
+	for rows.Next() {
+		var id int64
+		var method string
+		var volatility float64
+		if err := rows.Scan(&id, &method, &volatility); err != nil {
+			return nil, err
+		}
+		e, err := domain.NewEstimate(method, volatility)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], e)
+	}
+	return out, rows.Err()
+}
+
 // Forecasts returns every forecast kept, oldest first.
 func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
+	estimates, err := s.estimates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load forecasts: %w", err)
+	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats,
+		`SELECT id, ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats,
 			method, coalesce(plain_low, low), coalesce(plain_high, high)
 		 FROM forecast ORDER BY made, ticker, months, version`)
 	if err != nil {
@@ -52,12 +101,12 @@ func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 	var out []domain.Forecast
 	for rows.Next() {
 		var r forecastRow
-		if err := rows.Scan(&r.ticker, &r.made, &r.months, &r.version, &r.priced, &r.usd,
+		if err := rows.Scan(&r.id, &r.ticker, &r.made, &r.months, &r.version, &r.priced, &r.usd,
 			&r.middle, &r.low, &r.high, &r.level, &r.gains, &r.beats,
 			&r.method, &r.plainLow, &r.plainHigh); err != nil {
 			return nil, fmt.Errorf("load forecasts: %w", err)
 		}
-		f, err := r.decode()
+		f, err := r.decode(estimates[r.id])
 		if err != nil {
 			return nil, fmt.Errorf("load forecasts: %w", err)
 		}
@@ -67,6 +116,7 @@ func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 }
 
 type forecastRow struct {
+	id                            int64
 	ticker, made, version, priced string
 	months                        int
 	usd, middle, low, high        float64
@@ -75,7 +125,7 @@ type forecastRow struct {
 	plainLow, plainHigh           float64
 }
 
-func (r forecastRow) decode() (domain.Forecast, error) {
+func (r forecastRow) decode(estimates []domain.Estimate) (domain.Forecast, error) {
 	var d decoder
 	ticker := decode(&d, domain.NewTicker, r.ticker)
 	made, priced := decode(&d, domain.ParseDate, r.made), decode(&d, domain.ParseDate, r.priced)
@@ -94,7 +144,7 @@ func (r forecastRow) decode() (domain.Forecast, error) {
 	if err != nil {
 		return domain.Forecast{}, err
 	}
-	basis, err := domain.NewBasis(r.version, r.method, plain)
+	basis, err := domain.NewBasis(r.version, r.method, plain, estimates...)
 	if err != nil {
 		return domain.Forecast{}, err
 	}
