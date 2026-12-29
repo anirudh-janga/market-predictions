@@ -260,6 +260,11 @@ analysis is what the user starts.
 | 64 | Failed models removed | Market timing, combinations, crowding, chaos measures and GARCH on stocks are gone, with the downloads only they used; their results stay in the evidence; forecasts are the same as before |
 | 65 | Stocks without unproven models | A stock no longer shows what failed models claim, nor a lean; forecasts are the same as before |
 | 66 | Studies of premiums removed | The code and downloads of the six company-picking models are gone; their results stay in the evidence; forecasts are the same as before |
+| 67 | Registration of a weighted blend with Chronos-3 | Inputs, weights, the tests and the rule for using the blend are fixed before any result |
+| 68 | Chronos-3 in Python | It runs in a process of its own at a fixed revision; its forecast for one series does not depend on the others; without it, everything else works |
+| 69 | Test of the blend | Results published, also if it fails; months that Chronos-3 cannot have seen are shown alone |
+| 70 | Blend in the forecasts | Any number of methods; each one's own number is saved; the range uses the blend only if it passed |
+| 71 | Weights from the record | Weights follow the registered formula from judged forecasts, and are shown |
 
 ## Not planned
 
