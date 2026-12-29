@@ -50,3 +50,7 @@ func (o Opinion) Author() string { return o.author }
 
 // Made returns the day of the opinion.
 func (o Opinion) Made() Date { return o.made }
+
+// Due returns the day on which the opinion is out of date and can be judged. Agents are asked
+// about the next quarter.
+func (o Opinion) Due() Date { return o.made.AddMonths(OneQuarter.Months()) }

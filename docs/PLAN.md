@@ -163,9 +163,8 @@ An experiment, for fun. Not financial advice; ...
 ● data updated today · ● worker ready
 [1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
   ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
-    $281.79 · neutral · $266.3 billion
-    3 months · 53% chance of a gain · 47% of a loss
-    33% to gain over 10% · 27% to lose over 10%
+    neutral · an agent's view of 2026-12-28, untested
+    $281.79 · $266.3 billion
   ◐ NVDA · NVIDIA CORP
     being analysed
 ↑↓ move · tab next view · enter open or close · x remove · / find · q quit
@@ -271,6 +270,7 @@ analysis is what the user starts.
 | 74 | Options prices from a documented service (dropped: story 73 found no good evidence) | The user pastes a free token once, as for share prices; implied volatility is kept by day; without it, everything else works |
 | 75 | Options prices in the forecasts (dropped, as 74) | The method enters the blend with its starting weight, and its number is saved and scored |
 | 76 | Chances instead of a range | Every outlook shows the chances of a gain, a loss and a move over 10%; the range is saved but not shown; past forecasts show how often each chance came true |
+| 77 | One word for each stock | A stock shows bullish, neutral or bearish: the newest view of an agent, with its date, marked untested; neutral without one or after a quarter; the chances show once it is open |
 
 ## Not planned
 

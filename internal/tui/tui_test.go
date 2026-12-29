@@ -223,7 +223,7 @@ func (s *screen) shows(wanted ...string) {
 func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
 	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
-		"3 months · 55% chance of a gain · 45% of a loss")
+		"neutral · no agent has looked yet")
 }
 
 func TestAStockOpensInPlace(t *testing.T) {
@@ -517,12 +517,12 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.press("/us market", "enter", "enter", "down", "enter", "down", "enter")
 	s.shows("Rates rose.", "source · https://example.com")
 
-	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}}
+	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising.", Current: true}}
 	s.service.marks.Any++
 	look()
 	s.shows("New from an agent · bearish opinion on EXM")
 	s.press("1")
-	s.shows("agent · bearish · untested")
+	s.shows("bearish · an agent's view of 2026-06-30, untested")
 
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}

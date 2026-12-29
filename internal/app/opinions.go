@@ -14,6 +14,8 @@ type Opinion struct {
 	Author string `json:"author"` // the program that the agent runs in
 	Lean   string `json:"lean"`   // bearish, neutral or bullish
 	Text   string `json:"text"`
+	// Current is false once the quarter that the opinion is about has passed.
+	Current bool `json:"current"`
 }
 
 // AddOpinion keeps an agent's conclusion about a followed company, and reports whether it
@@ -45,7 +47,7 @@ func (s findings) Opinions(ctx context.Context, ticker string) ([]Opinion, error
 	kept, err := s.store.Opinions(ctx, t)
 	var out []Opinion
 	for _, o := range kept {
-		out = append(out, Opinion{o.Ticker().String(), o.Made().String(), o.Author(), o.Lean(), o.Text()})
+		out = append(out, Opinion{o.Ticker().String(), o.Made().String(), o.Author(), o.Lean(), o.Text(), s.clock.today().Before(o.Due())})
 	}
 	return out, err
 }

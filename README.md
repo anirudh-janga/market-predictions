@@ -22,7 +22,7 @@ much it moves over the next month or quarter, clearly better than a plain averag
 
 This opens a catalog of well-known companies. Press enter on one to add it to **My stocks**. The
 app then downloads its data, runs the calculations and makes a prediction. Press enter on the stock
-to open it in place: the prediction shows first, and below it are what each model says and the
+to open it in place: the chances of a gain and a loss show first, and below them are what each model says and the
 evidence for it, fair value, risk and what is not known, each to open in turn. While it is open, the app brings every stock
 up to date once a day by itself. For a company outside the catalog, press `a` and type its
 ticker and SEC number, such as `KO 21344`. Average returns and simulations are
@@ -40,6 +40,20 @@ Code, OpenCode and Antigravity.
 ## How the prediction works
 
 You need no knowledge of finance or maths to read this.
+
+### The word on each stock
+
+Each stock shows one word for the next three months: **bullish** (more likely to rise), **bearish**
+(more likely to fall) or **neutral**. It is the view of an AI agent that read the company's reports and the
+news, which you start by pressing `g`. It says neutral until an agent has looked, and again
+once a view is three months old.
+
+**Nothing has tested yet whether these views are any good.** The word does not come from the
+calculations below, because none of them could tell which way a price goes, and it does not change them.
+
+### The chances
+
+Open a stock to see them.
 
 Nobody can say what a share will cost in three months. What can be estimated is how far its price
 might move, and from that how likely a gain or a loss is, much as a weather forecast gives a
@@ -105,7 +119,7 @@ follows the market, called its *beta*, and how much it moves for reasons of its 
   every prediction and checks it later. **Past forecasts** shows how often each chance came true.
 - **It underestimates crashes.** Extreme moves happen more often than a bell curve says.
 - **It does not read the news.** It knows of no coming earnings report or lawsuit. What an AI agent
-  finds is shown beside the prediction and does not change it.
+  finds is shown beside the chances and does not change them.
 
 ### Read more
 

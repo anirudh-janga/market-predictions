@@ -194,10 +194,12 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 
 ## Reading a forecast
 
-- **Direction** is not predicted: no model here has shown that it can tell which way a price goes.
+- **Bullish, neutral or bearish** is the newest view of an agent on the next three months, and is untested.
+  It is neutral until an agent has looked, and again once the view is three months old.
+- **Direction** is not predicted by any model here: none has shown that it can tell which way a price goes.
 - **Outlook** is for three months from now. A prediction for one month is saved with it, and shows
   only under **Past forecasts**, to learn sooner how the methods do.
-- **Chances** of a gain and of a loss add up to 100%. The gain is over the whole quarter, with
+- **Chances** show when you open a stock. Those of a gain and of a loss add up to 100%. The gain is over the whole quarter, with
   dividends and before inflation. They sit near an even split for most shares, because nothing here
   predicts direction. The chances to gain or lose over 10% differ more between shares: they
   follow how much the share moved lately. That needs two years of daily prices; with fewer, or
