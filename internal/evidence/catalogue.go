@@ -7,6 +7,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/study"
+	"github.com/anirudh-janga/market-predictions/internal/volatility"
 )
 
 // The studies. Tests are corrected for multiplicity within each.
@@ -14,6 +15,7 @@ const (
 	StudyMarket       = "market"
 	StudyCrossSection = "cross-section"
 	StudyCrowding     = "crowding"
+	StudyVolatility   = "volatility"
 )
 
 // trial is one data set at one horizon, with the models to test on it.
@@ -55,8 +57,17 @@ func trials() ([]trial, error) {
 		return nil, err
 	}
 	return append(out,
+		trial{study: StudyVolatility, build: study.Movement, baseline: volatility.Baseline(), models: volatilityModels()},
 		trial{study: StudyCrowding, build: study.Crowding, baseline: model.Mean{}, models: []model.Model{crowding}},
 	), nil
+}
+
+func volatilityModels() []model.Model {
+	var out []model.Model
+	for _, m := range volatility.Models() {
+		out = append(out, m)
+	}
+	return out
 }
 
 func marketModels() ([]model.Model, error) {

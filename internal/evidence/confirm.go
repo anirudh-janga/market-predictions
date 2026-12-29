@@ -118,7 +118,7 @@ func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) 
 			return fmt.Errorf("replication of %s: %w", p, err)
 		}
 		for j := range findings {
-			if findings[j].Model != p.Model() {
+			if findings[j].Model != p.Model() || findings[j].Holdout == nil {
 				continue
 			}
 			findings[j].Replication = abroad

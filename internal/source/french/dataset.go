@@ -58,6 +58,14 @@ func Datasets() []Dataset {
 	return sets
 }
 
+// DailyDatasets lists the files of daily returns. Only the studies need them.
+func DailyDatasets() []Dataset {
+	return []Dataset{
+		{"F-F_Research_Data_Factors_daily", parseDailyMarket},
+		{"49_Industry_Portfolios_daily", parseDailyIndustries},
+	}
+}
+
 func deciles(file string, p premium.Premium) Dataset {
 	return Dataset{file, func(lines []string) (Observations, error) { return parseDeciles(lines, p) }}
 }

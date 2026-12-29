@@ -3,6 +3,7 @@ package french_test
 import (
 	"archive/zip"
 	"context"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -48,8 +49,8 @@ func dataset(t *testing.T, name string) french.Dataset {
 	return french.Dataset{}
 }
 
-// fetch serves text as the named file and reads it through the client.
-func fetch(t *testing.T, name, text string) (french.Observations, error) {
+// serve offers text as the named file, and returns a client and address to get it.
+func serve(t *testing.T, name, text string) (*http.Client, string) {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/"+name+"_CSV.zip", func(w http.ResponseWriter, _ *http.Request) {
@@ -66,8 +67,14 @@ func fetch(t *testing.T, name, text string) (french.Observations, error) {
 		}
 	})
 	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	return french.NewClient(srv.Client(), srv.URL).Fetch(context.Background(), dataset(t, name))
+	t.Cleanup(srv.Close)
+	return srv.Client(), srv.URL
+}
+
+// fetch reads text as the named file through the client.
+func fetch(t *testing.T, name, text string) (french.Observations, error) {
+	t.Helper()
+	return french.NewClient(serve(t, name, text)).Fetch(context.Background(), dataset(t, name))
 }
 
 func only(t *testing.T, obs []timeline.Observation, month string, want float64) {
@@ -135,4 +142,21 @@ func TestUnexpectedFilesAreRejected(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
+}
+
+func TestDailyReturnsAreSummedUpByMonth(t *testing.T) {
+	var file strings.Builder
+	file.WriteString("Notes.\n\n,Mkt-RF,SMB,HML,RF\n")
+	for day := 1; day <= 31; day++ {
+		fmt.Fprintf(&file, "202001%02d, 0.99, 0, 0, 0.01\n", day)
+	}
+	for day := 1; day <= 20; day++ { // the month is not over
+		fmt.Fprintf(&file, "202002%02d, 0.99, 0, 0, 0.01\n", day)
+	}
+	got, err := french.NewClient(serve(t, "F-F_Research_Data_Factors_daily", file.String())).Fetch(context.Background(), french.DailyDatasets()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	only(t, got[series.DailyGrowth(series.DailyMarket)], "2020-01", 31*math.Log(1.01))
+	only(t, got[series.DailyVariance(series.DailyMarket)], "2020-01", math.Log(1.01)*math.Log(1.01))
 }

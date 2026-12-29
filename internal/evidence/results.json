@@ -356,6 +356,62 @@
       }
     },
     {
+      "study": "volatility",
+      "model": "ewma",
+      "horizon_months": 1,
+      "development": {
+        "months": 786,
+        "separate_outcomes": 786,
+        "out_of_sample_r2": 0.3865224439409858,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.8528161096904758,
+        "beat_rate": 0.5489215211661557
+      }
+    },
+    {
+      "study": "volatility",
+      "model": "three-windows",
+      "horizon_months": 1,
+      "development": {
+        "months": 786,
+        "separate_outcomes": 786,
+        "out_of_sample_r2": 0.3950199108779374,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.857604228840779,
+        "beat_rate": 0.5489215211661557
+      }
+    },
+    {
+      "study": "volatility",
+      "model": "ewma",
+      "horizon_months": 3,
+      "development": {
+        "months": 782,
+        "separate_outcomes": 260,
+        "out_of_sample_r2": 0.401328212445178,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.8445181552599095,
+        "beat_rate": 0.5542996214169822
+      }
+    },
+    {
+      "study": "volatility",
+      "model": "three-windows",
+      "horizon_months": 3,
+      "development": {
+        "months": 782,
+        "separate_outcomes": 260,
+        "out_of_sample_r2": 0.4090599848384887,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.8552122242786181,
+        "beat_rate": 0.5542996214169822
+      }
+    },
+    {
       "study": "crowding",
       "model": "crowding",
       "horizon_months": 1,

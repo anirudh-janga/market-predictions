@@ -13,7 +13,7 @@ import (
 // DefaultURL is where the library publishes its files.
 const DefaultURL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp"
 
-// The largest file is under 1 MB zipped and 4 MB unzipped. The limits stop a corrupt or
+// The largest file is about 4 MB zipped and 21 MB unzipped. The limits stop a corrupt or
 // hostile archive from filling memory.
 const (
 	maxZipped   = 16 << 20

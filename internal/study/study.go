@@ -23,8 +23,9 @@ type Study struct {
 	first, last domain.Month // the months that have data
 	horizon     domain.Horizon
 	cases       func(timeline.Reader, domain.Month) ([]model.Case, bool, error)
-	outcomes    func(r timeline.Reader, from domain.Month, months int) ([]float64, bool)
-	library     timeline.Library
+	// outcomes gives one for each case, or NaN for one that cannot be told.
+	outcomes func(r timeline.Reader, from domain.Month, months int) ([]float64, bool)
+	library  timeline.Library
 }
 
 // Horizon returns how far ahead the study forecasts.
@@ -58,11 +59,16 @@ func (s Study) examplesAt(t domain.Month) ([]model.Example, error) {
 	if !ok {
 		return nil, nil
 	}
-	examples := make([]model.Example, len(cases))
+	var examples []model.Example
 	for i, c := range cases {
-		if examples[i], err = model.NewExample(c, span, outcomes[i]); err != nil {
+		if math.IsNaN(outcomes[i]) {
+			continue // this case never got an outcome
+		}
+		e, err := model.NewExample(c, span, outcomes[i])
+		if err != nil {
 			return nil, err
 		}
+		examples = append(examples, e)
 	}
 	return examples, nil
 }

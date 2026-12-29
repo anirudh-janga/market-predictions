@@ -43,7 +43,7 @@ func (f fake) add(t *testing.T, name timeline.Name, first, last domain.Month, va
 }
 
 // world is a century in which nothing can be forecast, except that the top value decile
-// beats the bottom one by twice valuePremium a month.
+// beats the bottom one by twice valuePremium a month, and that wild months come together.
 func world(t *testing.T, valuePremium float64) fake {
 	t.Helper()
 	first, abroad, last := domain.MonthOf(1926, time.July), domain.MonthOf(1990, time.July), domain.MonthOf(2026, time.June)
@@ -72,6 +72,14 @@ func world(t *testing.T, valuePremium float64) fake {
 			f.add(t, series.Factor(region, factor), abroad, last, noise(mean, 0.03))
 		}
 	}
+	for _, asset := range series.DailyAssets() {
+		level := 0.0
+		f.add(t, series.DailyVariance(asset), first, last, func() float64 {
+			level = 0.9*level + 0.3*rng.NormFloat64()
+			return 1e-4 * math.Exp(level+0.3*rng.NormFloat64())
+		})
+		f.add(t, series.DailyGrowth(asset), first, last, noise(0.008, 0.05))
+	}
 	for _, p := range premium.All() {
 		for d := 1; d <= 10; d++ {
 			mean := 0.008
@@ -82,6 +90,11 @@ func world(t *testing.T, valuePremium float64) fake {
 		}
 	}
 	return f
+}
+
+// planted reports whether there is something for the model to find.
+func planted(f evidence.Finding) bool {
+	return f.Model == "value" || f.Study == evidence.StudyVolatility
 }
 
 // The whole procedure, from raw series to grades, must find what is there and claim
@@ -95,14 +108,14 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 2 * (6 + 6 + 1); len(r.Findings) != want {
-		t.Errorf("%d findings, want %d: 13 models at 2 horizons", len(r.Findings), want)
+	if want := 2 * (6 + 6 + 1 + 2); len(r.Findings) != want {
+		t.Errorf("%d findings, want %d: 15 models at 2 horizons", len(r.Findings), want)
 	}
 	for _, f := range r.Findings {
 		if f.Holdout != nil || f.Grade() > evidence.NotSupported {
 			t.Errorf("%s has a holdout or a good grade after development alone", f.Model)
 		}
-		if found := f.Development.HolmPValue < 0.05; found != (f.Model == "value") {
+		if found := f.Development.HolmPValue < 0.05; found != planted(f) {
 			t.Errorf("%s at %d months: effect found is %t, with p = %v", f.Model, f.Months, found, f.Development.HolmPValue)
 		}
 	}
@@ -115,15 +128,17 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range confirmed.Findings {
-		if ran := f.Holdout != nil; ran != (f.Model == "value") {
+		if ran := f.Holdout != nil; ran != planted(f) {
 			t.Errorf("%s at %d months: holdout run is %t", f.Model, f.Months, ran)
 		}
-		if f.Model != "value" && f.Grade() != evidence.NotSupported {
+		if !planted(f) && f.Grade() != evidence.NotSupported {
 			t.Errorf("%s at %d months was graded %s; there is nothing to find", f.Model, f.Months, f.Grade())
 		}
 	}
-	if f, _ := confirmed.Find("value", domain.OneMonth); f.Grade() != evidence.Weak {
-		t.Errorf("the planted value premium was graded %s", f.Grade())
+	for _, model := range []string{"value", "ewma", "three-windows"} {
+		if f, _ := confirmed.Find(model, domain.OneMonth); f.Grade() != evidence.Weak {
+			t.Errorf("%s was planted, and graded %s", model, f.Grade())
+		}
 	}
 	if f, _ := r.Find("value", domain.OneMonth); f.Holdout != nil {
 		t.Error("confirming changed the development report")
