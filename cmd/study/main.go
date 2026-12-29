@@ -4,10 +4,12 @@
 //	go run ./cmd/study refresh   # download the data
 //	go run ./cmd/study develop   # score the development window
 //	go run ./cmd/study confirm   # score the holdout, once
+//	go run ./cmd/study options   # download options prices and test them, once
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -22,7 +24,9 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/research"
+	"github.com/anirudh-janga/market-predictions/internal/source/cboe"
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
+	"github.com/anirudh-janga/market-predictions/internal/source/options"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 )
 
@@ -40,7 +44,7 @@ func run() error {
 	results := flag.String("results", "internal/evidence/results.json", "file of results")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		return fmt.Errorf("give options first, then one of refresh, develop or confirm")
+		return fmt.Errorf("give options first, then one of refresh, develop, confirm or options")
 	}
 	db, err := store.Open(ctx, *database)
 	if err != nil {
@@ -54,14 +58,19 @@ func run() error {
 		return develop(ctx, db, *results)
 	case "confirm":
 		return confirm(ctx, db, *results)
+	case "options":
+		return testOptions(ctx, db, *results)
 	default:
-		return fmt.Errorf("say refresh, develop or confirm")
+		return fmt.Errorf("say refresh, develop, confirm or options")
 	}
 }
 
 func refresh(ctx context.Context, db *store.Store) error {
 	client := &http.Client{Timeout: time.Minute}
-	files := append(research.Datasets(client, french.DefaultURL), research.DailyDatasets(client, french.DefaultURL)...)
+	return download(ctx, db, append(research.Datasets(client, french.DefaultURL), research.DailyDatasets(client, french.DefaultURL)...))
+}
+
+func download(ctx context.Context, db *store.Store, files []app.Dataset) error {
 	done, err := app.RefreshSeries(ctx, db, domain.DateOf(time.Now()), files)
 	for _, r := range done {
 		fmt.Printf("%-32s %6d new  %s\n", r.Dataset, r.Added, r.Error)
@@ -97,6 +106,27 @@ func confirm(ctx context.Context, db *store.Store, path string) error {
 		return err
 	}
 	return write(path, report)
+}
+
+// testOptions needs the data of refresh. It creates the file of results, and fails if there is
+// one, because the later data may be looked at once.
+func testOptions(ctx context.Context, db *store.Store, path string) error {
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s exists: name a new file with -results", path)
+	}
+	client := &http.Client{Timeout: time.Minute}
+	if err := download(ctx, db, research.OptionsDatasets(client, cboe.DefaultURL, options.DefaultURL, domain.DateOf(time.Now()))); err != nil {
+		return err
+	}
+	report, err := evidence.Options(ctx, db)
+	if err != nil {
+		return err
+	}
+	text, err := json.MarshalIndent(report, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(text, '\n'), 0o644)
 }
 
 func read(path string) (evidence.Report, error) {

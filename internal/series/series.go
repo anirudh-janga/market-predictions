@@ -31,6 +31,15 @@ func DailyAssets() []string {
 	}
 }
 
+// Apple is not among the DailyAssets. It is the one company on which options were tested.
+const Apple = "apple"
+
+// ImpliedVolatility names the yearly volatility that options on an asset imply at the end of
+// each month.
+func ImpliedVolatility(asset string) timeline.Name {
+	return timeline.Name("us/implied-volatility/" + asset)
+}
+
 // DailyVariance names the mean squared daily log return of an asset in each month.
 func DailyVariance(asset string) timeline.Name {
 	return timeline.Name("us/daily-variance/" + asset)
