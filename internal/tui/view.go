@@ -9,12 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
-)
-
-var (
-	noticeStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Yellow)
-	activeStyle = lipgloss.NewStyle().Bold(true).Reverse(true)
-	quietStyle  = lipgloss.NewStyle().Faint(true)
+	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
 // rows is what the lines at the top and bottom leave. Those wrap, so that the notice and
@@ -47,49 +42,69 @@ func block(text string, width, height int) string {
 	return lipgloss.NewStyle().Width(width).MaxWidth(width).Height(height).MaxHeight(height).Render(text)
 }
 
+// roomy is the lowest screen that gets a blank line, progress bars and the list of all keys.
+const roomy = 18
+
 func (m Model) top() string {
-	return m.wrap(noticeStyle, app.Notice) + "\n" + m.wrap(lipgloss.NewStyle(), m.state.StatusLine()) + "\n" + m.tabBar()
+	lines := []string{m.wrap(m.styles.notice, app.Notice), m.header(), m.tabBar()}
+	if m.height >= roomy {
+		lines = append(lines, "")
+	}
+	return strings.Join(lines, "\n")
 }
 
-// tabBar names the tabs with their keys. Brackets mark the current one without colour.
+// header names the program and says how its data and worker are.
+func (m Model) header() string {
+	parts := []string{m.styles.brand.Render("market")}
+	for _, f := range m.state.Health() {
+		text := m.styles.quiet.Render(f.Text)
+		if f.Status != tree.None {
+			text = m.styles.tree.Signs[f.Status].Render(f.Status.String()) + " " + text
+		}
+		parts = append(parts, text)
+	}
+	return m.flow(parts)
+}
+
+// tabBar names the tabs with their keys. The current one is underlined, to be seen without colour.
 func (m Model) tabBar() string {
 	names := make([]string, len(m.tabs.all))
 	for i, t := range m.tabs.all {
-		names[i] = fmt.Sprintf(" %d %s ", i+1, t.title)
+		style := m.styles.quiet
 		if i == m.tabs.current {
-			names[i] = activeStyle.Render(fmt.Sprintf("[%d %s]", i+1, t.title))
+			style = m.styles.active
+		}
+		names[i] = style.Render(fmt.Sprintf("%d %s", i+1, t.title))
+		switch {
+		case t.badge.Alarm:
+			names[i] += m.styles.alarm.Render(fmt.Sprintf(" %d!", t.badge.Count))
+		case t.badge.Count > 0:
+			names[i] += m.styles.quiet.Render(fmt.Sprintf(" %d", t.badge.Count))
 		}
 	}
-	return ansi.Wrap(m.flow(names, " "), m.width, "")
+	return m.flow(names)
 }
-
-// roomForBars is the lowest screen that shows progress bars.
-const roomForBars = 18
 
 // maxStatus is the most lines that an outcome may take from the tree.
 const maxStatus = 3
 
 func (m Model) bottom() string {
-	lines := strings.Split(m.wrap(lipgloss.NewStyle(), m.statusLine()), "\n")
+	lines := strings.Split(m.wrap(m.styles.status, m.statusLine()), "\n")
 	if len(lines) > maxStatus {
 		lines = append(lines[:maxStatus-1], "… in full under Problem in the Data tab")
 	}
-	if bars := m.meter.view(m.width); bars != "" && len(m.work) > 0 && m.height >= roomForBars {
+	if bars := m.meter.view(m.width, m.styles); bars != "" && len(m.work) > 0 && m.height >= roomy {
 		lines = append(lines, bars)
 	}
 	if m.asking != nothing {
 		lines = append(lines, m.input.View())
 	}
-	return strings.Join(lines, "\n") + "\n" + m.legend()
+	return strings.Join(lines, "\n") + "\n" + m.help()
 }
 
-func (m Model) legend() string {
-	const gap = " · "
-	return m.wrap(quietStyle, m.flow(strings.Split(m.help(), gap), gap))
-}
-
-// flow breaks lines between parts, so that each stays whole.
-func (m Model) flow(parts []string, gap string) string {
+// flow puts dots between parts, and breaks lines between them so that each stays whole.
+func (m Model) flow(parts []string) string {
+	gap := m.styles.dot.Render(" · ")
 	text, line := parts[0], parts[0]
 	for _, part := range parts[1:] {
 		if ansi.StringWidth(line+gap+part) > m.width {
@@ -98,7 +113,7 @@ func (m Model) flow(parts []string, gap string) string {
 		}
 		text, line = text+gap+part, line+gap+part
 	}
-	return text
+	return ansi.Wrap(text, m.width, "")
 }
 
 func (m Model) wrap(style lipgloss.Style, text string) string {
@@ -122,24 +137,4 @@ func (m Model) statusLine() string {
 		}
 	}
 	return strings.Join(parts, " · ")
-}
-
-func (m Model) help() string {
-	path := m.tabs.selected()
-	ticker, added := m.state.Subject(path)
-	agent := "g agent analysis"
-	if m.agents.stops[ticker] != nil {
-		agent = "g stop agent"
-	}
-	_, listed := m.state.Candidate(path)
-	switch {
-	case m.asking != nothing:
-		return "enter confirm · esc back"
-	case added:
-		return "↑↓ move · tab next view · enter open or close · " + agent + " · r analyse again · i import prices · x remove · / find · q quit"
-	case listed:
-		return "↑↓ move · tab next view · enter add and analyse · / find · q quit"
-	default:
-		return "↑↓ move · tab next view · enter open or close · a add by ticker · / find · q quit"
-	}
 }

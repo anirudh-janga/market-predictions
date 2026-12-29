@@ -2,23 +2,29 @@ package outline
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/tree"
 )
 
-// StatusLine says how old the data is and whether the worker can calculate.
-func (s State) StatusLine() string {
-	line := age(s.Status.Data) + " · " + worker(s.Status.Worker)
-	if s.Status.Needs != "" {
-		line += " · " + tree.Failed.String() + " prices need a token, press t"
-	}
-	return line
+// Fact is a short statement about how something is doing. One without a status adds to the
+// fact before it.
+type Fact struct {
+	Status tree.Status
+	Text   string
 }
 
-func age(f app.Freshness) string {
+// Health says how old the data is and whether the worker can calculate.
+func (s State) Health() []Fact {
+	facts := append(age(s.Status.Data), worker(s.Status.Worker))
+	if s.Status.Needs != "" {
+		facts = append(facts, Fact{tree.Failed, "prices need a token, press t"})
+	}
+	return facts
+}
+
+func age(f app.Freshness) []Fact {
 	text := "data not updated yet"
 	switch {
 	case f.Known && f.Days <= 0:
@@ -28,14 +34,14 @@ func age(f app.Freshness) string {
 	case f.Known:
 		text = fmt.Sprintf("data up to %d days old", f.Days)
 	}
-	parts := []string{freshness(f).String() + " " + text}
+	facts := []Fact{{freshness(f), text}}
 	if f.Failed > 0 {
-		parts = append(parts, fmt.Sprintf("%d of %d sources failed", f.Failed, f.Sources))
+		facts = append(facts, Fact{Text: fmt.Sprintf("%d of %d sources failed", f.Failed, f.Sources)})
 	}
 	if f.Known && f.Untried > 0 {
-		parts = append(parts, fmt.Sprintf("%d of %d not updated yet", f.Untried, f.Sources))
+		facts = append(facts, Fact{Text: fmt.Sprintf("%d of %d not updated yet", f.Untried, f.Sources)})
 	}
-	return strings.Join(parts, " · ")
+	return facts
 }
 
 func freshness(f app.Freshness) tree.Status {
@@ -49,17 +55,17 @@ func freshness(f app.Freshness) tree.Status {
 	}
 }
 
-func worker(s compute.State) string {
+func worker(s compute.State) Fact {
 	switch s {
 	case compute.Busy:
-		return tree.Working.String() + " worker busy"
+		return Fact{tree.Working, "worker busy"}
 	case compute.Ready:
-		return tree.Ready.String() + " worker ready"
+		return Fact{tree.Ready, "worker ready"}
 	case compute.Failed:
-		return tree.Failed.String() + " worker failed"
+		return Fact{tree.Failed, "worker failed"}
 	case compute.Unavailable:
-		return tree.Failed.String() + " worker not available"
+		return Fact{tree.Failed, "worker not available"}
 	default:
-		return tree.Empty.String() + " worker starts when needed"
+		return Fact{tree.Empty, "worker starts when needed"}
 	}
 }

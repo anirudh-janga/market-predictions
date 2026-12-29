@@ -160,8 +160,9 @@ will call the worker for it.
 
 ```
 An experiment, for fun. Not financial advice; ...
-● data updated today · ● worker ready
-[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
+market · ● data updated today · ● worker ready
+1 My stocks 2 · 2 Catalog · 3 Past forecasts · 4 Evidence · 5 Data
+
 ▌ ▾ ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
 ▌   neutral · an agent's view of 2026-12-28, untested
 ▌   $281.79 · $266.3 billion
@@ -170,7 +171,8 @@ An experiment, for fun. Not financial advice; ...
 
   ▸ ◐ NVDA · NVIDIA CORP
     being analysed
-↑↓ move · tab next view · enter open or close · x remove · / find · q quit
+
+enter open/close · / find · g agent · r analyse · x remove · ? keys · q quit
 ```
 
 - One flow: add a stock from the catalog, let it be analysed, open it. Adding starts the
@@ -279,6 +281,7 @@ analysis is what the user starts.
 | 77 | One word for each stock | A stock shows bullish, neutral or bearish: the newest view of an agent, with its date, marked untested; neutral without one or after a quarter; the chances show once it is open |
 | 78 | Record of the agents' views | Every opinion is settled with the price a quarter later; past forecasts compare bullish, neutral and bearish ones |
 | 79 | Tree in the look of career-os | A bar beside the selected item, guide lines, bold names, one accent; readable without colour and on light and dark terminals |
+| 80 | Header and key help in the look of career-os | The program and its health on one line; tabs with counts, the current one marked without colour; one line of keys for what is selected, and `?` for all |
 
 ## Not planned
 

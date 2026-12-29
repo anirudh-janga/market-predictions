@@ -153,6 +153,7 @@ You do everything in the interface. There are no other commands to type.
 | `i` | Import a file of prices for the selected stock |
 | `x` | Remove the selected stock; its past forecasts are kept |
 | `/` | Find |
+| `?` | List all keys |
 | `q` | Quit |
 
 ## MCP tools

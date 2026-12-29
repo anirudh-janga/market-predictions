@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -208,6 +209,20 @@ func (s *screen) press(keys ...string) {
 
 func (s *screen) text() string { return ansi.Strip(s.model.View().Content) }
 
+var underlined = regexp.MustCompile(`\x1b\[[0-9;]*;4m([^\x1b]*)`)
+
+// on checks which tab is marked as the current one.
+func (s *screen) on(tab string) {
+	s.t.Helper()
+	var got string // the letters are styled one by one
+	for _, part := range underlined.FindAllStringSubmatch(s.model.View().Content, -1) {
+		got += part[1]
+	}
+	if got != tab {
+		s.t.Errorf("the marked tab is %q, want %q", got, tab)
+	}
+}
+
 func (s *screen) shows(wanted ...string) {
 	s.t.Helper()
 	text := s.text()
@@ -223,7 +238,7 @@ func (s *screen) shows(wanted ...string) {
 
 func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
-	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
+	s.shows("market · ○ data not updated yet", "1 My stocks 2 · 2 Catalog · 3 Past forecasts · 4 Evidence · 5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
 		"neutral · no agent has looked yet")
 }
 
@@ -233,7 +248,7 @@ func TestAStockOpensInPlace(t *testing.T) {
 	s.press("/EXM", "enter", "enter")
 	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "55% chance of a gain", "No model can tell", inside)
 	s.press("down", "down", "down", "down") // the keys for the stock also work on what is inside it
-	s.shows("r analyse again", "x remove")
+	s.shows("r analyse", "x remove")
 	s.press("r")
 	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
 		t.Errorf("updated %q, want EXM", s.service.refreshed)
@@ -261,21 +276,26 @@ func TestColoursFollowTheBackground(t *testing.T) {
 func TestTabs(t *testing.T) {
 	s := open(t)
 	s.press("down", "tab")
-	s.shows("[2 Catalog]", "▸ Chips")
+	s.on("2 Catalog")
+	s.shows("▸ Chips")
 	s.press("3")
-	s.shows("[3 Past forecasts]", "No forecasts yet")
+	s.on("3 Past forecasts")
+	s.shows("No forecasts yet")
 	s.press("enter", "down", "left") // nothing to open or select
-	s.shows("[3 Past forecasts]", "No forecasts yet")
+	s.on("3 Past forecasts")
+	s.shows("No forecasts yet")
 	s.press("4")
-	s.shows("[4 Evidence]", "US market", "Summary · 0 of 48")
+	s.on("4 Evidence")
+	s.shows("US market", "Summary · 0 of 48")
 	s.press("enter")
 	s.shows("Nothing calculated yet")
 	s.press("tab")
-	s.shows("[5 Data]")
+	s.on("5 Data")
 	s.press("tab")
-	s.shows("[1 My stocks · 2]")
+	s.on("1 My stocks")
+	s.shows("1 My stocks 2")
 	s.send(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
-	s.shows("[5 Data]")
+	s.on("5 Data")
 	s.press("1", "enter")
 	s.shows("EXM · Example Corp", "Fair value") // still selected
 }
@@ -297,7 +317,7 @@ func TestAddingByTicker(t *testing.T) {
 	s.press("esc", "a", "qed 42")             // q is a letter here, not quit
 	s.shows("qed 42")
 	s.press("enter")
-	s.shows("QED · updated", "My stocks · 3")
+	s.shows("QED · updated", "My stocks 3")
 	if s.quit {
 		t.Error("typing q ended the program")
 	}
@@ -312,16 +332,17 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 	s.service.companies = nil
 	s.model = tui.New(context.Background(), s.service, s.service, tui.Every{})
 	s.finish(s.model.Init())
-	s.shows("[2 Catalog]", "▸ Chips · 0 of 1 added") // first, as there is no stock
+	s.on("2 Catalog")
+	s.shows("▸ Chips · 0 of 1 added") // first, as there is no stock
 	s.press("1")
 	s.shows("No stocks yet")
 	s.press("2")
 	s.press("enter", "down")
-	s.shows("○ CHP · Chip Maker · Makes chips", "enter add")
+	s.shows("○ CHP · Chip Maker · Makes chips", "enter add and analyse")
 	s.press("r")
 	s.shows("Press enter to add Chip Maker")
 	s.press("enter")
-	s.shows("CHP · updated", "My stocks · 1", "● CHP · Chip Maker", "Chips · 1 of 1 added")
+	s.shows("CHP · updated", "My stocks 1", "● CHP · Chip Maker", "Chips · 1 of 1 added")
 	if got := s.service.companies[0]; got.Ticker != "CHP" || got.CIK != "0000000042" {
 		t.Errorf("added %+v", got)
 	}
@@ -329,7 +350,8 @@ func TestAddingFromTheCatalogAnalyses(t *testing.T) {
 		t.Errorf("updated %q and kept forecasts of %q, want CHP", s.service.refreshed, s.service.kept)
 	}
 	s.press("enter")
-	s.shows("[1 My stocks · 1]", "▾ ✗ CHP · New Corp", "no prices") // open
+	s.on("1 My stocks")
+	s.shows("1 My stocks 1", "▾ ✗ CHP · New Corp", "no prices") // open
 	if n := len(s.service.companies); n != 1 {
 		t.Errorf("%d companies are followed, want 1", n)
 	}
@@ -399,7 +421,8 @@ func TestRemoving(t *testing.T) {
 	s.press("r")
 	s.shows("press R for all")
 	s.press("/bad", "enter", "enter", "down", "x") // from inside it
-	s.shows("Removed BAD", "[1 My stocks · 1]", "● EXM")
+	s.on("1 My stocks")
+	s.shows("1 My stocks 1", "Removed BAD", "● EXM")
 	if len(s.service.companies) != 1 || s.service.companies[0].Ticker != "EXM" {
 		t.Errorf("left with %v", s.service.companies)
 	}
@@ -569,7 +592,7 @@ func TestAnOldLookDoesNotUndoNewerWork(t *testing.T) {
 	old := cmd() // read before the company is followed, shown after
 	s.press("a", "qed 42", "enter")
 	s.model, _ = s.model.Update(old)
-	s.shows("My stocks · 3")
+	s.shows("My stocks 3")
 }
 
 func TestWorkWaitsItsTurn(t *testing.T) {
@@ -581,7 +604,7 @@ func TestWorkWaitsItsTurn(t *testing.T) {
 		t.Error("work ran before what came first had finished")
 	}
 	s.finish(s.model.Init())
-	s.shows("My stocks · 4", "CHP · updated")
+	s.shows("My stocks 4", "CHP · updated")
 	if strings.Contains(s.text(), "waiting") || !slices.Equal(fake.refreshed, []string{"QED", "CHP"}) {
 		t.Errorf("updated %q, want QED and then CHP\n%s", fake.refreshed, s.text())
 	}
@@ -619,6 +642,19 @@ func TestTheScreenIsFilledExactly(t *testing.T) {
 	fills(s)
 	s.press("enter")
 	fills(s)
+}
+
+func TestEveryKeyIsListed(t *testing.T) {
+	s := open(t)
+	s.press("?")
+	s.shows("tab   next tab", "i import prices", "t token for prices", "R analyse all", "? fewer keys")
+	fills(s)
+	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
+	s.press("?")
+	if strings.Contains(s.text(), "token for prices") {
+		t.Errorf("all keys stay:\n%s", s.text())
+	}
+	s.shows("? keys")
 }
 
 func fills(s *screen) {
@@ -715,7 +751,7 @@ func TestAnAgentWorksInTheBackground(t *testing.T) {
 	}
 	end <- nil
 	follow()
-	s.shows("The agent finished EXM", "g agent analysis")
+	s.shows("The agent finished EXM", "g agent ·")
 	if strings.Contains(s.text(), "agent · reading") {
 		t.Errorf("the agent still shows:\n%s", s.text())
 	}

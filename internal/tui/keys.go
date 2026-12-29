@@ -34,6 +34,9 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	}
 	m.leaving = false
 	switch key.String() {
+	case "?":
+		m.allKeys = !m.allKeys
+		return m, nil
 	case "g":
 		return m.research()
 	case "a":

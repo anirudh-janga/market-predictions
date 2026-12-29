@@ -167,6 +167,11 @@ func (s State) data() item {
 		}
 		out.children = append(out.children, one)
 	}
+	for _, c := range out.children {
+		if c.status == tree.Failed {
+			out.badge = Badge{out.badge.Count + 1, true}
+		}
+	}
 	return out
 }
 
