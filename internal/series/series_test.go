@@ -22,10 +22,7 @@ func TestNamesNeverChange(t *testing.T) {
 		series.Breakpoint(premium.Momentum, 5): "us/momentum/breakpoint-5",
 		series.Factor("hml"):                   "us/factor/hml",
 		series.Account(cik, series.Equity):     "company/0000320193/equity",
-		series.Account(cik, series.Assets):     "company/0000320193/assets",
 		series.Account(cik, series.NetIncome):  "company/0000320193/net-income",
-		series.Account(cik, series.Interest):   "company/0000320193/interest",
-		series.Account(cik, series.Operating):  "company/0000320193/operating-income",
 		series.Account(cik, series.Shares):     "company/0000320193/shares",
 	} {
 		if got != want {

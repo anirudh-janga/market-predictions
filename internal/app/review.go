@@ -9,7 +9,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/verdict"
 )
 
@@ -20,6 +19,9 @@ type Comparison struct {
 	Companies []Analysis `json:"companies"`
 	Failed    []Failure  `json:"failed"`
 }
+
+// comparisonBasis says what the order of a comparison means.
+const comparisonBasis = "chance of a gain over a quarter; no model has shown skill at picking companies, so this only ranks companies by how steady their shares have been"
 
 // Failure says why a company could not be analysed.
 type Failure struct {
@@ -39,7 +41,7 @@ func (s forecasts) Preview(ctx context.Context, tickers ...string) (Comparison, 
 }
 
 func (s forecasts) compare(ctx context.Context, keep bool, tickers []string) (Comparison, error) {
-	out := Comparison{Notice: Notice, Basis: s.basis()}
+	out := Comparison{Notice: Notice, Basis: comparisonBasis}
 	if len(tickers) == 0 {
 		listings, err := s.store.Companies(ctx)
 		if err != nil {
@@ -74,15 +76,6 @@ func (s forecasts) analyseNamed(ctx context.Context, name string, b background, 
 		return Analysis{}, err
 	}
 	return s.analyse(ctx, t, b, keep)
-}
-
-func (s forecasts) basis() string {
-	const chance = "chance of a gain over a quarter"
-	supported := func(p premium.Premium) bool { return s.evidence.Supports(p, domain.OneQuarter) }
-	if !slices.ContainsFunc(premium.ForCompanies(), supported) {
-		return chance + "; no model has shown skill at picking companies, so this only ranks companies by how steady their shares have been"
-	}
-	return chance
 }
 
 // Evidence sums up what the studies found.
