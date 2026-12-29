@@ -19,6 +19,7 @@ const (
 	maxReturn     = 0.60 // on book value; above this, buybacks have shrunk book value too far to use
 	minPEMonths   = 60
 	maxPEMonths   = 120
+	maxBillMonths = 4 // the library publishes a month or two late
 )
 
 // The fair-value models.
@@ -48,7 +49,7 @@ func (s Snapshot) CostOfEquity(r Risk) (float64, error) {
 	if !ok || !okWindow {
 		return 0, fmt.Errorf("bill rates have not been downloaded")
 	}
-	if s.day.Month().Sub(last) > monthlyRanking {
+	if s.day.Month().Sub(last) > maxBillMonths {
 		return 0, fmt.Errorf("the stored bill rates end in %s, too old to use", last)
 	}
 	return 12*stats.Mean(bills) + r.beta*marketPremium, nil

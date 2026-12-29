@@ -102,7 +102,7 @@ func (s *service) Preview(_ context.Context, tickers ...string) (app.Comparison,
 			continue
 		}
 		out.Companies = append(out.Companies, app.Analysis{
-			Company: app.Company{Ticker: t}, Price: 12.5, Lean: app.Lean{Summary: "neutral: nothing is proven"},
+			Company: app.Company{Ticker: t}, Price: 12.5, Direction: "No model can tell",
 			Outlooks: []app.Outlook{{Horizon: "3 months", Low: -0.1, High: 0.2}},
 		})
 	}
@@ -222,15 +222,15 @@ func (s *screen) shows(wanted ...string) {
 
 func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
-	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50 · neutral",
+	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
 		"3 months · -10.0% to +20.0%")
 }
 
 func TestAStockOpensInPlace(t *testing.T) {
-	const inside = "What the models say"
+	const inside = "Fair value"
 	s := open(t)
 	s.press("/EXM", "enter", "enter")
-	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "Likely range · -10.0% to +20.0%", "bearish", inside)
+	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "Likely range · -10.0% to +20.0%", "No model can tell", inside)
 	s.press("down", "down", "down", "down") // the keys for the stock also work on what is inside it
 	s.shows("r analyse again", "x remove")
 	s.press("r")
@@ -264,13 +264,13 @@ func TestTabs(t *testing.T) {
 	s.send(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	s.shows("[5 Data]")
 	s.press("1", "enter")
-	s.shows("EXM · Example Corp", "What the models say") // still selected
+	s.shows("EXM · Example Corp", "Fair value") // still selected
 }
 
 func TestFind(t *testing.T) {
 	s := open(t)
 	s.press("/corp", "enter", "enter")
-	s.shows("bearish") // inside EXM, as BAD is selected first
+	s.shows("No model can tell") // inside EXM, as BAD is selected first
 	s.press("n", "enter")
 	s.shows("no prices") // that of BAD
 	s.press("/zebra", "enter")
@@ -417,7 +417,7 @@ func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks.Inputs = "more" // by an agent, while the user's work runs
 	s.press("/bad", "enter", "x", "/late", "enter", "enter")
-	s.shows("bearish")
+	s.shows("No model can tell")
 	if len(s.service.kept) != 0 {
 		t.Errorf("forecasts were kept of %q", s.service.kept)
 	}
@@ -528,7 +528,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}
 	look()
 	s.press("/late", "enter", "enter")
-	s.shows("bearish") // it was analysed
+	s.shows("No model can tell") // it was analysed
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
 	}
@@ -695,7 +695,7 @@ func TestAnAgentWorksInTheBackground(t *testing.T) {
 	fills(s)
 	s.send(tea.WindowSizeMsg{Width: 100, Height: 30})
 	s.press("enter")
-	s.shows("agent · reading a web page", "What the models say")
+	s.shows("agent · reading a web page", "Fair value")
 	s.press("r") // other work does not wait for the agent
 	if !slices.Equal(s.service.refreshed, []string{"EXM"}) {
 		t.Errorf("updated %v while the agent worked", s.service.refreshed)

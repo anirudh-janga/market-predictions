@@ -78,7 +78,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 	}, t.importPrices)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "analyse_company",
-		Description: "Forecast a followed company over one month and one quarter: ranges, chances, reasons with their evidence grade, fair value, risk and caveats. The first forecast of a day is kept for review.",
+		Description: "Forecast a followed company over one month and one quarter: ranges, chances, fair value, risk and caveats. The first forecast of a day is kept for review.",
 		Annotations: adds(false),
 	}, t.analyse)
 	mcp.AddTool(server, &mcp.Tool{

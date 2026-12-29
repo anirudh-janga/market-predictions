@@ -3,8 +3,6 @@ package present
 
 import (
 	"fmt"
-	"math"
-	"strings"
 )
 
 // Percent writes a fraction as a percentage with its sign.
@@ -24,11 +22,4 @@ func Dollars(usd float64) string {
 		}
 	}
 	return fmt.Sprintf("$%.0f", usd)
-}
-
-// Meter draws a lean from -1 to +1 on a line of the given width.
-func Meter(lean float64, width int) string {
-	width = max(width, 3)
-	at := int(math.Round((min(max(lean, -1), 1) + 1) / 2 * float64(width-1)))
-	return strings.Repeat("─", at) + "●" + strings.Repeat("─", width-1-at)
 }

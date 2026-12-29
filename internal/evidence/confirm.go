@@ -3,14 +3,11 @@ package evidence
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/backtest"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
-	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -28,19 +25,12 @@ func Confirm(ctx context.Context, src study.Source, development Report) (Report,
 			return Report{}, fmt.Errorf("the holdout of %s was already run", f.Model)
 		}
 	}
-	all, err := trials()
-	if err != nil {
-		return Report{}, err
-	}
-	for _, t := range all {
+	for _, t := range trials() {
 		for _, h := range domain.Horizons() {
 			if err := t.confirm(ctx, src, h, out.Findings); err != nil {
 				return Report{}, fmt.Errorf("confirm %s at %s: %w", t.study, h, err)
 			}
 		}
-	}
-	if err := addPremiumTests(ctx, src, out.Findings); err != nil {
-		return Report{}, err
 	}
 	for _, h := range domain.Horizons() {
 		if err := out.addRanges(ctx, src, h); err != nil {
@@ -95,75 +85,6 @@ func holdout(track backtest.Track, h domain.Horizon, d Development) (*Holdout, e
 		Months: skill.Months(), Blocks: skill.Blocks(), RSquared: skill.RSquared(), PValue: skill.PValue(),
 		Coverage: late.Coverage(intervalLevel(), d.IntervalFactor), Brier: own, BrierReference: reference,
 	}, nil
-}
-
-// addPremiumTests adds the economic test, which does not depend on the horizon.
-func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) error {
-	var returns [][]float64
-	var ratios []float64
-	for _, p := range premium.All() {
-		r, err := netExcess(ctx, src, p)
-		if err != nil {
-			return fmt.Errorf("economic test of %s: %w", p, err)
-		}
-		ratio, err := stats.SharpeRatio(r)
-		if err != nil {
-			return fmt.Errorf("economic test of %s: %w", p, err)
-		}
-		returns, ratios = append(returns, r), append(ratios, ratio)
-	}
-	for i, p := range premium.All() {
-		deflated, err := stats.DeflatedSharpe(returns[i], ratios)
-		if err != nil {
-			return fmt.Errorf("economic test of %s: %w", p, err)
-		}
-		for j := range findings {
-			if findings[j].Model != p.Model() || findings[j].Holdout == nil {
-				continue
-			}
-			findings[j].Economics = &Economics{
-				Months: len(returns[i]), AnnualCost: p.Cost(), AnnualExcess: 12 * stats.Mean(returns[i]),
-				SharpeRatio: ratios[i] * math.Sqrt(12), DeflatedSharpe: deflated,
-			}
-		}
-	}
-	return nil
-}
-
-// netExcess returns the monthly return, beyond the market and after costs, of an equal
-// holding of the three deciles expected to do best, over the holdout.
-func netExcess(ctx context.Context, src study.Source, p premium.Premium) ([]float64, error) {
-	names := []timeline.Name{series.MarketExcess, series.Bills}
-	for d := 1; d <= 10; d++ {
-		if p.Score(d) > 0.5 {
-			names = append(names, series.Decile(p, d))
-		}
-	}
-	library, last, err := library(ctx, src, names)
-	if err != nil {
-		return nil, err
-	}
-	first := developmentEnd().Add(2) // the first holdout forecast is made at the end of the month before
-	reader, n := library.AsOf(last.End()), last.Sub(first)+1
-	market, ok := study.MarketReturns(reader, last, n)
-	if !ok {
-		return nil, fmt.Errorf("market returns are missing after %s", first)
-	}
-	out := make([]float64, n)
-	held := names[2:]
-	for _, name := range held {
-		returns, ok := reader.Window(name, last, n)
-		if !ok {
-			return nil, fmt.Errorf("%s has gaps after %s", name, first)
-		}
-		for i, r := range returns {
-			out[i] += r / float64(len(held))
-		}
-	}
-	for i := range out {
-		out[i] -= market[i] + p.Cost()/12
-	}
-	return out, nil
 }
 
 // library loads series and returns the last month that all of them reach.

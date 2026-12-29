@@ -96,61 +96,14 @@ func TestSpanMustRunForward(t *testing.T) {
 	}
 }
 
-func TestMeanIsPerAsset(t *testing.T) {
-	h := history(t, example(t, "a", 0, 12, 0, 1), example(t, "b", 0, 12, 0, 5), example(t, "a", 1, 12, 0, 3))
-	all := h.KnownBy(start.Add(50))
-	near(t, "mean of a", predict(t, model.Mean{}, all, newCase(t, "a", 0)), 2, 1e-12)
-	near(t, "mean of b", predict(t, model.Mean{}, all, newCase(t, "b", 0)), 5, 1e-12)
-}
-
-func TestTiltRecoversEffect(t *testing.T) {
+func TestRegressionRecoversTheEffect(t *testing.T) {
 	all := linear(t, 400, 0.5, 2, 0.1).KnownBy(start.Add(500))
-	tilt := model.NewCentredTilt("t", model.Mean{}, signal, model.Positive)
-	near(t, "forecast", predict(t, tilt, all, newCase(t, "a", 1)), 2.5, 0.05)
-
-	half, err := tilt.Shrunk(0.5)
-	if err != nil {
-		t.Fatal(err)
-	}
-	near(t, "shrunk forecast", predict(t, half, all, newCase(t, "a", 1)), 1.5, 0.1)
+	near(t, "forecast", predict(t, model.NewRegression("r", signal), all, newCase(t, "a", 1)), 2.5, 0.05)
 }
 
-func TestTiltIgnoresAnEffectOfTheWrongSign(t *testing.T) {
-	all := linear(t, 400, 0, -2, 0.1).KnownBy(start.Add(500))
-	tilt := model.NewTilt("t", model.Zero{}, signal, model.Positive)
-	near(t, "forecast", predict(t, tilt, all, newCase(t, "a", 1)), 0, 0)
-}
-
-func TestTuningShrinksNoiseAndKeepsSignal(t *testing.T) {
-	tuned, err := model.TunedTilt(model.NewTilt("t", model.Zero{}, signal, model.Either))
-	if err != nil {
-		t.Fatal(err)
-	}
-	strong := linear(t, 400, 0, 2, 0.1).KnownBy(start.Add(500))
-	near(t, "strong effect", predict(t, tuned, strong, newCase(t, "a", 1)), 2, 0.05)
-
-	// With 30 months nothing can be compared, so the registered fallback of one half applies.
-	short := linear(t, 30, 0, 2, 0).KnownBy(start.Add(500))
-	near(t, "fallback", predict(t, tuned, short, newCase(t, "a", 1)), 1, 1e-9)
-}
-
-// The effect reverses at the end. Tuning scores that stretch, so it must prefer less of
-// the effect; a tuner that scored its own fit would keep all of it.
-func TestTuningScoresLaterMonths(t *testing.T) {
-	var examples []model.Example
-	for i := range 300 {
-		x, effect := math.Sin(float64(i)), 1.0
-		if i >= 200 {
-			effect = -1
-		}
-		examples = append(examples, example(t, "a", i, 1, x, effect*x))
-	}
-	tuned, err := model.TunedTilt(model.NewTilt("t", model.Zero{}, signal, model.Either))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := predict(t, tuned, history(t, examples...).KnownBy(start.Add(400)), newCase(t, "a", 1))
-	near(t, "forecast", got, 0.25/3, 0.02) // a third of the effect remains, shrunk to a quarter
+func TestWithoutFeaturesItIsTheAverage(t *testing.T) {
+	h := history(t, example(t, "a", 0, 12, 0, 1), example(t, "a", 1, 12, 0, 3))
+	near(t, "mean", predict(t, model.NewRegression("mean"), h.KnownBy(start.Add(50)), newCase(t, "a", 0)), 2, 1e-12)
 }
 
 func TestForecast(t *testing.T) {
@@ -178,46 +131,9 @@ func TestConstantFeatureIsRejected(t *testing.T) {
 	for i := range 137 { // the average of 137 copies of 0.1 is not exactly 0.1
 		examples = append(examples, example(t, "a", i, 1, 0.1, math.Sin(float64(i))))
 	}
-	tilt := model.NewCentredTilt("t", model.Mean{}, signal, model.Either)
-	if _, err := tilt.Fit(history(t, examples...).KnownBy(start.Add(200))); err == nil {
+	if _, err := model.NewRegression("r", signal).Fit(history(t, examples...).KnownBy(start.Add(200))); err == nil {
 		t.Error("an effect was fitted to a constant feature")
 	}
-}
-
-// The early effect has the wrong sign, so every setting forecasts the same in the trial.
-func TestTiedSettingsUseTheFallback(t *testing.T) {
-	var examples []model.Example
-	for i := range 300 {
-		x, effect := math.Sin(float64(i)), -0.5
-		if i >= 200 {
-			effect = 3
-		}
-		examples = append(examples, example(t, "a", i, 1, x, effect*x))
-	}
-	tilt := model.NewTilt("t", model.Zero{}, signal, model.Positive)
-	tuned, err := model.TunedTilt(tilt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	all := history(t, examples...).KnownBy(start.Add(400))
-	full := predict(t, tilt, all, newCase(t, "a", 1))
-	near(t, "forecast", predict(t, tuned, all, newCase(t, "a", 1)), full/2, 1e-12)
-}
-
-func TestTuningAllowsAnAssetThatEntersLate(t *testing.T) {
-	var examples []model.Example
-	for i := range 300 {
-		x := math.Sin(float64(i))
-		examples = append(examples, example(t, "a", i, 1, x, x))
-		if i > 250 {
-			examples = append(examples, example(t, "b", i, 1, x, 1+x))
-		}
-	}
-	tuned, err := model.TunedTilt(model.NewTilt("t", model.Mean{}, signal, model.Either))
-	if err != nil {
-		t.Fatal(err)
-	}
-	predict(t, tuned, history(t, examples...).KnownBy(start.Add(400)), newCase(t, "b", 0))
 }
 
 func TestOrderOfExamplesDoesNotMatter(t *testing.T) {

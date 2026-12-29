@@ -24,11 +24,10 @@ const facts = `{"facts": {
    {"end": "2024-06-30", "val": 99, "form": "10-Q", "filed": "2024-08-01"},
    {"end": "2024-09-28", "val": 60, "form": "10-K", "filed": "2024-11-01"}]}},
   "NetIncomeLoss": {"units": {"USD": [
+   {"start": "2022-10-01", "end": "2023-09-30", "val": 8, "form": "10-K", "filed": "2024-11-01"},
    {"start": "2024-07-01", "end": "2024-09-28", "val": 3, "form": "10-K", "filed": "2024-11-01"},
    {"start": "2023-10-01", "end": "2024-09-28", "val": 12, "form": "10-K", "filed": "2024-11-01"}]}},
-  "InterestExpense": {"units": {"USD": [
-   {"start": "2022-10-01", "end": "2023-09-30", "val": 8, "form": "10-K", "filed": "2024-11-01"}]}},
-  "InterestExpenseNonoperating": {"units": {"USD": [
+  "ProfitLoss": {"units": {"USD": [
    {"start": "2022-10-01", "end": "2023-09-30", "val": 7, "form": "10-K", "filed": "2023-11-03"},
    {"start": "2023-10-01", "end": "2024-09-28", "val": 9, "form": "10-K", "filed": "2024-11-01"}]}},
   "WeightedAverageNumberOfDilutedSharesOutstanding": {"units": {"shares": [
@@ -79,10 +78,8 @@ func TestAccountsAreAsFirstFiled(t *testing.T) {
 	}
 	for item, want := range map[series.Item][]figure{
 		series.Equity:    {{"2023-09", "2023-11-03", 50}, {"2024-09", "2024-11-01", 60}},     // not the restated 55, nor a quarter
-		series.NetIncome: {{"2024-09", "2024-11-01", 12}},                                    // not the last quarter
-		series.Interest:  {{"2023-09", "2023-11-03", 7}, {"2024-09", "2024-11-01", 9}},       // first filed, whatever the tag
+		series.NetIncome: {{"2023-09", "2023-11-03", 7}, {"2024-09", "2024-11-01", 12}},      // first filed, whatever the tag; not the last quarter
 		series.Shares:    {{"2022-10", "2022-11-01", 1000}, {"2024-09", "2024-11-01", 1020}}, // the average, once covers stop
-		series.Assets:    nil,
 	} {
 		var got []figure
 		for _, o := range accounts[item] {

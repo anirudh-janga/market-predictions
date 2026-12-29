@@ -15,7 +15,6 @@ func strong() evidence.Finding {
 		Model: "value", Months: 1,
 		Development: evidence.Development{RSquared: 0.02, HolmPValue: 0.01},
 		Holdout:     &evidence.Holdout{Blocks: 18, RSquared: 0.01, PValue: 0.05, Coverage: 0.8},
-		Economics:   &evidence.Economics{AnnualExcess: 0.01, DeflatedSharpe: 0.95},
 	}
 }
 
@@ -26,8 +25,6 @@ func TestGradesFollowTheRegisteredRules(t *testing.T) {
 		want  evidence.Grade
 	}{
 		{"everything met", func(*evidence.Finding) {}, evidence.Weak},
-		{"a loss after costs", func(f *evidence.Finding) { f.Economics.AnnualExcess = -0.01 }, evidence.NotSupported},
-		{"no test of costs", func(f *evidence.Finding) { f.Economics = nil }, evidence.Weak},
 		{"holdout worse than baseline", func(f *evidence.Finding) { f.Holdout.RSquared = 0 }, evidence.NotSupported},
 		{"development not significant", func(f *evidence.Finding) { f.Development.HolmPValue = 0.05 }, evidence.NotSupported},
 		{"development worse than baseline", func(f *evidence.Finding) { f.Development.RSquared = -0.1 }, evidence.NotSupported},
@@ -59,7 +56,7 @@ func TestWeightsAndLetters(t *testing.T) {
 func TestTheBestSupportedVolatilityModelIsUsed(t *testing.T) {
 	passed := func(model string, r2 float64) evidence.Finding {
 		f := strong()
-		f.Model, f.Development.RSquared, f.Economics = model, r2, nil
+		f.Model, f.Development.RSquared = model, r2
 		return f
 	}
 	r := evidence.Report{

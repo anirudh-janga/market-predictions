@@ -7,7 +7,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -74,7 +73,7 @@ func simulate(t *testing.T, r company.Risk, h domain.Horizon) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o, err := company.Forecast(market(t, h), r, nil)
+	o, err := company.Forecast(market(t, h), r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,34 +114,6 @@ func count(b bool) float64 {
 	return 0
 }
 
-func TestOnlySupportedViewsMoveTheForecast(t *testing.T) {
-	r, m := risky(t, 1, 0.3), market(t, domain.OneQuarter)
-	ranks, _ := ordinary().mustLook(t).Ranks()
-	views := func(g evidence.Grade) []company.View {
-		var out []company.View
-		for _, rank := range ranks {
-			out = append(out, company.NewView(rank, 0.05, g))
-		}
-		return out
-	}
-	forecast := func(v []company.View) company.Outlook {
-		o, err := company.Forecast(m, r, v)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return o
-	}
-	plain, failed, proven := forecast(nil), forecast(views(evidence.NotSupported)), forecast(views(evidence.Strong))
-	if failed.Return() != plain.Return() || failed.SupportedLean() != 0 {
-		t.Error("views without evidence moved the forecast")
-	}
-	near(t, "lean of all views", failed.SuggestedLean(), (-1.0/9-7.0/9+1-7.0/9)/4)
-	near(t, "lean of supported views", proven.SupportedLean(), proven.SuggestedLean())
-	// Four full premiums, averaged.
-	effect := 0.05 * (-1.0/9 - 7.0/9 + 1 - 7.0/9) / 4
-	near(t, "effect of proven views", math.Log((1+proven.Return())/(1+plain.Return())), effect)
-}
-
 // Of two companies that moved as much over five years, the one that moved more lately must
 // get the wider range, and as wide as the model says.
 func TestRecentMovementsSetTheWidth(t *testing.T) {
@@ -153,7 +124,7 @@ func TestRecentMovementsSetTheWidth(t *testing.T) {
 		if err != nil || r.Method() != "last-month" {
 			t.Fatalf("method %q, %v", r.Method(), err)
 		}
-		o, err := company.Forecast(scaled, r, nil)
+		o, err := company.Forecast(scaled, r)
 		if err != nil {
 			t.Fatal(err)
 		}

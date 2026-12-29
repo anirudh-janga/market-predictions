@@ -3,6 +3,7 @@ package app_test
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/research"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/store"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 const factorFile = "Notes.\n\n,Mkt-RF,SMB,HML,RMW,CMA,RF\n199007,0.77,0.60,-0.36,0.21,1.35,0.68\n199008,1,1,1,1,1,1\n\n"
@@ -59,7 +61,10 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 	ctx, db := context.Background(), open(t)
 	today := domain.MonthOf(2026, time.December).End()
 	srv := library(t, "F-F_Research_Data_Factors", factorFile)
-	datasets := research.Datasets(srv.Client(), srv.URL)
+	down := app.NewDataset("down", func(context.Context) (map[timeline.Name][]timeline.Observation, error) {
+		return nil, errors.New("no answer")
+	})
+	datasets := append(research.Datasets(srv.Client(), srv.URL), down)
 
 	first, err := app.RefreshSeries(ctx, db, today, datasets)
 	if err != nil {
@@ -72,8 +77,8 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 			failures++
 		}
 	}
-	if added == 0 || failures != len(datasets)-1 {
-		t.Errorf("added %d figures with %d failures, want some and %d", added, failures, len(datasets)-1)
+	if added == 0 || failures != 1 {
+		t.Errorf("added %d figures with %d failures, want some and 1", added, failures)
 	}
 	if _, err := db.Series(ctx, series.MarketExcess); err != nil {
 		t.Error(err)
