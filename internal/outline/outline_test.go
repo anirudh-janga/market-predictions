@@ -15,12 +15,12 @@ import (
 )
 
 func state() outline.State {
-	growth, inside := 0.03, true
+	growth := 0.03
 	return outline.State{
 		Companies: []app.Company{{Ticker: "EXM", Name: "Example Corp"}, {Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "NEW", Name: "New Corp"}},
 		Analyses: map[string]app.Analysis{"EXM": {
 			Price: 12.5, MarketValue: 2.5e9, Direction: "No model here has shown that it can tell",
-			Outlooks: []app.Outlook{{Horizon: "1 month", Low: -0.2, High: 0.3, Width: "how much the price moved lately"}, {Horizon: "3 months", Low: -0.1, High: 0.2}},
+			Outlooks: []app.Outlook{{Horizon: "1 month", Gains: 0.51}, {Horizon: "3 months", Low: -0.1, High: 0.2, Gains: 0.55, BigGain: 0.25, BigLoss: 0.15, Width: "how much the price moved lately"}},
 			Caveats:  []string{"mind this"}, Unknown: []string{"time to fair value"},
 		}},
 		Problems: map[string]string{"BAD": "analyse BAD: no prices"},
@@ -35,7 +35,7 @@ func state() outline.State {
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 1}, Horizon: "1 month", Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 3}, Horizon: "3 months", Grade: "D", GradeText: "not supported"},
 		}},
-		Review: app.Review{Waiting: 1, Judged: 1, Scores: []app.Score{{Horizon: "1 month", Version: "3", Method: "three-windows", Judged: 9, Inside: 0.78, Score: 0.2, PlainInside: 0.89, PlainScore: 0.25}}, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Horizon: "1 month"}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
+		Review: app.Review{Waiting: 1, Judged: 1, Scores: []app.Score{{Horizon: "1 month", Version: "3", Method: "three-windows", Judged: 9, Score: 0.2, PlainScore: 0.25, Chances: []app.Kept{{Event: "gain", Said: 0.56, Came: 0.44}}}}, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Horizon: "1 month"}, Due: "2025-01-01", Growth: &growth}, {Ticker: "EXM", Due: "2027-01-01"}}},
 		Status: app.Status{
 			Sources: []app.Source{
 				{Refreshed: app.Refreshed{Dataset: "Shiller", Added: 3}, Tried: "2026-06-30", Updated: "2026-06-30"},
@@ -72,7 +72,7 @@ func TestViews(t *testing.T) {
 	}
 	for view, wanted := range map[string][]string{
 		outline.Stocks: {
-			"● EXM · Example Corp", "$12.50 · $2.5 billion", "3 months · -10.0% to +20.0% · 0% chance of a gain", "agent · bearish · untested",
+			"● EXM · Example Corp", "$12.50 · $2.5 billion", "3 months · 55% chance of a gain · 45% of a loss", "25% to gain over 10% · 15% to lose over 10%", "agent · bearish · untested",
 			"✗ BAD · Bad Corp", "no prediction · enter shows why", "◐ NEW · New Corp", "being analysed",
 		},
 		outline.Evidence: {"US market", "Summary · 0 of 2 tests support a model", "✗ garch · risk"},
@@ -97,7 +97,7 @@ func inside(s outline.State, path string) string {
 func TestWhatItemsHold(t *testing.T) {
 	for path, wanted := range map[string][]string{
 		"stocks/EXM": {
-			"Outlook for 3 months from now", "Likely range · -10.0% to +20.0%", "No model here has shown", "▸ Fair value",
+			"55% chance of a gain · 45% of a loss", "25% to gain over 10% · 15% to lose over 10%", "Chance to beat the market", "All chances are for the 3 months from now", "No model here has shown", "▸ Fair value",
 			"Risk · beta", "▸ Calculations · 1 done", "▸ From agents · 2 · untested", "▸ ✗ Data · 1 failed", "▸ Limits",
 		},
 		"stocks/EXM/fair value":            {"No model fits this company."},
@@ -112,8 +112,8 @@ func TestWhatItemsHold(t *testing.T) {
 		"stocks/NEW":                       {"Not analysed yet"},
 		"evidence/us-market/agents/note 1": {"Rates rose.", "Again.", "source · https://example.com"},
 		"evidence/garch/3 months":          {"Not run on the held-back data"},
-		"past/EXM/2024-01-01 1 month":      {"made 2024-01-01", "Price growth · +3.0%"},
-		"past/scores":                      {"1 month · three-windows · version 3 · 9 judged", "in range 78% · score 20.0", "in range 89% · score 25.0"},
+		"past/EXM/2024-01-01 1 month":      {"made 2024-01-01", "chance of a gain", "Price growth · +3.0%"},
+		"past/scores":                      {"1 month · three-windows · version 3 · 9 judged", "error 20.0 · plain average on the same forecasts 25.0", "gain · said 56% · happened 44%"},
 		"data/EXM prices":                  {"no answer", "Last updated · 2026-06-18"},
 		"data/Shiller":                     {"Updated · 2026-06-30"},
 		"data/NEW prices":                  {"Not downloaded yet"},
@@ -123,6 +123,15 @@ func TestWhatItemsHold(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s lacks %q:\n%s", path, want, got)
 			}
+		}
+	}
+}
+
+// The range is kept for scoring, but people found it of no use.
+func TestTheRangeIsNotShown(t *testing.T) {
+	for _, path := range []string{"stocks/EXM", "past/EXM/2024-01-01 1 month"} {
+		if got := inside(state(), path); strings.Contains(got, "-10.0%") || strings.Contains(strings.ToLower(got), "range") {
+			t.Errorf("%s shows the range:\n%s", path, got)
 		}
 	}
 }
@@ -213,7 +222,7 @@ func TestAForecastKeepsItsPlace(t *testing.T) {
 		{forecast("EXM", "2026-06-01"), forecast("AAA", "2026-06-30"), forecast("EXM", "2026-06-30"), forecast("EXM", "2026-06-30")},
 	} {
 		text := inside(outline.State{Review: app.Review{Items: items}}, "past/EXM/2026-06-30 1 month")
-		if _, after, open := strings.Cut(text, "▾ ○ 1 month · due 2026-06-30 later"); !open || !strings.Contains(after, "Range") {
+		if _, after, open := strings.Cut(text, "▾ ○ 1 month · due 2026-06-30 later"); !open || !strings.Contains(after, "Said") {
 			t.Errorf("with %d forecasts it shows\n%s", len(items), text)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/anirudh-janga/market-predictions/internal/chance"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/verdict"
@@ -146,6 +147,7 @@ type Review struct {
 	Notice  string   `json:"notice"`
 	Note    string   `json:"note"`
 	Judged  int      `json:"judged"`
+	Gained  int      `json:"gained"` // of those judged
 	Inside  int      `json:"inside_range"`
 	Waiting int      `json:"waiting"`
 	NoPrice int      `json:"due_without_price"` // often a company that failed or was bought
@@ -165,6 +167,14 @@ type Score struct {
 	Score       float64 `json:"range_score"`
 	PlainInside float64 `json:"share_inside_plain_average_range"`
 	PlainScore  float64 `json:"plain_average_range_score"`
+	Chances     []Kept  `json:"chances"`
+}
+
+// Kept compares how often something was said to happen, on average, with how often it did.
+type Kept struct {
+	Event string  `json:"event"`
+	Said  float64 `json:"chance_given"`
+	Came  float64 `json:"share_that_happened"`
 }
 
 // Result is one forecast and, once due, its outcome.
@@ -222,7 +232,11 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 func score(t verdict.Tally) Score {
 	inside, plainInside := t.Inside()
 	own, plain := t.Score()
-	return Score{t.Horizon.String(), t.Version, t.Method, t.Judged(), inside, own, plainInside, plain}
+	out := Score{t.Horizon.String(), t.Version, t.Method, t.Judged(), inside, own, plainInside, plain, nil}
+	for _, k := range t.Chances() {
+		out.Chances = append(out.Chances, Kept{k.Event().String(), k.Said(), k.Came()})
+	}
+	return out
 }
 
 func (r *Review) add(f domain.Forecast, v verdict.Verdict) {
@@ -233,6 +247,9 @@ func (r *Review) add(f domain.Forecast, v verdict.Verdict) {
 		inside := v.Inside()
 		out.Status, out.Growth, out.Inside = statusJudged, &growth, &inside
 		r.Judged++
+		if chance.Gain.Came(growth) {
+			r.Gained++
+		}
 		if inside {
 			r.Inside++
 		}

@@ -39,7 +39,13 @@ func TestReviewJudgesOnlyWhatIsDue(t *testing.T) {
 	if len(after.Scores) != 1 || after.Scores[0].Judged != 1 || after.Scores[0].Method != "past-average" || after.Scores[0].Score != after.Scores[0].PlainScore {
 		t.Errorf("scores = %+v; want one, equal to the plain average that made it", after.Scores)
 	}
+	if after.Gained != 0 || len(after.Scores[0].Chances) != 3 {
+		t.Errorf("after a crash: %d gained, chances %+v; want none, and three chances", after.Gained, after.Scores[0].Chances)
+	}
 	r := after.Items[0]
+	if got, want := after.Scores[0].Chances[0].Said, r.Outlook.Gains; got-want > 1e-9 || want-got > 1e-9 {
+		t.Errorf("the chance of a gain is scored as %v, but %v was saved", got, want)
+	}
 	if want := 1/a.Price - 1; r.Growth == nil || *r.Growth-want > 1e-9 || want-*r.Growth > 1e-9 {
 		t.Errorf("growth = %v, want %v", r.Growth, want)
 	}

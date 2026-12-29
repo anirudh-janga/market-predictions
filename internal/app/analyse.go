@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/anirudh-janga/market-predictions/internal/chance"
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
@@ -51,7 +52,8 @@ type Analysis struct {
 // caveats must accompany every forecast for a company.
 func caveats() []string {
 	return []string{
-		"The width of the range comes from a study of whole industries, not of single companies.",
+		"The chances rest on how much a price moves, which was studied on whole industries, not on single companies.",
+		"The chances assume a bell curve, which makes crashes look rarer than they are.",
 		"The fair-value models are untested.",
 	}
 }
@@ -75,6 +77,8 @@ type Outlook struct {
 	High        float64 `json:"range_high"`
 	Level       float64 `json:"range_probability"`
 	Gains       float64 `json:"chance_of_gain"`
+	BigGain     float64 `json:"chance_of_gain_over_10_percent"`
+	BigLoss     float64 `json:"chance_of_loss_over_10_percent"`
 	BeatsMarket float64 `json:"chance_of_beating_market"`
 	Width       string  `json:"range_width_from,omitempty"`
 }
@@ -207,7 +211,8 @@ func outlook(f domain.Forecast) Outlook {
 	return Outlook{
 		Horizon: h.String(), Return: h.Total(f.Return()),
 		Low: h.Total(f.Range().Low()), High: h.Total(f.Range().High()), Level: f.Range().Level().Float(),
-		Gains: f.Gains().Float(), BeatsMarket: f.BeatsMarket().Float(),
+		Gains: f.Gains().Float(), BigGain: chance.BigGain.In(f), BigLoss: chance.BigLoss.In(f),
+		BeatsMarket: f.BeatsMarket().Float(),
 	}
 }
 

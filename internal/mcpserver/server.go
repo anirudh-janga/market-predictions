@@ -36,8 +36,8 @@ const instructions = app.Notice + `
 
 Forecasts how US-listed companies may do over the next quarter. The outlook for 3 months is the main one; the one for 1 month is kept to learn sooner. No model here has
 been shown to predict returns, unless show_evidence says otherwise. When you pass a result
-on, say so, give the range and not only the middle, and repeat the caveats. Do not present
-a result as a reason to buy or sell.
+on, say so, give the chances of a gain, of a loss, and of gaining or losing over 10%, and repeat
+the caveats. Give the range only if asked. Do not present a result as a reason to buy or sell.
 
 Usual order: follow_company once, refresh_data at most once a day, then analyse_company or
 compare_companies. If refresh_data reports no prices, download closing prices from a source
@@ -78,7 +78,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 	}, t.importPrices)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "analyse_company",
-		Description: "Forecast a followed company over one month and one quarter: ranges, chances, fair value, risk and caveats. The first forecast of a day is kept for review.",
+		Description: "Forecast a followed company over one month and one quarter: chances of gains and losses, fair value, risk and caveats. The first forecast of a day is kept for review.",
 		Annotations: adds(false),
 	}, t.analyse)
 	mcp.AddTool(server, &mcp.Tool{

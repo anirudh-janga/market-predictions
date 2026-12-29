@@ -32,6 +32,7 @@ trust.
 | `internal/volatility` | Describes how much a price moved, as the volatility models need it |
 | `internal/stats` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
+| `internal/chance` | Works out how likely a forecast makes gains and losses of a given size |
 | `internal/forecast` | Applies what the studies support to a company |
 | `internal/verdict` | Settles a forecast with the prices that came after it |
 | `internal/app` | The service. All use cases live here |
