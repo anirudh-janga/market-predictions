@@ -54,6 +54,7 @@ type item struct {
 	notes     []string
 	detail    []string // paragraphs or lines that show once the item is open
 	children  []item
+	badge     Badge
 }
 
 // Build arranges the state.
@@ -61,9 +62,16 @@ func Build(s State) Outline {
 	return Outline{[]item{s.stocks(), s.catalog(), s.past(), s.evidence(), s.data()}}
 }
 
+// Badge is a number to show beside a title. Zero shows nothing.
+type Badge struct {
+	Count int
+	Alarm bool // it counts what went wrong
+}
+
 // View is a part of the outline that shows on its own.
 type View struct {
 	ID, Title string
+	Badge     Badge
 	Nodes     []tree.Node
 	Empty     string // why there are no nodes, if there are none
 }
@@ -72,7 +80,7 @@ type View struct {
 func (o Outline) Views() []View {
 	var out []View
 	for _, i := range o.items {
-		out = append(out, View{i.id, i.title, nodes(i.children), strings.Join(i.detail, "\n")})
+		out = append(out, View{i.id, i.title, i.badge, nodes(i.children), strings.Join(i.detail, "\n")})
 	}
 	return out
 }

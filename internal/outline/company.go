@@ -10,7 +10,7 @@ import (
 )
 
 func (s State) stocks() item {
-	out := item{id: Stocks, title: fmt.Sprintf("My stocks · %d", len(s.Companies))}
+	out := item{id: Stocks, title: "My stocks", badge: Badge{Count: len(s.Companies)}}
 	if len(s.Companies) == 0 {
 		out.detail = []string{"No stocks yet. Choose one in the catalog and press enter: it is analysed and appears here."}
 	}

@@ -76,6 +76,9 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 4. **Evidence** has the test results of every model, and the calculations about the US market.
 5. **Data** has the last result for each source, and the last problem in full.
 
+A number after a tab counts your stocks, or, with `!`, what went wrong under **Data**. The line at the bottom has
+the keys for what is selected; `?` lists all of them.
+
 | Key | Does |
 |---|---|
 | ↑ ↓ | Move; in a text that is longer than the screen, scroll |
@@ -90,6 +93,7 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Find; `n` goes to the next match |
+| `?` | List all keys, or only those for what is selected |
 | `q` | Quit |
 
 The keys for a stock also work on anything inside it.

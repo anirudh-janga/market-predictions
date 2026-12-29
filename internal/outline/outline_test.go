@@ -67,8 +67,11 @@ func TestViews(t *testing.T) {
 	for _, v := range o.Views() {
 		titles = append(titles, v.Title)
 	}
-	if want := []string{"My stocks · 3", "Catalog", "Past forecasts", "Evidence", "Data"}; !slices.Equal(titles, want) {
+	if want := []string{"My stocks", "Catalog", "Past forecasts", "Evidence", "Data"}; !slices.Equal(titles, want) {
 		t.Errorf("the views are %q, want %q", titles, want)
+	}
+	if got := o.Views(); got[0].Badge != (outline.Badge{Count: 3}) || got[1].Badge != (outline.Badge{}) || got[4].Badge != (outline.Badge{Count: 2, Alarm: true}) {
+		t.Errorf("the badges are %v, %v and %v", got[0].Badge, got[1].Badge, got[4].Badge)
 	}
 	for view, wanted := range map[string][]string{
 		outline.Stocks: {
@@ -248,7 +251,7 @@ func TestAForecastKeepsItsPlace(t *testing.T) {
 	}
 }
 
-func TestStatusLine(t *testing.T) {
+func TestHealth(t *testing.T) {
 	for _, c := range []struct {
 		data   app.Freshness
 		worker compute.State
@@ -261,7 +264,11 @@ func TestStatusLine(t *testing.T) {
 			"✗ data up to 12 days old · 1 of 3 sources failed · 1 of 3 not updated yet · ✗ worker not available"},
 		{app.Freshness{Sources: 3, Failed: 3}, compute.Failed, "✗ data not updated yet · 3 of 3 sources failed · ✗ worker failed"},
 	} {
-		if got := (outline.State{Status: app.Status{Data: c.data, Worker: c.worker}}).StatusLine(); got != c.want {
+		var facts []string
+		for _, f := range (outline.State{Status: app.Status{Data: c.data, Worker: c.worker}}).Health() {
+			facts = append(facts, strings.TrimSpace(f.Status.String()+" "+f.Text))
+		}
+		if got := strings.Join(facts, " · "); got != c.want {
 			t.Errorf("got  %s\nwant %s", got, c.want)
 		}
 	}

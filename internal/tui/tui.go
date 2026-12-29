@@ -39,6 +39,7 @@ type Model struct {
 	status  string // the last outcome or problem
 	found   string // what agents stored last
 	hint    string // why the last key did nothing
+	allKeys bool   // the help lists every key
 	sought  string
 	width   int
 	height  int

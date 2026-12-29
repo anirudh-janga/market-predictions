@@ -103,8 +103,9 @@ func (m meter) advance() meter {
 }
 
 // view draws a line for each phase that has steps: a bar, how many have ended, and which run.
-func (m meter) view(width int) string {
-	bar := progress.New(progress.WithDefaultBlend(), progress.WithoutPercentage(), progress.WithFillCharacters('█', '░'), progress.WithWidth(min(max(width/4, 5), 30)))
+func (m meter) view(width int, s styles) string {
+	bar := progress.New(progress.WithColors(s.accent.GetForeground()), progress.WithoutPercentage(), progress.WithFillCharacters('█', '░'), progress.WithWidth(min(max(width/4, 5), 30)))
+	bar.EmptyColor = s.dot.GetForeground()
 	var lines []string
 	for p := range phases {
 		ended, failed, total, running := m.count(p)
