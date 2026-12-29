@@ -36,6 +36,12 @@ func DailyVariance(asset string) timeline.Name {
 	return timeline.Name("us/daily-variance/" + asset)
 }
 
+// PretrainedChange names what a pretrained model said each month about how much an asset
+// would move over the months that follow, on the scale of volatility.Past.Change.
+func PretrainedChange(asset string, months int) timeline.Name {
+	return timeline.Name(fmt.Sprintf("us/chronos-3/%d-months/%s", months, asset))
+}
+
 // DailyGrowth names the total log return of an asset in each month.
 func DailyGrowth(asset string) timeline.Name {
 	return timeline.Name("us/daily-growth/" + asset)

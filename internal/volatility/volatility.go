@@ -23,6 +23,7 @@ const (
 	oneMonth    model.Feature = "one-month"
 	threeMonths model.Feature = "three-months"
 	twelve      model.Feature = "twelve-months"
+	pretrained  model.Feature = "chronos-3"
 )
 
 // Baseline expects the average of the past, times a constant.
@@ -35,6 +36,12 @@ func Models() []model.Regression {
 		model.NewRegression("three-windows", oneMonth, threeMonths, twelve),
 	}
 }
+
+// Current is the model behind the range of a company today, which a blend has to beat.
+func Current() model.Regression { return Models()[1] }
+
+// Pretrained learns how far to trust what Chronos-3 says.
+func Pretrained() model.Regression { return model.NewRegression("chronos-3", pretrained) }
 
 // Past holds the variance of daily log returns in each of the last months, oldest first.
 type Past struct{ monthly []float64 }
@@ -84,6 +91,30 @@ func (p Past) Features() map[model.Feature]float64 {
 		threeMonths: p.against(p.last(3)),
 		twelve:      p.against(p.last(12)),
 	}
+}
+
+// Relative returns the variances as multiples of their average, which is what Chronos-3 reads.
+func (p Past) Relative() []float64 {
+	out := make([]float64, len(p.monthly))
+	for i, v := range p.monthly {
+		out[i] = v / p.Average()
+	}
+	return out
+}
+
+// ChangeOf returns the Change that a sum of relative variances over some later months means.
+func ChangeOf(sum float64, months int) (float64, error) {
+	if !(sum > 0) || math.IsInf(sum, 0) {
+		return 0, fmt.Errorf("%v is not a sum of variances", sum)
+	}
+	return math.Log(sum/float64(months)) / 2, nil
+}
+
+// WithPretrained adds what Chronos-3 said to the features.
+func (p Past) WithPretrained(change float64) map[model.Feature]float64 {
+	out := p.Features()
+	out[pretrained] = change
+	return out
 }
 
 func (p Past) against(variance float64) float64 { return math.Log(variance/p.Average()) / 2 }

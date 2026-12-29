@@ -48,6 +48,29 @@ model does there is not known, and past forecasts will show it. A look at one co
 2005, was mixed: its ranges scored 2% better than the average at a month and 2% worse at a
 quarter. One company is too little to conclude anything from.
 
+### A blend with Chronos-3
+
+Chronos-3 is a neural network that Amazon trained on many kinds of time series. It was asked in
+every month since 1931 how much the market and each industry would move next, and its answer was
+averaged with that of `three-windows`. The registered rule chose its weight from past errors, and it
+settled at 40%, the most that it was allowed. R² is here the share of the squared error **of
+`three-windows`** that the blend removed, so these figures are a small gain on top of the large one
+above.
+
+| Months | R² to 2006 | Corrected p | R² since 2007 | p | R² since 2025-02 | Chronos-3 alone since 2007 | Grade |
+|---|---|---|---|---|---|---|---|
+| 1 | 1.7% | 0.0008 | 2.1% | 0.004 | 3.5% (20 months) | -0.5% | C |
+| 3 | 2.5% | 0.0154 | 4.3% | 0.013 | 5.8% (18 months) | 4.4% | C |
+
+The blend passes all three conditions, so the program will use it for the range of a company.
+
+- **The gain is small**, and ranges will look much the same. At one month Chronos-3 alone is no
+  better than the simple formula. The two make different mistakes, and averaging removes some.
+- **Results before 2025-02 may flatter it.** Chronos-3 was trained on data up to 2025-01-15. Its list
+  of sources names no share prices, but it may know something of those years.
+- **The clean months are few.** They point the same way, and they are too few to prove anything.
+- As before, the tests were of industries, not of single companies.
+
 ## Options prices
 
 The price of an option shows how much its buyers and sellers expect a share to move. The question was
@@ -260,3 +283,10 @@ They still count towards multiple testing: a new study of the same question must
 Data: [Kenneth R. French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
 and [Robert J. Shiller](http://www.econ.yale.edu/~shiller/data.htm). It is downloaded, not
 redistributed here.
+
+The blend has its own steps, after `refresh`. The first asks Chronos-3 about 54,000 past months at each
+horizon and takes about a quarter of an hour:
+
+    go run ./cmd/study ask-chronos
+    go run ./cmd/study -blend <new file> develop-blend     # the file must hold []
+    go run ./cmd/study -blend <new file> confirm-blend
