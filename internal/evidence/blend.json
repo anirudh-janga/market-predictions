@@ -12,14 +12,27 @@
       "interval_factor": 0.8443935735084975,
       "beat_rate": 0.503308052283363
     },
-    "chronos_3_alone_r2": -0.003688659099443159,
+    "holdout": {
+      "months": 237,
+      "separate_outcomes": 237,
+      "out_of_sample_r2": 0.021107015065364387,
+      "p_value": 0.0042,
+      "coverage_of_80pc_interval": 0.7610970464135021,
+      "brier": 0.24551692970978448,
+      "brier_reference": 0.25019016427035456
+    },
+    "chronos_3_alone_r2": -0.004693237950905038,
+    "unseen_by_model": {
+      "months": 20,
+      "out_of_sample_r2": 0.034960006332930504
+    },
     "chronos_3_share": 0.4,
     "chronos_3_weights": {
-      "constant": 0.013986490306458875,
+      "constant": 0.019282814184711096,
       "terms": [
         {
           "feature": "chronos-3",
-          "weight": 1.0290202759045577
+          "weight": 1.0370373035698643
         }
       ]
     }
@@ -37,14 +50,27 @@
       "interval_factor": 0.8237602925773804,
       "beat_rate": 0.48693888588426176
     },
-    "chronos_3_alone_r2": 0.006373259579240953,
+    "holdout": {
+      "months": 235,
+      "separate_outcomes": 78,
+      "out_of_sample_r2": 0.04284396903128995,
+      "p_value": 0.013,
+      "coverage_of_80pc_interval": 0.7363404255319149,
+      "brier": 0.2412868398673949,
+      "brier_reference": 0.24858769682957294
+    },
+    "chronos_3_alone_r2": 0.043688688670430964,
+    "unseen_by_model": {
+      "months": 18,
+      "out_of_sample_r2": 0.05756264603905481
+    },
     "chronos_3_share": 0.4,
     "chronos_3_weights": {
-      "constant": 0.012412622465478524,
+      "constant": 0.019130636511303128,
       "terms": [
         {
           "feature": "chronos-3",
-          "weight": 0.9887118285057391
+          "weight": 0.995813342256459
         }
       ]
     }

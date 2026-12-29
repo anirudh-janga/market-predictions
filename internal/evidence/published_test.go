@@ -26,3 +26,18 @@ func TestPublishedResultsMatchTheDocumentation(t *testing.T) {
 		}
 	}
 }
+
+func TestThePublishedBlendIsUsed(t *testing.T) {
+	found, err := evidence.PublishedBlend()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 {
+		t.Fatalf("%d horizons, want 2", len(found))
+	}
+	for _, b := range found {
+		if !b.Used() || b.Grade() != evidence.Weak || b.Share != 0.4 {
+			t.Errorf("%d months: used %v, grade %s, share %v; docs/EVIDENCE.md says yes, weak and 40%%", b.Months, b.Used(), b.Grade(), b.Share)
+		}
+	}
+}
