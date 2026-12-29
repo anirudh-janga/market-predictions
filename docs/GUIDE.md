@@ -196,6 +196,9 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
   neutral for every company. The lean of unproven models is shown apart.
 - **Range** holds the outcome with the probability shown, if the assumptions hold. Returns
   are over the whole month or quarter, with dividends and before inflation.
+  Its width follows how much the share moved lately, which the tests support. That needs two
+  years of daily prices; with fewer, or with monthly ones, it follows the average movement. The
+  middle of the range is the average return of the market, less an allowance for risk.
 - **Grades** run from A, strong, to D, not supported. See [the evidence](EVIDENCE.md).
 - **Fair value** comes from models that were never tested here.
 - **Compare** orders by the chance of a gain. While no model is supported, that order only

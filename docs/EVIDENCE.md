@@ -40,11 +40,13 @@ and right, in percent of the price; lower is better.
 | three-windows | 3 | 83% | 41.2 |
 
 So ranges got 5% to 6% better, not 40%: even a range of the right width cannot say where in it the
-price will end. `three-windows` did better in development at both horizons, so the program is to
-use it.
+price will end. `three-windows` did better in development at both horizons, so the program
+uses it for the range of a company.
 
 The tests were of industries. A single company moves more, and jumps on its own news. How well the
-model does there is not known, and past forecasts will show it.
+model does there is not known, and past forecasts will show it. A look at one company, IBM since
+2005, was mixed: its ranges scored 2% better than the average at a month and 2% worse at a
+quarter. One company is too little to conclude anything from.
 
 ## Returns
 

@@ -3,12 +3,15 @@ package company
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
+	"github.com/anirudh-janga/market-predictions/internal/volatility"
 )
 
 // How many months of prices the risk of a company is measured on.
@@ -21,6 +24,36 @@ const (
 type Risk struct {
 	beta float64
 	own  float64 // yearly standard deviation of what the market does not explain
+	past volatility.Past
+	// daily is false when prices are too few or too far apart for a past.
+	daily  bool
+	method string // that gave the size of movements
+}
+
+// PastAverage names the method that expects a price to move as much as it did on average.
+const PastAverage = "past-average"
+
+// Method names what the expected size of movements comes from.
+func (r Risk) Method() string { return r.method }
+
+// Expect returns the risk and the market with their volatility scaled so that together they
+// come to what a fitted model of volatility expects for this company. Without daily prices it
+// changes nothing.
+func (r Risk) Expect(m Market, name string, l model.Linear) (Risk, Market, error) {
+	if !r.daily {
+		return r, m, nil
+	}
+	c, err := model.NewCase("company", r.past.Features())
+	if err != nil {
+		return Risk{}, Market{}, err
+	}
+	change, err := l.Predict(c)
+	if err != nil {
+		return Risk{}, Market{}, fmt.Errorf("%s: %w", name, err)
+	}
+	scale := r.past.Expected(change) / math.Hypot(r.beta*m.spread*math.Sqrt(m.horizon.Years()), r.own)
+	r.own, m.spread, r.method = r.own*scale, m.spread*scale, name
+	return r, m, nil
 }
 
 // Beta returns how much the price tends to move for each 1% the market moves, drawn a third
@@ -41,7 +74,9 @@ func (s Snapshot) Risk() (Risk, error) {
 		own, okOwn := s.returns(last, n)
 		market, okMarket := study.MarketReturns(s.reader, last, n)
 		if okOwn && okMarket {
-			return measureRisk(own, market)
+			r, err := measureRisk(own, market)
+			r.past, r.daily = s.movement()
+			return r, err
 		}
 	}
 	return Risk{}, fmt.Errorf("%d months of prices up to %s are needed", minRiskMonths, last)
@@ -59,7 +94,29 @@ func measureRisk(own, market []float64) (Risk, error) {
 	for i := range own {
 		rest[i] = own[i] - line.At(market[i])
 	}
-	return Risk{beta: (2*line.Slope() + 1) / 3, own: stats.StdDev(rest) * math.Sqrt(12)}, nil
+	return Risk{beta: (2*line.Slope() + 1) / 3, own: stats.StdDev(rest) * math.Sqrt(12), method: PastAverage}, nil
+}
+
+// movement returns the variance of daily returns in each month of 21 trading days, counted
+// back from the last price. It reports false if prices are not daily or do not reach back
+// far enough.
+func (s Snapshot) movement() (volatility.Past, bool) {
+	const tradingDays, calendarDays = 21, 45 // a month with holidays and a halt fits in the second
+	var newestFirst []float64
+	for end := len(s.quotes) - 1; end >= tradingDays && len(newestFirst) < volatility.Months; end -= tradingDays {
+		block := s.quotes[end-tradingDays : end+1]
+		if block[tradingDays].Day().DaysSince(block[0].Day()) > calendarDays {
+			break
+		}
+		returns := make([]float64, tradingDays)
+		for i := range returns {
+			returns[i] = math.Log(block[i+1].Price().USD() / block[i].Price().USD())
+		}
+		newestFirst = append(newestFirst, volatility.OfDays(returns))
+	}
+	slices.Reverse(newestFirst)
+	past, err := volatility.NewPast(newestFirst)
+	return past, err == nil
 }
 
 // returns gives the log price returns of the n months ending at last, oldest first.
@@ -123,6 +180,7 @@ type Outlook struct {
 	spread               float64
 	beatsMarket, gains   domain.Probability
 	supported, suggested float64
+	method               string
 }
 
 // Forecast combines the market's past with the company's own risk and with those views
@@ -147,7 +205,7 @@ func Forecast(m Market, r Risk, views []View) (Outlook, error) {
 	drag := (r.own*r.own + (r.beta*r.beta-1)*m.spread*m.spread*years) / 2
 	o := Outlook{
 		horizon: m.horizon, premium: premium, mean: m.mean + premium - drag,
-		spread: math.Hypot(r.beta*m.spread, own), supported: supported / max(1, weights), suggested: suggested,
+		spread: math.Hypot(r.beta*m.spread, own), supported: supported / max(1, weights), suggested: suggested, method: r.method,
 	}
 	var err error
 	if o.beatsMarket, err = domain.NewProbability(stats.NormalCDF((premium - drag) / math.Hypot((r.beta-1)*m.spread, own))); err != nil {
@@ -161,6 +219,9 @@ func Forecast(m Market, r Risk, views []View) (Outlook, error) {
 
 // Horizon returns how far ahead the forecast looks.
 func (o Outlook) Horizon() domain.Horizon { return o.horizon }
+
+// Method names what the width of the range comes from.
+func (o Outlook) Method() string { return o.method }
 
 // Return returns the middling yearly return, with dividends and before inflation.
 func (o Outlook) Return() float64 { return math.Expm1(o.mean) }

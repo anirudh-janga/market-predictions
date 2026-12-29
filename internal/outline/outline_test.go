@@ -20,7 +20,7 @@ func state() outline.State {
 		Companies: []app.Company{{Ticker: "EXM", Name: "Example Corp"}, {Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "NEW", Name: "New Corp"}},
 		Analyses: map[string]app.Analysis{"EXM": {
 			Price: 12.5, MarketValue: 2.5e9, Lean: app.Lean{Summary: "neutral: no model here has shown that it can tell"},
-			Outlooks: []app.Outlook{{Horizon: "1 month", Low: -0.2, High: 0.3}, {Horizon: "3 months", Low: -0.1, High: 0.2}},
+			Outlooks: []app.Outlook{{Horizon: "1 month", Low: -0.2, High: 0.3, Width: "how much the price moved lately"}, {Horizon: "3 months", Low: -0.1, High: 0.2}},
 			Reasons:  []app.Reason{{Model: "value", Side: "for", Finding: "cheap", Grades: []app.Grade{{Horizon: "1 month", Grade: "D", Text: "not supported"}, {Horizon: "3 months", Grade: "C", Text: "weak"}}}},
 			Caveats:  []string{"mind this"}, Unknown: []string{"time to fair value"},
 		}},

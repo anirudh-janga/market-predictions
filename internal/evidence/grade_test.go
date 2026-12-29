@@ -57,6 +57,24 @@ func TestWeightsAndLetters(t *testing.T) {
 	}
 }
 
+func TestTheBestSupportedVolatilityModelIsUsed(t *testing.T) {
+	passed := func(model string, r2 float64) evidence.Finding {
+		f := strong()
+		f.Model, f.Development.RSquared, f.Economics = model, r2, nil
+		return f
+	}
+	r := evidence.Report{
+		Findings: []evidence.Finding{passed("good", 0.3), passed("better", 0.4)},
+		Fits:     []evidence.Fit{{Model: "average", Months: 1}, {Model: "good", Months: 1}, {Model: "better", Months: 1}},
+	}
+	if fit, ok := r.Volatility(domain.OneMonth); !ok || fit.Model != "better" {
+		t.Errorf("chose %+v, %t", fit, ok)
+	}
+	if fit, ok := r.Volatility(domain.OneQuarter); ok {
+		t.Errorf("chose %+v for an untested horizon", fit)
+	}
+}
+
 func TestReportSurvivesSaving(t *testing.T) {
 	r := evidence.Report{DataThrough: "2026-10", Findings: []evidence.Finding{strong()}}
 	var b bytes.Buffer

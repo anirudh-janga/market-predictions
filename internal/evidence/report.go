@@ -107,6 +107,23 @@ func (r Report) GradeOf(p premium.Premium, h domain.Horizon) Grade {
 	return f.Grade()
 }
 
+// Volatility returns the supported model of volatility to use at a horizon: the one that did
+// best in development. It reports false if there is none.
+func (r Report) Volatility(h domain.Horizon) (Fit, bool) {
+	var best Fit
+	highest := 0.0
+	for _, fit := range r.Fits {
+		if fit.Months != h.Months() {
+			continue
+		}
+		f, ok := r.Find(fit.Model, h)
+		if ok && f.Grade().Weight() > 0 && f.Development.RSquared > highest {
+			best, highest = fit, f.Development.RSquared
+		}
+	}
+	return best, highest > 0
+}
+
 // Supports reports whether evidence supports a premium at any of the horizons.
 func (r Report) Supports(p premium.Premium, horizons ...domain.Horizon) bool {
 	return slices.ContainsFunc(horizons, func(h domain.Horizon) bool { return r.GradeOf(p, h).Weight() > 0 })
