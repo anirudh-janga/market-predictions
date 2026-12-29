@@ -11,7 +11,8 @@ how much should anyone believe that answer?*
 It does not day trade or cover options.
 
 **What we found:** none of the models tested here, including those from chaos theory
-and game theory, could be shown to predict returns, neither up to a quarter ahead nor over years. See
+and game theory, could be shown to predict which way a price goes. Recent movements do predict how
+much it moves over the next month or quarter, clearly better than a plain average. See
 [the evidence](docs/EVIDENCE.md).
 
 ## Start

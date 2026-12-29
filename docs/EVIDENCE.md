@@ -1,16 +1,54 @@
 # What the evidence shows
 
-**No model here has been shown to predict returns up to a quarter ahead.** Thirteen models were
-tested at one month and at one quarter on 2026-12-29. All 26 tests end in grade D, "not
-supported". Until that day the program forecast one to five years ahead; those
-[48 tests](#one-to-five-years) failed as well.
+**Nothing here predicts which way a price goes. Recent movements do predict how much it moves.**
+Fifteen models were tested at one month and at one quarter on 2026-12-29:
+
+- all 26 tests of thirteen models of **returns** end in grade D, "not supported";
+- all 4 tests of two models of **volatility** pass, and beat the plain average of the past five
+  years on data that they had not seen. They get grade C, the highest that new models can have
+  until there are five more years of data.
+
+Until that day the program forecast one to five years ahead; those [48 tests](#one-to-five-years)
+all failed.
 
 The rules were written down before any result was seen, in
 [PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The held-back
-data since 2007 is only for models that pass development. None did, so it was not used, and stays
-unspent for these horizons.
+data since 2007 is only for models that pass development, and is used once.
 
-## One month and one quarter
+## Volatility
+
+The question was how much the US market and 49 industries would move over the next month or
+quarter. R² is the share of the plain average's squared error that the model removed.
+
+| Model | Months | R² to 2006 | Corrected p | R² since 2007 | p | In range | Grade |
+|---|---|---|---|---|---|---|---|
+| ewma | 1 | 38.7% | 0.0008 | 47.0% | 0.004 | 77% | C |
+| three-windows | 1 | 39.5% | 0.0008 | 47.6% | 0.004 | 76% | C |
+| ewma | 3 | 40.1% | 0.0008 | 41.7% | 0.011 | 74% | C |
+| three-windows | 3 | 40.9% | 0.0008 | 41.4% | 0.012 | 73% | C |
+
+What this means for a range of returns, since 2007. The score rewards ranges that are both narrow
+and right, in percent of the price; lower is better.
+
+| Range from | Months | 80% range held | Score |
+|---|---|---|---|
+| five-year-average | 1 | 78% | 24.8 |
+| ewma | 1 | 79% | 23.4 |
+| three-windows | 1 | 79% | 23.3 |
+| five-year-average | 3 | 82% | 43.4 |
+| ewma | 3 | 83% | 41.2 |
+| three-windows | 3 | 83% | 41.2 |
+
+So ranges got 5% to 6% better, not 40%: even a range of the right width cannot say where in it the
+price will end. `three-windows` did better in development at both horizons, so the program is to
+use it.
+
+The tests were of industries. A single company moves more, and jumps on its own news. How well the
+model does there is not known, and past forecasts will show it.
+
+## Returns
+
+None of these passed development, so the held-back data was not used on them.
 
 - **Momentum** came closest, and removed 3.8% of the squared error at a quarter. Alone, that would be
   unlikely to be luck. Among twelve tests of its study it is not enough (corrected p = 0.079). It
@@ -21,8 +59,7 @@ unspent for these horizons.
 - **Entropy, long memory and GARCH**, the risk models tested before, were not tested again. Their
   outcome does not exist for one month.
 
-R² is how much of the baseline's squared error the model removed, so above zero is better than the
-baseline. The corrected p-value allows for the number of tests in a study; below 0.05 passes.
+The corrected p-value allows for the number of tests in a study; below 0.05 passes.
 
 | Model | Months | Development R² | p | Corrected p | Grade |
 |---|---|---|---|---|---|
@@ -53,8 +90,7 @@ baseline. The corrected p-value allows for the number of tests in a study; below
 | crowding | 1 | +0.0% | 0.462 | 0.702 | D |
 | crowding | 3 | +0.2% | 0.351 | 0.702 | D |
 
-A forecast for a company is therefore the average past return of the market, with a wide range
-around it. The program still shows what each model says, with its grade beside it.
+The middle of a forecast for a company is therefore the average past return of the market. The program still shows what each model says, with its grade beside it.
 
 ## One to five years
 
@@ -175,6 +211,7 @@ the 0.90 required.
 
     go run ./cmd/study refresh
     go run ./cmd/study -results /tmp/results.json develop
+    go run ./cmd/study -results /tmp/results.json confirm   # repeats what is published; never tune on it
 
 The code of the three risk models and their results were last together in commit f11f50a.
 
