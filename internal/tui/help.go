@@ -14,7 +14,7 @@ type shortcut struct{ key, does string }
 // every is all keys, in columns. The last columns are left out where they do not fit.
 var every = [][]shortcut{
 	{{"↑↓", "move"}, {"enter", "open or close"}, {"esc", "close"}, {"tab", "next tab"}, {"1-5", "go to a tab"}, {"q", "quit"}},
-	{{"/", "find"}, {"n", "next match"}, {"a", "add by ticker"}, {"R", "analyse all"}, {"t", "token for prices"}, {"?", "fewer keys"}},
+	{{"/", "filter this tab"}, {"a", "add by ticker"}, {"R", "analyse all"}, {"t", "token for prices"}, {"?", "fewer keys"}},
 	{{"g", "start or stop agent"}, {"r", "analyse again"}, {"i", "import prices"}, {"x", "remove"}},
 }
 
@@ -35,6 +35,9 @@ func (m Model) shortcut(s shortcut) string {
 }
 
 func (m Model) shortcuts() []shortcut {
+	if m.asking == whichItems {
+		return []shortcut{{"enter", "confirm"}, {"esc", "clear"}}
+	}
 	if m.asking != nothing {
 		return []shortcut{{"enter", "confirm"}, {"esc", "back"}}
 	}
@@ -48,11 +51,11 @@ func (m Model) shortcuts() []shortcut {
 	var here []shortcut
 	switch {
 	case added:
-		here = []shortcut{{"enter", "open/close"}, {"/", "find"}, agent, {"r", "analyse"}, {"x", "remove"}}
+		here = []shortcut{{"enter", "open/close"}, {"/", "filter"}, agent, {"r", "analyse"}, {"x", "remove"}}
 	case listed:
-		here = []shortcut{{"enter", "add and analyse"}, {"tab", "next tab"}, {"/", "find"}}
+		here = []shortcut{{"enter", "add and analyse"}, {"tab", "next tab"}, {"/", "filter"}}
 	default:
-		here = []shortcut{{"enter", "open/close"}, {"tab", "next tab"}, {"/", "find"}, {"a", "add by ticker"}}
+		here = []shortcut{{"enter", "open/close"}, {"tab", "next tab"}, {"/", "filter"}, {"a", "add by ticker"}}
 	}
 	return append(here, shortcut{"?", "keys"}, shortcut{"q", "quit"})
 }

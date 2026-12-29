@@ -172,7 +172,7 @@ market · ● data updated today · ● worker ready
   ▸ ◐ NVDA · NVIDIA CORP
     being analysed
 
-enter open/close · / find · g agent · r analyse · x remove · ? keys · q quit
+enter open/close · / filter · g agent · r analyse · x remove · ? keys · q quit
 ```
 
 - One flow: add a stock from the catalog, let it be analysed, open it. Adding starts the
@@ -282,6 +282,7 @@ analysis is what the user starts.
 | 78 | Record of the agents' views | Every opinion is settled with the price a quarter later; past forecasts compare bullish, neutral and bearish ones |
 | 79 | Tree in the look of career-os | A bar beside the selected item, guide lines, bold names, one accent; readable without colour and on light and dark terminals |
 | 80 | Header and key help in the look of career-os | The program and its health on one line; tabs with counts, the current one marked without colour; one line of keys for what is selected, and `?` for all |
+| 81 | Filter | `/` narrows the current tab with each letter typed, also to items inside closed ones; each tab keeps its own filter |
 
 ## Not planned
 

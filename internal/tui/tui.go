@@ -25,7 +25,6 @@ type Model struct {
 	leaving bool // q was pressed while an agent runs
 	every   Every
 	state   outline.State
-	outline outline.Outline
 	tabs    tabs
 	asking  question
 	about   string // the company whose file is asked for
@@ -40,7 +39,6 @@ type Model struct {
 	found   string // what agents stored last
 	hint    string // why the last key did nothing
 	allKeys bool   // the help lists every key
-	sought  string
 	width   int
 	height  int
 }
@@ -144,9 +142,7 @@ func (m Model) handle(msg tea.Msg) (Model, tea.Cmd) {
 	case finished:
 		return m.finish(msg)
 	}
-	var cmd tea.Cmd
-	m.input, cmd = m.input.Update(msg) // the cursor's blinking
-	return m, cmd
+	return m.typed(msg) // text that was pasted, or the cursor's blinking
 }
 
 // finish shows the outcome of work, and starts what follows from it or waits its turn.
@@ -254,8 +250,7 @@ func (m Model) arrange() Model {
 			m.state.Downloads[s.name] = s.state
 		}
 	}
-	m.outline = outline.Build(m.state)
-	m.tabs = m.tabs.set(m.outline.Views(), m.styles.tree)
+	m.tabs = m.tabs.set(outline.Build(m.state).Views(), m.styles.tree)
 	return m.fit()
 }
 

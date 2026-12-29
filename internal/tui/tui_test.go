@@ -245,7 +245,7 @@ func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 func TestAStockOpensInPlace(t *testing.T) {
 	const inside = "Fair value"
 	s := open(t)
-	s.press("/EXM", "enter", "enter")
+	s.press("/EXM", "enter", "esc", "enter")
 	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "55% chance of a gain", "No model can tell", inside)
 	s.press("down", "down", "down", "down") // the keys for the stock also work on what is inside it
 	s.shows("r analyse", "x remove")
@@ -257,7 +257,7 @@ func TestAStockOpensInPlace(t *testing.T) {
 	if strings.Contains(s.text(), inside) {
 		t.Errorf("the stock stays open:\n%s", s.text())
 	}
-	s.press("/bad", "enter", "enter")
+	s.press("/bad", "enter", "esc", "enter")
 	s.shows("no prices", "i imports prices from a file")
 }
 
@@ -300,14 +300,40 @@ func TestTabs(t *testing.T) {
 	s.shows("EXM · Example Corp", "Fair value") // still selected
 }
 
-func TestFind(t *testing.T) {
+func TestFilter(t *testing.T) {
 	s := open(t)
-	s.press("/corp", "enter", "enter")
-	s.shows("No model can tell") // inside EXM, as BAD is selected first
-	s.press("n", "enter")
-	s.shows("no prices") // that of BAD
-	s.press("/zebra", "enter")
-	s.shows("Nothing found")
+	s.press("/exm")
+	s.shows("Filter: exm", "EXM · Example Corp") // while typing
+	if strings.Contains(s.text(), "BAD · Bad Corp") {
+		t.Errorf("the filter leaves others:\n%s", s.text())
+	}
+	s.press("enter", "enter")
+	s.shows("filter: exm · esc clears", "No model can tell") // what is inside a match can be read
+	s.press("2")
+	s.shows("Chips", "Software") // each tab has its own filter
+	s.press("/chip maker", "enter")
+	s.shows("▾ Chips", "CHP · Chip Maker", "enter add and analyse") // selected at once
+	s.press("1")
+	s.shows("filter: exm")
+	s.press("esc")
+	s.shows("BAD · Bad Corp", "No model can tell")
+	s.press("/zebra")
+	s.shows("Nothing here matches the filter")
+	s.press("esc", "/ ", "enter")
+	s.shows("BAD · Bad Corp")
+	if strings.Contains(s.text(), "filter:") {
+		t.Errorf("a blank is a filter:\n%s", s.text())
+	}
+}
+
+func TestAddingUnderAFilter(t *testing.T) {
+	s := open(t)
+	s.press("/exm", "enter", "2", "/chp", "enter", "enter", "enter") // add it, then go to it
+	s.on("1 My stocks")
+	s.shows("CHP · New Corp", "EXM · Example Corp")
+	if strings.Contains(s.text(), "filter:") {
+		t.Errorf("a filter still hides stocks:\n%s", s.text())
+	}
 }
 
 func TestAddingByTicker(t *testing.T) {
@@ -384,7 +410,7 @@ func TestWhatIsDueIsUpdatedWithoutAKeyPress(t *testing.T) {
 	if len(fake.calculated) != 1 || fake.calculated[0].Subject != app.USMarket {
 		t.Errorf("last calculated %+v, want the US market", fake.calculated)
 	}
-	s.press("/exm", "enter", "r")
+	s.press("/exm", "enter", "esc", "r")
 	if n := len(fake.refreshed); n != 2 {
 		t.Errorf("updated %d times, want once more, as asked", n)
 	}
@@ -420,7 +446,7 @@ func TestRemoving(t *testing.T) {
 	s.shows("Choose one of your stocks")
 	s.press("r")
 	s.shows("press R for all")
-	s.press("/bad", "enter", "enter", "down", "x") // from inside it
+	s.press("1", "/bad", "enter", "esc", "enter", "down", "x") // from inside it
 	s.on("1 My stocks")
 	s.shows("1 My stocks 1", "Removed BAD", "● EXM")
 	if len(s.service.companies) != 1 || s.service.companies[0].Ticker != "EXM" {
@@ -452,7 +478,7 @@ func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
 	s := open(t)
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks.Inputs = "more" // by an agent, while the user's work runs
-	s.press("/bad", "enter", "x", "/late", "enter", "enter")
+	s.press("/bad", "enter", "esc", "x", "/late", "enter", "esc", "enter")
 	s.shows("No model can tell")
 	if len(s.service.kept) != 0 {
 		t.Errorf("forecasts were kept of %q", s.service.kept)
@@ -462,7 +488,7 @@ func TestChangesDuringOtherWorkAreAnalysed(t *testing.T) {
 func TestTheEndOfALongAnswerShows(t *testing.T) {
 	s := open(t)
 	s.send(tea.WindowSizeMsg{Width: 60, Height: 20})
-	s.press("/EXM", "enter", "i", "~/"+strings.Repeat("folder/", 12)+"p.csv")
+	s.press("/EXM", "enter", "esc", "i", "~/"+strings.Repeat("folder/", 12)+"p.csv")
 	s.shows("p.csv")
 }
 
@@ -474,7 +500,7 @@ func TestImport(t *testing.T) {
 	if err := os.WriteFile(file, []byte("prices"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s.press("/EXM", "enter", "i", file, "enter")
+	s.press("1", "/EXM", "enter", "esc", "i", file, "enter")
 	s.shows("EXM · 9 prices")
 	if s.service.imported != "EXM prices" {
 		t.Errorf("imported %q", s.service.imported)
@@ -488,7 +514,7 @@ func TestATokenForPricesIsAskedForOnce(t *testing.T) {
 	s.service.status = app.Status{Needs: "Get a token at example.com.", Due: []string{"EXM"}}
 	s.press("r")
 	s.shows("prices need a token, press t")
-	s.press("/EXM", "enter", "enter")
+	s.press("/EXM", "enter", "esc", "enter")
 	s.shows("To do once", "example.com")
 	s.service.refreshed = nil
 
@@ -517,7 +543,7 @@ func TestATokenForPricesIsAskedForOnce(t *testing.T) {
 
 func TestAnalysingAStockAgain(t *testing.T) {
 	s := open(t)
-	s.press("/EXM", "enter", "enter", "r", "/calculations", "enter", "enter", "down", "enter")
+	s.press("/EXM", "enter", "esc", "enter", "r", "/calculations", "enter", "esc", "enter", "down", "enter")
 	s.shows("Average return", "trust · describes the past")
 	if !slices.Equal(s.service.refreshed, []string{"EXM"}) || !slices.Equal(s.service.kept, []string{"EXM"}) {
 		t.Errorf("updated %q and kept forecasts of %q, want EXM", s.service.refreshed, s.service.kept)
@@ -550,7 +576,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.marks.Any++
 	look()
 	s.shows("New from an agent · note on the US market")
-	s.press("/us market", "enter", "enter", "down", "enter", "down", "enter")
+	s.press("4", "/us market", "enter", "esc", "enter", "down", "enter", "down", "enter")
 	s.shows("Rates rose.", "source · https://example.com")
 
 	s.service.opinions = []app.Opinion{{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising.", Current: true}}
@@ -563,7 +589,7 @@ func TestWhatAgentsStoreAppears(t *testing.T) {
 	s.service.companies = []app.Company{{Ticker: "EXM", Name: "Late Corp"}}
 	s.service.marks = domain.Changes{Any: 3, Inputs: "more"}
 	look()
-	s.press("/late", "enter", "enter")
+	s.press("/late", "enter", "esc", "enter")
 	s.shows("No model can tell") // it was analysed
 	if len(s.service.kept) != 0 {
 		t.Error("looking kept a forecast")
@@ -613,7 +639,7 @@ func TestWorkWaitsItsTurn(t *testing.T) {
 func TestWhyACalculationIsMissing(t *testing.T) {
 	s := open(t)
 	s.service.failure = strings.Repeat("traceback\n", 60) + "the cause"
-	s.press("/EXM", "enter", "enter", "r", "/calculations", "enter", "enter", "/not possible", "enter", "enter")
+	s.press("/EXM", "enter", "esc", "enter", "r", "/calculations", "enter", "esc", "enter", "/not possible", "enter", "esc", "enter")
 	for range 200 {
 		s.press("down")
 	}
@@ -622,9 +648,9 @@ func TestWhyACalculationIsMissing(t *testing.T) {
 
 func TestALongProblem(t *testing.T) {
 	s := open(t)
-	s.press("/EXM", "enter", "i", strings.Repeat("folder/", 60)+"p.csv", "enter")
+	s.press("/EXM", "enter", "esc", "i", strings.Repeat("folder/", 60)+"p.csv", "enter")
 	s.shows("in full under Problem in the Data tab", "● EXM", "q quit")
-	s.press("/problem", "enter", "enter")
+	s.press("5", "/problem", "enter", "esc", "enter")
 	s.shows("no such file")
 }
 
@@ -638,7 +664,7 @@ func TestQuit(t *testing.T) {
 
 func TestTheScreenIsFilledExactly(t *testing.T) {
 	s := open(t)
-	s.press("/bad", "enter")
+	s.press("/bad", "enter", "esc")
 	fills(s)
 	s.press("enter")
 	fills(s)
@@ -724,7 +750,7 @@ func begin(t *testing.T, end <-chan error) (s *screen, follow func()) {
 			return ctx.Err()
 		}
 	}
-	s.press("/exm", "enter")
+	s.press("/exm", "enter", "esc")
 	next, cmd := s.model.Update(tea.KeyPressMsg{Code: 'g', Text: "g"})
 	s.model = next
 	batch, ok := cmd().(tea.BatchMsg)

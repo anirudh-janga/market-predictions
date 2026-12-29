@@ -2,6 +2,7 @@ package tui
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/outline"
 	"github.com/anirudh-janga/market-predictions/internal/tree"
@@ -11,6 +12,7 @@ import (
 type tab struct {
 	id, title string
 	badge     outline.Badge
+	filter    string // what its items must contain
 	empty     string // why it holds nothing, if so
 	tree      tree.Model
 }
@@ -27,7 +29,7 @@ func (t tabs) set(views []outline.View, look tree.Styles) tabs {
 	for _, v := range views {
 		one := tab{id: v.ID, title: v.Title, badge: v.Badge, empty: v.Empty}
 		if i := t.index(v.ID); i >= 0 {
-			one.tree = t.all[i].tree
+			one.tree, one.filter = t.all[i].tree, t.all[i].filter
 		}
 		one.tree = one.tree.Styled(look).SetNodes(v.Nodes...)
 		next.all = append(next.all, one)
@@ -44,6 +46,15 @@ func (t tabs) tree() tree.Model { return t.all[t.current].tree }
 func (t tabs) with(changed tree.Model) tabs {
 	t.all = slices.Clone(t.all)
 	t.all[t.current].tree = changed
+	return t
+}
+
+func (t tabs) filter() string { return t.all[t.current].filter }
+
+// filtered shows only the items of this tab that match a text, or all if it is empty.
+func (t tabs) filtered(text string) tabs {
+	t = t.with(t.tree().Filter(text))
+	t.all[t.current].filter = strings.TrimSpace(text)
 	return t
 }
 
@@ -68,5 +79,7 @@ func (t tabs) reveal(path tree.Path) tabs {
 	if len(path) == 1 {
 		return t
 	}
-	return t.with(t.tree().Reveal(path[1:]))
+	t = t.with(t.tree().Reveal(path[1:]))
+	t.all[t.current].filter = ""
+	return t
 }

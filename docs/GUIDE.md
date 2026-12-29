@@ -84,7 +84,7 @@ the keys for what is selected; `?` lists all of them.
 | ↑ ↓ | Move; in a text that is longer than the screen, scroll |
 | tab, shift+tab, `1` to `5` | Show another tab |
 | enter | Add the selected company of the catalog and analyse it; open or close anything marked `▸` |
-| esc | Close the item, or go to the one that holds it |
+| esc | End the filter if there is one; otherwise close the item, or go to the one that holds it |
 | `a` | Add a company by ticker |
 | `r` | Download what is new and analyse the selected stock again |
 | `R` | Do so for every stock, one after another, and then calculate for the US market |
@@ -92,7 +92,7 @@ the keys for what is selected; `?` lists all of them.
 | `t` | Enter the token with which prices are downloaded |
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
-| `/` | Find; `n` goes to the next match |
+| `/` | Show only the items of this tab that contain what you type. Enter keeps the filter, and esc ends it. Each tab has its own |
 | `?` | List all keys, or only those for what is selected |
 | `q` | Quit |
 
