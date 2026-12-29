@@ -97,8 +97,7 @@ func holdout(track backtest.Track, h domain.Horizon, d Development) (*Holdout, e
 	}, nil
 }
 
-// addPremiumTests adds the economic test and the replication abroad, which do not depend
-// on the horizon.
+// addPremiumTests adds the economic test, which does not depend on the horizon.
 func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) error {
 	var returns [][]float64
 	var ratios []float64
@@ -118,15 +117,10 @@ func addPremiumTests(ctx context.Context, src study.Source, findings []Finding) 
 		if err != nil {
 			return fmt.Errorf("economic test of %s: %w", p, err)
 		}
-		abroad, err := replicate(ctx, src, p)
-		if err != nil {
-			return fmt.Errorf("replication of %s: %w", p, err)
-		}
 		for j := range findings {
 			if findings[j].Model != p.Model() || findings[j].Holdout == nil {
 				continue
 			}
-			findings[j].Replication = abroad
 			findings[j].Economics = &Economics{
 				Months: len(returns[i]), AnnualCost: p.Cost(), AnnualExcess: 12 * stats.Mean(returns[i]),
 				SharpeRatio: ratios[i] * math.Sqrt(12), DeflatedSharpe: deflated,
@@ -188,46 +182,4 @@ func library(ctx context.Context, src study.Source, names []timeline.Name) (time
 	}
 	l, err := timeline.NewLibrary(all...)
 	return l, last, err
-}
-
-// replicate tests the long-short premium outside the US, or returns nil for one with no
-// published regional factor.
-func replicate(ctx context.Context, src study.Source, p premium.Premium) (*Replication, error) {
-	factor, published := p.Factor()
-	if !published {
-		return nil, nil
-	}
-	monthly := map[domain.Month][]float64{}
-	var first, last domain.Month
-	for i, region := range series.Regions() {
-		s, err := src.Series(ctx, series.Factor(region, factor))
-		if err != nil {
-			return nil, err
-		}
-		a, b := s.Span()
-		view := s.AsOf(b.End())
-		for m := a; m.Sub(b) <= 0; m = m.Add(1) {
-			if r, ok := view.At(m); ok {
-				monthly[m] = append(monthly[m], r)
-			}
-		}
-		if i == 0 || a.Sub(first) < 0 {
-			first = a
-		}
-		if i == 0 || b.Sub(last) > 0 {
-			last = b
-		}
-	}
-	var returns []float64
-	for m := first; m.Sub(last) <= 0; m = m.Add(1) {
-		if len(monthly[m]) > 0 {
-			returns = append(returns, stats.Mean(monthly[m]))
-		}
-	}
-	const lags = 12
-	pValue, err := stats.MeanAbovePValue(returns, lags)
-	if err != nil {
-		return nil, err
-	}
-	return &Replication{Months: len(returns), AnnualMean: 12 * stats.Mean(returns), PValue: pValue}, nil
 }

@@ -11,9 +11,9 @@ import sys
 # An interrupt at the terminal reaches this process too. The Go program decides when it stops.
 signal.signal(signal.SIGINT, signal.SIG_IGN)
 
-from marketmath import describe, protocol, statistics, volatility  # importing registers calculations
+from marketmath import describe, protocol, simulation, statistics  # importing registers calculations
 
-__all__ = ["describe", "statistics", "volatility"]
+__all__ = ["describe", "simulation", "statistics"]
 
 if __name__ == "__main__":
     # Libraries may print. Only responses may reach the real standard output.

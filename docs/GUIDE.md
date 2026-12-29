@@ -122,8 +122,7 @@ Every analysis of a stock runs its calculations, and their results are inside it
 **Calculations**. **From agents** has what agents concluded and noted, with sources. `R` also runs them for the US
 market; those are under **Evidence**.
 
-The kinds are returns, volatility and simulation. Volatility needs ten years of prices and
-simulation two. They describe risk and past behaviour; **no forecast uses them**, because none could be
+The kinds are returns and simulation, which needs two years of prices. They describe risk and past behaviour; **no forecast uses them**, because none could be
 shown to predict.
 
 ## Every day
@@ -217,7 +216,6 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 - After a split, figures per share can be wrong until the next filing.
 - Downloads from Tiingo were tested against a local copy, as no account was at hand during
   development. Forecasts were tried on real prices from a file.
-- Shiller's file ended in September 2023 when last checked. No forecast depends on it.
 
 ## Settings
 

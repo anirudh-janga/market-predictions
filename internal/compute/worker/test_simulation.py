@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from scipy.stats import norm
 
-from marketmath import volatility
+from marketmath import simulation
 from marketmath.protocol import InputError
-from marketmath.volatility import SimulationInput, SimulationOutput, VolatilityInput
+from marketmath.simulation import SimulationInput, SimulationOutput
 
 
 def changing(n: int, seed: int) -> tuple[list[float], float]:
@@ -23,18 +23,6 @@ def changing(n: int, seed: int) -> tuple[list[float], float]:
     return out, math.sqrt(variance) / 100
 
 
-def test_volatility_is_recovered() -> None:
-    misses = []
-    for seed in range(8):
-        returns, following = changing(3000, seed)
-        got = volatility.volatility(VolatilityInput(returns, [1, 600]))
-        assert got.fitted
-        assert got.persistence == pytest.approx(0.92, abs=0.05)
-        assert got.expected[1] == pytest.approx(math.sqrt(10) / 100, rel=0.15)  # the long-run average
-        misses.append(got.expected[0] / following - 1)
-    assert np.mean(np.abs(misses)) < 0.08
-
-
 def rising(seed: int) -> list[float]:
     """Return 150 months in which volatility only rises, so that no average exists."""
     values: list[float] = (np.random.default_rng(seed).normal(size=150) * np.linspace(0.001, 0.2, 150)).tolist()
@@ -43,9 +31,7 @@ def rising(seed: int) -> list[float]:
 
 @pytest.mark.parametrize("seed", range(6))
 def test_volatility_that_never_settles_is_a_failed_fit(seed: int) -> None:
-    got = volatility.volatility(VolatilityInput(rising(seed), [12, 60]))
-    assert not got.fitted
-    assert got.expected == [pytest.approx(np.std(rising(seed), ddof=1))] * 2
+    assert not simulate(rising(seed)).changing_volatility
 
 
 def test_failures_of_the_search_are_failed_fits(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -53,7 +39,6 @@ def test_failures_of_the_search_are_failed_fits(monkeypatch: pytest.MonkeyPatch)
         raise np.linalg.LinAlgError("singular")
 
     monkeypatch.setattr("arch.univariate.base.ARCHModel.fit", fail)
-    assert not volatility.volatility(VolatilityInput(rising(0), [12])).fitted
     assert not simulate(rising(0)).changing_volatility
 
 
@@ -67,7 +52,7 @@ def test_long_simulations_of_skewed_returns_stay_finite(seed: int) -> None:
 
 def simulate(returns: list[float], **change: float) -> SimulationOutput:
     settings = {"growth": 0.005, "months": 36, "paths": 40_000, "seed": 1} | change
-    return volatility.simulation(SimulationInput(returns, **settings))  # type: ignore[arg-type]
+    return simulation.simulation(SimulationInput(returns, **settings))  # type: ignore[arg-type]
 
 
 def test_simulation_of_steady_returns_matches_the_formula() -> None:

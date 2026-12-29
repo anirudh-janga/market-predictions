@@ -2,26 +2,6 @@ package compute
 
 import "context"
 
-// VolatilityInput is past returns, one per month, and how many months ahead to look.
-type VolatilityInput struct {
-	Returns []float64 `json:"returns"`
-	Months  []int     `json:"months"`
-}
-
-// Volatility is the standard deviation expected for the monthly returns over each number of
-// months. If the model does not fit, Fitted is false and each figure is that of all past
-// returns.
-type Volatility struct {
-	Expected    []float64 `json:"expected"`
-	Fitted      bool      `json:"fitted"`
-	Persistence float64   `json:"persistence"`
-}
-
-// Volatility forecasts with a model in which volatility changes, and rises more after falls.
-func (c *Client) Volatility(ctx context.Context, in VolatilityInput) (Volatility, error) {
-	return call[Volatility](ctx, c, "volatility", in)
-}
-
 // SimulationInput is past log returns, one per month, and the paths to draw. Growth is the
 // average log return per month that the paths are given, in place of the past one.
 type SimulationInput struct {

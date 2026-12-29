@@ -7,7 +7,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/backtest"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/game"
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
@@ -29,7 +28,7 @@ func intervalLevel() domain.Probability {
 	return p
 }
 
-// Develop runs every registered model on outcomes that ended by the development cut-off.
+// Develop runs the models of every trial on outcomes that ended by the development cut-off.
 // It never computes a score for a later outcome.
 func Develop(ctx context.Context, src study.Source) (Report, error) {
 	var out Report
@@ -47,11 +46,6 @@ func Develop(ctx context.Context, src study.Source) (Report, error) {
 		}
 	}
 	correctForMultiplicity(out.Findings)
-	structure, err := testNonlinearity(ctx, src, developmentEnd())
-	if err != nil {
-		return Report{}, err
-	}
-	out.Nonlinear = &structure
 	out.DataThrough = developmentEnd().String()
 	return out, nil
 }
@@ -98,8 +92,7 @@ func (t trial) history(ctx context.Context, src study.Source, h domain.Horizon) 
 	return s.History()
 }
 
-// tracks walks each model forward, and then combines them if the trial asks for it. The
-// combinations follow the models in the order registered.
+// tracks walks each model forward.
 func (t trial) tracks(ctx context.Context, h model.History, endedBy domain.Month) ([]backtest.Track, error) {
 	var out []backtest.Track
 	for _, m := range t.models {
@@ -108,21 +101,6 @@ func (t trial) tracks(ctx context.Context, h model.History, endedBy domain.Month
 			return nil, err
 		}
 		out = append(out, track)
-	}
-	if !t.combine {
-		return out, nil
-	}
-	base, err := backtest.Walk(ctx, h, t.baseline, t.baseline, firstForecastMonths, endedBy)
-	if err != nil {
-		return nil, err
-	}
-	components := append([]backtest.Track{base}, out...)
-	for _, w := range []backtest.Weigher{backtest.Equal{}, game.Hedge{}, game.MinimaxRegret{}} {
-		mixed, err := backtest.Combine(w, components...)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, mixed)
 	}
 	return out, nil
 }

@@ -25,27 +25,6 @@ func averageReturn(ctx context.Context, c Calculator, s sample) ([]Line, map[str
 	return withFigures(lines, got)
 }
 
-func expectedVolatility(ctx context.Context, c Calculator, s sample) ([]Line, map[string]any, error) {
-	in := compute.VolatilityInput{Returns: s.Returns}
-	for _, h := range domain.Horizons() {
-		in.Months = append(in.Months, h.Months())
-	}
-	got, err := c.Volatility(ctx, in)
-	if err != nil {
-		return nil, nil, err
-	}
-	var lines []Line
-	for i, h := range domain.Horizons() {
-		lines = append(lines, Line{h.String(), percent(got.Expected[i]*math.Sqrt(12)) + " a year"})
-	}
-	if got.Fitted {
-		lines = append(lines, Line{"Shocks", fmt.Sprintf("%.0f%% of a jump in volatility is left after a month", 100*got.Persistence)})
-	} else {
-		lines = append(lines, Line{"Model", "it did not fit, so this is the volatility of all past months"})
-	}
-	return withFigures(lines, got)
-}
-
 func simulatedPaths(ctx context.Context, c Calculator, s sample) ([]Line, map[string]any, error) {
 	const paths, seed = 10_000, 1
 	got, err := c.Simulation(ctx, compute.SimulationInput{

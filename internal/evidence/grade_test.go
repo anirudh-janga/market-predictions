@@ -15,7 +15,6 @@ func strong() evidence.Finding {
 		Model: "value", Months: 1,
 		Development: evidence.Development{RSquared: 0.02, HolmPValue: 0.01},
 		Holdout:     &evidence.Holdout{Blocks: 18, RSquared: 0.01, PValue: 0.05, Coverage: 0.8},
-		Replication: &evidence.Replication{PValue: 0.01},
 		Economics:   &evidence.Economics{AnnualExcess: 0.01, DeflatedSharpe: 0.95},
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -58,12 +57,7 @@ func fillWithResearch(db *store.Store) error {
 	rng := rand.New(rand.NewPCG(9, 9))
 	noise := func(mean, sd float64) func() float64 { return func() float64 { return mean + sd*rng.NormFloat64() } }
 	constant := func(x float64) func() float64 { return func() float64 { return x } }
-	price := 100.0
 	all := map[timeline.Name]func() float64{
-		series.StockPrice:   func() float64 { price *= math.Exp(0.005 + 0.04*rng.NormFloat64()); return price },
-		series.CPI:          constant(10),
-		series.Dividend:     constant(1),
-		series.Earnings:     constant(5),
 		series.Bills:        constant(0.003),
 		series.MarketExcess: noise(0.005, 0.04),
 	}

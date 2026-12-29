@@ -44,34 +44,18 @@ func (f fake) add(t *testing.T, name timeline.Name, first, last domain.Month, va
 
 // world is a century in which nothing can be forecast, except that the top value decile
 // beats the bottom one by twice valuePremium a month, and that wild months come together.
+// The deciles move with the market, so that luck in the market cannot hide the effect.
 func world(t *testing.T, valuePremium float64) fake {
 	t.Helper()
-	first, abroad, last := domain.MonthOf(1926, time.July), domain.MonthOf(1990, time.July), domain.MonthOf(2026, time.June)
+	first, last := domain.MonthOf(1926, time.July), domain.MonthOf(2026, time.June)
 	rng := rand.New(rand.NewPCG(7, 7))
-	noise := func(mean, sd float64) func() float64 {
-		return func() float64 { return mean + sd*rng.NormFloat64() }
-	}
 	f := fake{}
-	price := 100.0
-	f.add(t, series.StockPrice, first, last, func() float64 {
-		price *= math.Exp(0.005 + 0.04*rng.NormFloat64())
-		return price
-	})
-	f.add(t, series.CPI, first, last, func() float64 { return 10 })
-	f.add(t, series.Dividend, first, last, func() float64 { return 1 })
-	f.add(t, series.Earnings, first, last, func() float64 { return 5 })
 	f.add(t, series.Bills, first, last, func() float64 { return 0.002 })
-	f.add(t, series.MarketExcess, first, last, noise(0.006, 0.045))
-	for _, factor := range []string{"hml", "rmw", "cma", "wml"} {
-		mean := 0.0
-		if factor == "hml" {
-			mean = valuePremium
-		}
-		f.add(t, series.Factor("us", factor), first, last, noise(mean, 0.03))
-		for _, region := range series.Regions() {
-			f.add(t, series.Factor(region, factor), abroad, last, noise(mean, 0.03))
-		}
-	}
+	var market []float64
+	f.add(t, series.MarketExcess, first, last, func() float64 {
+		market = append(market, 0.006+0.045*rng.NormFloat64())
+		return market[len(market)-1]
+	})
 	for _, asset := range series.DailyAssets() {
 		level, variances := 0.0, []float64{}
 		f.add(t, series.DailyVariance(asset), first, last, func() float64 {
@@ -87,11 +71,14 @@ func world(t *testing.T, valuePremium float64) fake {
 	}
 	for _, p := range premium.All() {
 		for d := 1; d <= 10; d++ {
-			mean := 0.008
+			extra, month := 0.0, 0
 			if p == premium.Value {
-				mean += valuePremium * (2*float64(d-1)/9 - 1)
+				extra = valuePremium * (2*float64(d-1)/9 - 1)
 			}
-			f.add(t, series.Decile(p, d), first, last, noise(mean, 0.02))
+			f.add(t, series.Decile(p, d), first, last, func() float64 {
+				month++
+				return 0.002 + market[month-1] + extra + 0.02*rng.NormFloat64()
+			})
 		}
 	}
 	return f
@@ -113,8 +100,8 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 2 * (6 + 6 + 1 + 2); len(r.Findings) != want {
-		t.Errorf("%d findings, want %d: 15 models at 2 horizons", len(r.Findings), want)
+	if want := 2 * (6 + 2); len(r.Findings) != want {
+		t.Errorf("%d findings, want %d: 8 models at 2 horizons", len(r.Findings), want)
 	}
 	for _, f := range r.Findings {
 		if f.Holdout != nil || f.Grade() > evidence.NotSupported {
@@ -123,9 +110,6 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 		if found := f.Development.HolmPValue < 0.05; found != planted(f) {
 			t.Errorf("%s at %d months: effect found is %t, with p = %v", f.Model, f.Months, found, f.Development.HolmPValue)
 		}
-	}
-	if r.Nonlinear.Detected() {
-		t.Errorf("nonlinear structure was found in noise: %+v", *r.Nonlinear)
 	}
 
 	confirmed, err := evidence.Confirm(ctx, data, r)

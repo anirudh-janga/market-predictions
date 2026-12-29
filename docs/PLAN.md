@@ -16,8 +16,8 @@ Checked from a cloud container on 2026-12-22.
 
 | Source | Result | Used for |
 |---|---|---|
-| Ken French library: US deciles from 1926/1963, regional factors from 1990, breakpoints | Works, through 2026-10 | Main validation; no survivorship bias |
-| Shiller `ie_data.xls`, 1871 onwards | Works, but **the last row is 2023-09** | Market-level validation only |
+| Ken French library: US deciles from 1926/1963, regional factors from 1990, breakpoints | Works, through 2026-10 | Main validation; no survivorship bias. The regional factors are no longer used |
+| Shiller `ie_data.xls`, 1871 onwards | Works, but **the last row is 2023-09** | Market-level validation; no longer used |
 | SEC company facts, with filing dates | Works | Company fundamentals |
 | SEC ticker list (`www.sec.gov`) | Refused without a contact in the User-Agent | Ticker lookup when the user supplies one; CIK entry otherwise |
 | Nasdaq and Yahoo prices | **No usable response here**; on 2026-12-25 all of nasdaq.com still dropped the connection | The Nasdaq adapter is gone, as it failed on the user's own computer too. CSV import was tried with ten years of real IBM prices |
@@ -40,7 +40,7 @@ Consequences, stated up front:
   /    |     |      \
 source store evidence  model   sources fetch, store persists, evidence grades
          \   |        /
-        timeline  stats  chaos
+        timeline  stats
              domain            validated values
 ```
 
@@ -50,8 +50,8 @@ Two ideas carry most of the weight:
    `timeline.Series` cannot be read directly; `AsOf(date)` returns a view containing only
    what was public then, and models accept only examples built from views.
 2. **One forecasting contract.** Every model fits on past examples whose outcomes are
-   already known, then predicts a mean and spread. Baselines, chaos models and
-   combinations go through the same harness and face the same tests.
+   already known, then predicts a mean and spread. Baselines and
+   models go through the same harness and face the same tests.
 
 ### Why SQLite and not DuckDB
 
@@ -257,6 +257,7 @@ analysis is what the user starts.
 | 61 | Range from recent movements | A company's range uses the volatility model that passed, or the average if none did |
 | 62 | Score of past forecasts | Each forecast records its method and version; the record compares versions and the plain average on the same prices |
 | 63 | One outlook, three months ahead | A stock shows the prediction for a quarter alone; the one for a month is saved and scored |
+| 64 | Failed models removed | Market timing, combinations, crowding, chaos measures and GARCH on stocks are gone, with the downloads only they used; their results stay in the evidence; forecasts are the same as before |
 
 ## Not planned
 

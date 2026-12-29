@@ -48,7 +48,7 @@ func same(t *testing.T, what string, python, golang float64) {
 	}
 }
 
-// TestSameAsGo compares with the Go code behind the published evidence.
+// TestSameAsGo compares with a second implementation of the same test.
 func TestSameAsGo(t *testing.T) {
 	c, ctx := shared, context.Background()
 	for _, x := range [][]float64{
@@ -60,13 +60,9 @@ func TestSameAsGo(t *testing.T) {
 	}
 }
 
-func TestVolatilityAndSimulation(t *testing.T) {
+func TestSimulation(t *testing.T) {
 	c, ctx := shared, context.Background()
 	returns := changed(persistent(240, 0), func(v float64) float64 { return 0.04 * v })
-	volatility := must[Volatility](t)(c.Volatility(ctx, VolatilityInput{returns, []int{12, 60}}))
-	if len(volatility.Expected) != 2 || math.Abs(volatility.Expected[1]-0.04) > 0.01 {
-		t.Errorf("got %+v, want about 0.04", volatility)
-	}
 	simulation := must[Simulation](t)(c.Simulation(ctx, SimulationInput{returns, 0, 60, 2000, 1}))
 	if len(simulation.Bands) != 5 || math.Abs(simulation.Loss-0.5) > 0.1 {
 		t.Errorf("got %+v, want five bands and a loss in about half", simulation)
@@ -78,7 +74,6 @@ func TestShapes(t *testing.T) {
 	expected := map[string][2]any{
 		"describe":        {struct{}{}, Description{}},
 		"mean_above_zero": {MeanInput{}, MeanTest{}},
-		"volatility":      {VolatilityInput{}, Volatility{}},
 		"simulation":      {SimulationInput{}, Simulation{}},
 	}
 	offered := must[Description](t)(shared.Describe(context.Background())).Operations

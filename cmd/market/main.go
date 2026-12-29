@@ -30,7 +30,6 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/source/french"
 	"github.com/anirudh-janga/market-predictions/internal/source/quotes"
 	"github.com/anirudh-janga/market-predictions/internal/source/sec"
-	"github.com/anirudh-janga/market-predictions/internal/source/shiller"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 	"github.com/anirudh-janga/market-predictions/internal/tui"
 	"github.com/anirudh-janga/market-predictions/internal/uv"
@@ -179,6 +178,6 @@ func newService(db *store.Store, worker *compute.Client, token quotes.Keeper) (*
 		sec.NewClient(client, sec.DefaultDataURL, sec.DefaultListURL, os.Getenv("MARKETPRED_SEC_CONTACT")),
 		quotes.NewTiingo(client, quotes.DefaultTiingoURL, token),
 		app.Worker{Calculator: worker, Version: version},
-		research.Datasets(client, french.DefaultURL, shiller.DefaultURL),
+		research.Datasets(client, french.DefaultURL),
 		found, time.Now), nil
 }

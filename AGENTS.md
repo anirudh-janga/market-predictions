@@ -31,7 +31,7 @@ trust.
 | `internal/catalogue` | List of well-known companies to choose from, shipped with the program |
 | `internal/store` | SQLite. No other package sees SQL |
 | `internal/volatility` | Describes how much a price moved, as the volatility models need it |
-| `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
+| `internal/stats` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
 | `internal/forecast` | Applies the studied premiums to a company, as far as evidence supports them |
 | `internal/verdict` | Settles a forecast with the prices that came after it |
@@ -159,7 +159,8 @@ Use the pattern that is already here before bringing in another.
   thresholds. Never change one after seeing a result. New ideas get a new dated entry and
   count towards multiple testing.
 - The holdout is run once per registered model. Never tune on it.
-- Failed models stay in the code and the report, marked not supported.
+- Failed models stay in [docs/EVIDENCE.md](docs/EVIDENCE.md) for ever, marked not supported. Their
+  code may be removed once the results are published, with the last commit that had it noted there.
 - Stored forecasts are never updated or deleted.
 
 ## Privacy and tone

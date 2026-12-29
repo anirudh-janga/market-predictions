@@ -12,7 +12,7 @@ description: Analyse one US-listed company over the next three months with marke
    - Prices missing: ask the user for a CSV file with the columns `date` and `close`, at
      least two years up to now, better five or more. Pass its path to `import_prices_file`.
      `import_prices` is for a few new rows. Never estimate or invent a price.
-2. Call `run_calculations` with the ticker: average return, volatility and a simulation. Read
+2. Call `run_calculations` with the ticker: average return and a simulation. Read
    each result's `evidence`. If Python is missing, say so and go on.
 3. Call `list_notes`. Then look at the company's latest annual and quarterly report and at
    recent news. Keep two to five findings that matter over the next quarter with `add_note`, each with the

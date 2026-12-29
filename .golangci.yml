@@ -20,7 +20,6 @@ linters:
             - "!$test"
             - "**/internal/domain/**"
             - "**/internal/stats/**"
-            - "**/internal/chaos/**"
             - "**/internal/tree/**"
             - "**/internal/present/**"
             - "**/internal/unpack/**"
