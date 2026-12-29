@@ -143,13 +143,13 @@ func (m Model) Selected() Path {
 // While part of the selected item is off the screen that way, it scrolls that many lines
 // instead, so that long text can be read.
 func (m Model) Move(by int) Model {
-	first, last, _ := m.extent()
-	switch end := last - m.height; {
+	at, _ := m.extent()
+	switch end := at.last - m.height; {
 	case by > 0 && m.top < end:
 		m.top = min(m.top+by, end)
 		return m
-	case by < 0 && m.top > first:
-		m.top = max(m.top+by, first)
+	case by < 0 && m.top > at.first:
+		m.top = max(m.top+by, at.first)
 		return m
 	}
 	m.selected = min(max(m.selected+by, 0), max(len(m.rows)-1, 0))
@@ -238,66 +238,73 @@ func (m Model) visible(rows []row, nodes []Node, parent row) []row {
 	return rows
 }
 
-// line is a line of the tree, and the row it belongs to. Lines between items belong to none.
-type line struct {
-	row  int
-	text string
-}
+// span is the lines that a row takes, from its first to before its last.
+type span struct{ first, last int }
 
-const between = -1
-
-// layout returns all lines, also those off the screen. A blank line sets items at the top
-// apart, unless both take a single line, as in a plain list.
-func (m Model) layout() []line {
-	var lines []line
-	alone := true // the item before takes a single line
+// spans returns where each row is. A blank line sets items at the top apart, unless both take
+// a single line, as in a plain list.
+func (m Model) spans() []span {
+	out := make([]span, len(m.rows))
+	line, alone := 0, true // alone: the item before takes a single line
 	for i, r := range m.rows {
-		drawn := m.draw(r, i == m.selected)
-		top, single := len(r.path) == 1, len(drawn) == 1
-		if i > 0 && top && (!alone || !single) {
-			lines = append(lines, line{row: between})
+		height := m.lines(r)
+		top := len(r.path) == 1
+		if i > 0 && top && (!alone || height > 1) {
+			line++
 		}
-		alone = top && single
-		for _, text := range drawn {
-			lines = append(lines, line{i, text})
-		}
+		alone = top && height == 1
+		out[i] = span{line, line + height}
+		line += height
 	}
-	return lines
+	return out
 }
 
-// extent returns the lines that the selected item takes, from its first to before its last,
-// and how many there are in all.
-func (m Model) extent() (first, last, total int) {
-	lines := m.layout()
-	for i, l := range lines {
-		if l.row != m.selected {
-			continue
+// lines returns how many lines draw returns.
+func (m Model) lines(r row) int {
+	n := 1 + len(r.node.notes)
+	if m.isOpen(r) {
+		for _, text := range r.node.text {
+			n += len(wrapped(text, m.room(r)))
 		}
-		if last == 0 {
-			first = i
-		}
-		last = i + 1
 	}
-	return first, last, len(lines)
+	return n
+}
+
+// room is the width that text has next to the guide lines.
+func (m Model) room(r row) int { return max(m.width-4-ansi.StringWidth(r.rest), 1) }
+
+// extent returns the lines that the selected item takes, and how many there are in all.
+func (m Model) extent() (selected span, total int) {
+	if len(m.rows) == 0 {
+		return span{}, 0
+	}
+	all := m.spans()
+	return all[m.selected], all[len(all)-1].last
 }
 
 // scroll moves the screen as little as needed to show the selected item in full, or to fill
 // the screen with it if it is taller.
 func (m Model) scroll() Model {
-	first, last, total := m.extent()
-	end := last - m.height
+	at, total := m.extent()
+	end := at.last - m.height
 	m.top = min(m.top, max(total-m.height, 0)) // no blank lines while items are hidden above
-	m.top = min(max(m.top, min(first, end)), max(first, end))
+	m.top = min(max(m.top, min(at.first, end)), max(at.first, end))
 	return m
 }
 
 // View draws the part of the tree that fits.
 func (m Model) View() string {
-	lines := m.layout()
-	lines = lines[min(m.top, len(lines)):]
-	var shown []string
-	for _, l := range lines[:min(m.height, len(lines))] {
-		shown = append(shown, l.text)
+	_, total := m.extent()
+	shown := make([]string, max(min(m.height, total-m.top), 0))
+	for i, at := range m.spans() {
+		if at.last <= m.top || at.first >= m.top+m.height {
+			continue
+		}
+		for j, text := range m.draw(m.rows[i], i == m.selected) {
+			if line := at.first + j - m.top; line >= 0 && line < len(shown) {
+				shown[line] = text
+			}
+		}
 	}
 	return strings.Join(shown, "\n")
 }
@@ -321,7 +328,7 @@ func (m Model) draw(r row, selected bool) []string {
 		return lines
 	}
 	for _, text := range r.node.text {
-		for _, part := range wrapped(text, max(m.width-ansi.StringWidth(rest), 1)) {
+		for _, part := range wrapped(text, m.room(r)) {
 			lines = append(lines, m.cut(rest+dotted(part, lipgloss.NewStyle(), m.styles.Guide)))
 		}
 	}
