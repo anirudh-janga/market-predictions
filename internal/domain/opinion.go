@@ -19,10 +19,13 @@ const (
 	maxAuthor  = 60
 )
 
+// Leans lists what the lean of an opinion can be.
+func Leans() []string { return []string{"bullish", "neutral", "bearish"} }
+
 // NewOpinion returns an opinion. The lean is bearish, neutral or bullish. The author is the
 // program that the agent runs in.
 func NewOpinion(t Ticker, lean, text, author string, made Date) (Opinion, error) {
-	if leans := []string{"bearish", "neutral", "bullish"}; !slices.Contains(leans, lean) {
+	if leans := Leans(); !slices.Contains(leans, lean) {
 		return Opinion{}, fmt.Errorf("the lean of an opinion is one of %s, not %q", strings.Join(leans, ", "), lean)
 	}
 	text, err := prose(text, maxOpinion)

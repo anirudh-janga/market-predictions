@@ -15,7 +15,7 @@ import (
 )
 
 func state() outline.State {
-	growth := 0.03
+	growth, gained := 0.03, 0.6
 	return outline.State{
 		Companies: []app.Company{{Ticker: "EXM", Name: "Example Corp"}, {Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "NEW", Name: "New Corp"}},
 		Analyses: map[string]app.Analysis{"EXM": {
@@ -35,7 +35,7 @@ func state() outline.State {
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 1}, Horizon: "1 month", Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 3}, Horizon: "3 months", Grade: "D", GradeText: "not supported"},
 		}},
-		Review: app.Review{Waiting: 1, Judged: 1, Scores: []app.Score{{Horizon: "1 month", Version: "3", Method: "three-windows", Judged: 9, Score: 0.2, PlainScore: 0.25, Chances: []app.Kept{{Event: "gain", Said: 0.56, Came: 0.44}}}}, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Horizon: "1 month"}, Due: "2025-01-01", Growth: &growth}, {Ticker: "EXM", Due: "2027-01-01"}}},
+		Review: app.Review{Views: []app.View{{Lean: "bullish", Judged: 5, Waiting: 2, Gained: &gained, Growth: &growth}, {Lean: "bearish", NoPrice: 1}}, Waiting: 1, Judged: 1, Scores: []app.Score{{Horizon: "1 month", Version: "3", Method: "three-windows", Judged: 9, Score: 0.2, PlainScore: 0.25, Chances: []app.Kept{{Event: "gain", Said: 0.56, Came: 0.44}}}}, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Horizon: "1 month"}, Due: "2025-01-01", Growth: &growth}, {Ticker: "EXM", Due: "2027-01-01"}}},
 		Status: app.Status{
 			Sources: []app.Source{
 				{Refreshed: app.Refreshed{Dataset: "Shiller", Added: 3}, Tried: "2026-06-30", Updated: "2026-06-30"},
@@ -114,6 +114,7 @@ func TestWhatItemsHold(t *testing.T) {
 		"evidence/garch/3 months":          {"Not run on the held-back data"},
 		"past/EXM/2024-01-01 1 month":      {"made 2024-01-01", "chance of a gain", "Price growth · +3.0%"},
 		"past/scores":                      {"1 month · three-windows · version 3 · 9 judged", "error 20.0 · plain average on the same forecasts 25.0", "gain · said 56% · happened 44%"},
+		"past/views":                       {"bullish · 5 judged · 60% gained · +3.0% on average · 2 waiting", "bearish · 0 judged · 0 waiting · 1 due without a price"},
 		"data/EXM prices":                  {"no answer", "Last updated · 2026-06-18"},
 		"data/Shiller":                     {"Updated · 2026-06-30"},
 		"data/NEW prices":                  {"Not downloaded yet"},

@@ -52,6 +52,26 @@ func TestReviewJudgesOnlyWhatIsDue(t *testing.T) {
 	}
 }
 
+func TestReviewSettlesOpinions(t *testing.T) {
+	t.Parallel()
+	ctx, db, c := context.Background(), openWithResearch(t), newClock()
+	s := ready(t, db, evidence.Report{}, c)
+	if _, err := s.AddOpinion(ctx, "EXM", "bearish", "Debt rises.", "claude-code"); err != nil {
+		t.Fatal(err)
+	}
+	c.now = c.now.AddDate(0, 3, 0)
+	if _, err := s.ImportPrices(ctx, "EXM", strings.NewReader("date,close\n2026-09-30,1\n")); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Review(ctx)
+	if err != nil || len(r.Views) != 3 {
+		t.Fatalf("got %+v, %v; want one row for each lean", r.Views, err)
+	}
+	if v := r.Views[2]; v.Lean != "bearish" || v.Judged != 1 || v.Gained == nil || *v.Gained != 0 || *v.Growth >= 0 {
+		t.Errorf("after a crash: %+v; want one bearish opinion judged, and no gain", v)
+	}
+}
+
 func TestCompareNamesFailures(t *testing.T) {
 	t.Parallel()
 	s := ready(t, openWithResearch(t), evidence.Report{}, newClock())

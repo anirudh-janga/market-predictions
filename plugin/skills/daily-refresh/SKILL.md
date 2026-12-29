@@ -27,6 +27,7 @@ Then, in a few lines:
 - `scores`, if there are any: whether the `chances` came true about as often as said, and whether each
   method beat the plain average. A lower range score is better, and a few
   dozen forecasts of neighbouring days prove nothing;
+- `agent_opinions`, once some are judged: whether prices did better after bullish than after bearish ones;
 - each company's chances of a gain and of a loss for the quarter. Do not call a change from yesterday meaningful: most
   daily changes are noise.
 

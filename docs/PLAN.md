@@ -271,6 +271,7 @@ analysis is what the user starts.
 | 75 | Options prices in the forecasts (dropped, as 74) | The method enters the blend with its starting weight, and its number is saved and scored |
 | 76 | Chances instead of a range | Every outlook shows the chances of a gain, a loss and a move over 10%; the range is saved but not shown; past forecasts show how often each chance came true |
 | 77 | One word for each stock | A stock shows bullish, neutral or bearish: the newest view of an agent, with its date, marked untested; neutral without one or after a quarter; the chances show once it is open |
+| 78 | Record of the agents' views | Every opinion is settled with the price a quarter later; past forecasts compare bullish, neutral and bearish ones |
 
 ## Not planned
 

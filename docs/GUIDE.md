@@ -148,7 +148,8 @@ use these tools alone: there are no commands for them to run.
 what is missing, such as prices, and stores it. It runs the calculations and the forecast,
 reads filings and news, and keeps a written opinion: bearish, neutral or bullish, with reasons.
 The opinion stands beside the forecast and never changes it, because no test shows that agents
-can predict returns. Like forecasts, opinions are never changed or deleted.
+can predict returns. **Past forecasts** shows what prices did in the three months after bullish, neutral
+and bearish opinions. Like forecasts, opinions are never changed or deleted.
 
 **From the interface**, press `g` on a stock. This needs [Claude Code](https://code.claude.com/docs/en/setup),
 installed and signed in, but not the plugin. The agent works in the background for some minutes while

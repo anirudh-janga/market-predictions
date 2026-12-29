@@ -21,27 +21,39 @@ func (s *Store) SaveOpinion(ctx context.Context, o domain.Opinion) (bool, error)
 
 // Opinions returns the opinions on a company, newest first.
 func (s *Store) Opinions(ctx context.Context, t domain.Ticker) ([]domain.Opinion, error) {
-	out, err := s.opinions(ctx, t)
+	out, err := s.opinions(ctx, "SELECT ticker, made, author, lean, text FROM opinion WHERE ticker = ? ORDER BY made DESC, id DESC", t.String())
 	if err != nil {
 		return nil, fmt.Errorf("load opinions on %s: %w", t, err)
 	}
 	return out, nil
 }
 
-func (s *Store) opinions(ctx context.Context, t domain.Ticker) ([]domain.Opinion, error) {
-	rows, err := s.db.QueryContext(ctx,
-		"SELECT made, author, lean, text FROM opinion WHERE ticker = ? ORDER BY made DESC, id DESC", t.String())
+// AllOpinions returns every opinion kept, oldest first.
+func (s *Store) AllOpinions(ctx context.Context) ([]domain.Opinion, error) {
+	out, err := s.opinions(ctx, "SELECT ticker, made, author, lean, text FROM opinion ORDER BY made, id")
+	if err != nil {
+		return nil, fmt.Errorf("load opinions: %w", err)
+	}
+	return out, nil
+}
+
+func (s *Store) opinions(ctx context.Context, query string, args ...any) ([]domain.Opinion, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	var out []domain.Opinion
 	for rows.Next() {
-		var made, author, lean, text string
-		if err := rows.Scan(&made, &author, &lean, &text); err != nil {
+		var ticker, made, author, lean, text string
+		if err := rows.Scan(&ticker, &made, &author, &lean, &text); err != nil {
 			return nil, err
 		}
 		day, err := domain.ParseDate(made)
+		if err != nil {
+			return nil, err
+		}
+		t, err := domain.NewTicker(ticker)
 		if err != nil {
 			return nil, err
 		}
