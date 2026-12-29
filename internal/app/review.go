@@ -154,6 +154,17 @@ type Review struct {
 	NoPrice int      `json:"due_without_price"` // often a company that failed or was bought
 	Scores  []Score  `json:"scores"`
 	Items   []Result `json:"forecasts"`
+	Views   []View   `json:"agent_opinions"`
+}
+
+// View says what prices did in the quarter after the opinions of agents with one lean.
+type View struct {
+	Lean    string   `json:"lean"`
+	Waiting int      `json:"waiting"`
+	Judged  int      `json:"judged"`
+	NoPrice int      `json:"due_without_price"`
+	Gained  *float64 `json:"share_that_gained,omitempty"`
+	Growth  *float64 `json:"average_growth,omitempty"`
 }
 
 // Score says how the judged forecasts made with one method did, beside ranges that follow from
@@ -214,7 +225,7 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 	var tallies verdict.Tallies
 	prices := s.pricesOfDue()
 	for _, f := range forecasts {
-		known, err := prices.of(ctx, f)
+		known, err := prices.of(ctx, f.Ticker(), f.Due())
 		if err != nil {
 			return Review{}, err
 		}
@@ -224,6 +235,32 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 	}
 	for _, t := range tallies.All() {
 		out.Scores = append(out.Scores, score(t))
+	}
+	out.Views, err = s.views(ctx, prices)
+	return out, err
+}
+
+// views settles the opinions of agents.
+func (s forecasts) views(ctx context.Context, prices duePrices) ([]View, error) {
+	opinions, err := s.store.AllOpinions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	record := verdict.NewOpinions()
+	for _, o := range opinions {
+		known, err := prices.of(ctx, o.Ticker(), o.Due())
+		if err != nil {
+			return nil, err
+		}
+		record.Add(o, known, s.clock.today())
+	}
+	var out []View
+	for _, a := range record.ByLean() {
+		one := View{Lean: a.Lean(), Waiting: a.Waiting(), Judged: a.Judged(), NoPrice: a.NoPrice()}
+		if gained, growth, ok := a.Outcome(); ok {
+			one.Gained, one.Growth = &gained, &growth
+		}
+		out = append(out, one)
 	}
 	return out, nil
 }
@@ -238,7 +275,7 @@ func (s forecasts) record(ctx context.Context) (map[domain.Horizon][]volatility.
 	out := map[domain.Horizon][]volatility.Settled{}
 	prices := s.pricesOfDue()
 	for _, f := range made {
-		known, err := prices.of(ctx, f)
+		known, err := prices.of(ctx, f.Ticker(), f.Due())
 		if err != nil {
 			return nil, err
 		}
@@ -261,19 +298,19 @@ func (s forecasts) pricesOfDue() duePrices {
 	return duePrices{s.store, s.clock.today(), map[domain.Ticker][]domain.Quote{}}
 }
 
-// of returns the prices of the share known today, or none while the forecast is not due.
-func (p duePrices) of(ctx context.Context, f domain.Forecast) ([]domain.Quote, error) {
-	if p.today.Before(f.Due()) {
+// of returns the prices of a share known today, or none before the due day.
+func (p duePrices) of(ctx context.Context, t domain.Ticker, due domain.Date) ([]domain.Quote, error) {
+	if p.today.Before(due) {
 		return nil, nil
 	}
-	if known, ok := p.kept[f.Ticker()]; ok {
+	if known, ok := p.kept[t]; ok {
 		return known, nil
 	}
-	known, err := p.store.Quotes(ctx, f.Ticker(), p.today)
+	known, err := p.store.Quotes(ctx, t, p.today)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return nil, err
 	}
-	p.kept[f.Ticker()] = known
+	p.kept[t] = known
 	return known, nil
 }
 
