@@ -16,7 +16,7 @@ const (
 	nothing question = iota
 	whichCompany
 	whichFile
-	whichItem
+	whichItems
 	whichToken
 )
 
@@ -58,9 +58,7 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "1", "2", "3", "4", "5":
 		return m.with(m.tabs.turn(int(key.Code-'1') - m.tabs.current)), nil
 	case "/":
-		return m.ask(whichItem, "Find: ", "value")
-	case "n":
-		return m.find(m.sought), nil
+		return m.startFilter()
 	}
 	if key.String() == "enter" {
 		return m.enter()
@@ -99,7 +97,12 @@ func (m Model) pressBrowsing(key tea.KeyPressMsg) Model {
 		return m.with(m.tabs.with(m.tabs.tree().Move(-10)))
 	case "pgdown":
 		return m.with(m.tabs.with(m.tabs.tree().Move(10)))
-	case "left", "h", "esc":
+	case "esc":
+		if m.tabs.filter() != "" {
+			return m.with(m.tabs.filtered(""))
+		}
+		return m.with(m.tabs.with(m.tabs.tree().Out()))
+	case "left", "h":
 		return m.with(m.tabs.with(m.tabs.tree().Out()))
 	case "right", "l":
 		return m.toggle()
@@ -163,13 +166,14 @@ func (m Model) askForToken() (Model, tea.Cmd) {
 func (m Model) pressAnswering(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
 	case "esc":
+		if m.asking == whichItems {
+			m.tabs = m.tabs.filtered("")
+		}
 		return m.stopAsking(), nil
 	case "enter":
 		return m.answer(strings.TrimSpace(m.input.Value()))
 	}
-	var cmd tea.Cmd
-	m.input, cmd = m.input.Update(key)
-	return m, cmd
+	return m.typed(key)
 }
 
 func (m Model) stopAsking() Model {
@@ -182,10 +186,8 @@ func (m Model) stopAsking() Model {
 func (m Model) answer(text string) (Model, tea.Cmd) {
 	words := strings.Fields(text)
 	switch {
-	case text == "":
+	case text == "", m.asking == whichItems: // which has been applied already
 		return m.stopAsking(), nil
-	case m.asking == whichItem:
-		return m.stopAsking().find(text), nil
 	case m.asking == whichToken:
 		return m.stopAsking().start(task{doing: "Checking the token", job: m.jobs.setToken(text)})
 	case m.asking == whichFile:
@@ -232,12 +234,19 @@ func (m Model) analyseAll() (Model, tea.Cmd) {
 	return m.arrange(), nil
 }
 
-func (m Model) find(text string) Model {
-	path, ok := m.outline.Find(m.tabs.selected(), text)
-	if !ok {
-		m.hint = "Nothing found"
-		return m
+// startFilter lets the user type what the items of this tab must contain.
+func (m Model) startFilter() (Model, tea.Cmd) {
+	m, cmd := m.ask(whichItems, "Filter: ", "part of a name")
+	m.input.SetValue(m.tabs.filter())
+	return m, cmd
+}
+
+// typed passes on what the user types. A filter applies at once.
+func (m Model) typed(msg tea.Msg) (Model, tea.Cmd) {
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(msg)
+	if m.asking == whichItems {
+		m.tabs = m.tabs.filtered(m.input.Value())
 	}
-	m.sought = text
-	return m.with(m.tabs.reveal(path))
+	return m, cmd
 }

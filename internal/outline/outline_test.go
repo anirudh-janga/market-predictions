@@ -201,26 +201,6 @@ func TestCandidate(t *testing.T) {
 	}
 }
 
-func TestFind(t *testing.T) {
-	o := outline.Build(state())
-	first, ok := o.Find(nil, "GARCH")
-	if !ok || !slices.Equal(first, tree.Path{"evidence", "garch"}) {
-		t.Errorf("found %v, %v", first, ok)
-	}
-	here := tree.Path{}
-	for _, want := range []string{"EXM", "BAD", "NEW", "EXM"} { // the last is found from the top again
-		here, ok = o.Find(here, "corp")
-		if !ok || here[len(here)-1] != want {
-			t.Errorf("found %v, want %s", here, want)
-		}
-	}
-	for _, text := range []string{"zebra", " "} {
-		if p, ok := o.Find(nil, text); ok {
-			t.Errorf("%q found %v", text, p)
-		}
-	}
-}
-
 func TestWhatAPathIsAbout(t *testing.T) {
 	s := state()
 	s.Sectors = []app.Sector{{Name: "T", Groups: []app.Group{{Name: "C", Companies: []app.Candidate{{Company: app.Company{Ticker: "EXM"}}, {Company: app.Company{Ticker: "CHP"}}}}}}}

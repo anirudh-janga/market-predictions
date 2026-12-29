@@ -30,6 +30,9 @@ func (m Model) View() tea.View {
 	body := m.tabs.tree().View()
 	if len(m.tabs.selected()) == 1 {
 		body = m.tabs.all[m.tabs.current].empty
+		if m.tabs.filter() != "" {
+			body = "Nothing here matches the filter."
+		}
 	}
 	v := tea.NewView(m.top() + "\n" + block(body, m.width, m.rows()) + "\n" + m.bottom())
 	v.AltScreen = true
@@ -96,8 +99,11 @@ func (m Model) bottom() string {
 	if bars := m.meter.view(m.width, m.styles); bars != "" && len(m.work) > 0 && m.height >= roomy {
 		lines = append(lines, bars)
 	}
-	if m.asking != nothing {
+	switch filter := m.tabs.filter(); {
+	case m.asking != nothing:
 		lines = append(lines, m.input.View())
+	case filter != "":
+		lines = append(lines, ansi.Truncate(m.styles.accent.Render("filter: "+filter)+m.styles.quiet.Render(" · esc clears"), m.width, "…"))
 	}
 	return strings.Join(lines, "\n") + "\n" + m.help()
 }

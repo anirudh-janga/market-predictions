@@ -3,7 +3,6 @@
 package outline
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
@@ -91,38 +90,6 @@ func nodes(items []item) []tree.Node {
 		out = append(out, tree.Branch(i.id, i.title, nodes(i.children)...).With(i.status, i.notes...).Holding(strings.Join(i.detail, "\n")))
 	}
 	return out
-}
-
-// Find returns the next item after a path whose title contains the text, starting again
-// from the top if there is none below.
-func (o Outline) Find(after tree.Path, text string) (tree.Path, bool) {
-	text = strings.ToLower(strings.TrimSpace(text))
-	var all, found []tree.Path
-	walk(nil, o.items, func(p tree.Path, i item) {
-		all = append(all, p)
-		if text != "" && strings.Contains(strings.ToLower(i.title), text) {
-			found = append(found, p)
-		}
-	})
-	if len(found) == 0 {
-		return nil, false
-	}
-	position := func(p tree.Path) int {
-		return slices.IndexFunc(all, func(q tree.Path) bool { return slices.Equal(p, q) })
-	}
-	here := position(after)
-	if i := slices.IndexFunc(found, func(p tree.Path) bool { return position(p) > here }); i >= 0 {
-		return found[i], true
-	}
-	return found[0], true
-}
-
-func walk(parent tree.Path, items []item, visit func(tree.Path, item)) {
-	for _, i := range items {
-		path := append(slices.Clone(parent), i.id)
-		visit(path, i)
-		walk(path, i.children, visit)
-	}
 }
 
 // Stock returns the path to a stock that was added.

@@ -96,6 +96,10 @@ type row struct {
 	path  Path
 	first string // guide lines before its title
 	rest  string // guide lines before what follows the title
+
+	open    bool // what it holds shows
+	matched bool // the filter matches it, or an item that it is in
+	forced  bool // it is open because the filter matches something inside
 }
 
 // Model is the tree and what the user sees of it. The zero value is an empty tree.
@@ -107,7 +111,8 @@ type Model struct {
 	top      int // first line on screen
 	width    int
 	height   int
-	frame    int // of the signs that move
+	filter   string // in lower case; empty shows everything
+	frame    int    // of the signs that move
 	styles   Styles
 }
 
@@ -161,14 +166,32 @@ func (m Model) Toggle() (Model, bool) {
 	if len(m.rows) == 0 || !m.rows[m.selected].node.opens() {
 		return m, false
 	}
-	return m.setOpen(m.Selected(), !m.isOpen(m.rows[m.selected])), true
+	return m.setOpen(m.Selected(), !m.rows[m.selected].open), true
 }
 
 // Open opens the selected item.
 func (m Model) Open() Model { return m.setOpen(m.Selected(), true) }
 
-// Reveal opens the parents of an item and selects it.
+// Filter shows only the items whose title or notes contain a text, with those that they are in
+// and those inside them. It selects the first match, unless the selected item is one. An empty text shows
+// everything again, with the selected item still in sight.
+func (m Model) Filter(text string) Model {
+	selected := m.Selected()
+	m.filter = strings.ToLower(strings.TrimSpace(text))
+	if m.filter == "" {
+		return m.Reveal(selected)
+	}
+	m = m.arrange(selected)
+	if len(m.rows) == 0 || m.rows[m.selected].matched {
+		return m
+	}
+	m.selected = max(slices.IndexFunc(m.rows, func(r row) bool { return r.matched }), 0)
+	return m.scroll()
+}
+
+// Reveal opens the parents of an item and selects it. It ends a filter, which could hide it.
 func (m Model) Reveal(path Path) Model {
+	m.filter = ""
 	for i := 1; i < len(path); i++ {
 		m = m.setOpen(path[:i], true)
 	}
@@ -178,7 +201,7 @@ func (m Model) Reveal(path Path) Model {
 // Out closes the selected item, or selects the parent if there is nothing to close.
 func (m Model) Out() Model {
 	path := m.Selected()
-	if len(path) > 0 && m.isOpen(m.rows[m.selected]) {
+	if len(path) > 0 && m.rows[m.selected].open && !m.rows[m.selected].forced {
 		return m.setOpen(path, false)
 	}
 	if len(path) < 2 {
@@ -186,9 +209,6 @@ func (m Model) Out() Model {
 	}
 	return m.arrange(path[:len(path)-1])
 }
-
-// isOpen reports whether what a row holds shows. An item can lose that while open.
-func (m Model) isOpen(r row) bool { return r.node.opens() && m.open[r.path.key()] }
 
 // setOpen copies the set, because earlier values of the model share it.
 func (m Model) setOpen(path Path, open bool) Model {
@@ -220,9 +240,18 @@ func (m Model) arrange(selected Path) Model {
 	return m.scroll()
 }
 
+// visible adds the rows of nodes that belong to a parent, and of all that shows below them.
 func (m Model) visible(rows []row, nodes []Node, parent row) []row {
+	if m.filter != "" && !parent.matched {
+		nodes = slices.DeleteFunc(slices.Clone(nodes), func(n Node) bool { return !n.matches(m.filter) && !holds(n, m.filter) })
+	}
 	for i, n := range nodes {
 		r := row{node: n, path: append(slices.Clone(parent.path), n.id)}
+		if m.filter != "" {
+			r.matched = parent.matched || n.matches(m.filter)
+			r.forced = holds(n, m.filter)
+		}
+		r.open = n.opens() && (r.forced || m.open[r.path.key()])
 		switch {
 		case len(parent.path) == 0: // the top has no guide lines
 		case i == len(nodes)-1:
@@ -231,11 +260,22 @@ func (m Model) visible(rows []row, nodes []Node, parent row) []row {
 			r.first, r.rest = parent.rest+"├─ ", parent.rest+"│  "
 		}
 		rows = append(rows, r)
-		if m.open[r.path.key()] {
+		if r.open {
 			rows = m.visible(rows, n.children, r)
 		}
 	}
 	return rows
+}
+
+// matches reports whether the title or a note contains a text in lower case.
+func (n Node) matches(text string) bool {
+	has := func(line string) bool { return strings.Contains(strings.ToLower(line), text) }
+	return has(n.title) || slices.ContainsFunc(n.notes, has)
+}
+
+// holds reports whether something inside an item matches.
+func holds(n Node, text string) bool {
+	return slices.ContainsFunc(n.children, func(c Node) bool { return c.matches(text) || holds(c, text) })
 }
 
 // span is the lines that a row takes, from its first to before its last.
@@ -262,7 +302,7 @@ func (m Model) spans() []span {
 // lines returns how many lines draw returns.
 func (m Model) lines(r row) int {
 	n := 1 + len(r.node.notes)
-	if m.isOpen(r) {
+	if r.open {
 		for _, text := range r.node.text {
 			n += len(wrapped(text, m.room(r)))
 		}
@@ -324,7 +364,7 @@ func (m Model) draw(r row, selected bool) []string {
 		}
 		lines = append(lines, m.cut(rest+dotted(note, style, m.styles.Guide)))
 	}
-	if !m.isOpen(r) {
+	if !r.open {
 		return lines
 	}
 	for _, text := range r.node.text {
@@ -338,7 +378,7 @@ func (m Model) draw(r row, selected bool) []string {
 // marker says whether an item opens. The status of an item that does not takes its place.
 func (m Model) marker(r row) string {
 	switch {
-	case m.isOpen(r):
+	case r.open:
 		return m.styles.Guide.Render("▾")
 	case r.node.opens():
 		return m.styles.Guide.Render("▸")

@@ -222,3 +222,33 @@ func TestStylesColourWithoutChangingTheText(t *testing.T) {
 		t.Errorf("styled text is %q, want %q", got, want)
 	}
 }
+
+func TestFilter(t *testing.T) {
+	for text, want := range map[string][]string{
+		"LIME":  {"  ▾ Fruit", "  └─ ▾ ◐ Citrus", "       sour · yellow or green", "▌    └─ • Lime"},
+		"sour":  {"  ▾ Fruit", "▌ └─ ▸ ◐ Citrus", "▌      sour · yellow or green"},
+		"two":   {"▌ ✗ Salt", "▌   one", "▌   two"},
+		"zebra": {""},
+	} {
+		if got := lines(build().Filter(text)); !slices.Equal(got, want) {
+			t.Errorf("%q shows\n%s\nwant\n%s", text, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+	m := build().Filter("sour").Open() // all of what matches can be opened
+	if got := len(lines(m)); got != 5 {
+		t.Errorf("an open match shows %d lines, want 5", got)
+	}
+	if got := m.Filter("").Selected(); !slices.Equal(got, tree.Path{"fruit", "citrus"}) {
+		t.Errorf("without the filter %v is selected", got)
+	}
+	m = build().Filter("lime").Out()
+	if got := m.Selected(); !slices.Equal(got, tree.Path{"fruit", "citrus"}) {
+		t.Errorf("Out selected %v", got)
+	}
+	if got := m.Out().Selected(); !slices.Equal(got, tree.Path{"fruit"}) { // what the filter opens stays open
+		t.Errorf("Out selected %v", got)
+	}
+	if got := lines(build().Filter("zebra").Reveal(tree.Path{"salt"})); len(got) != 5 {
+		t.Errorf("a revealed item is hidden: %q", got)
+	}
+}

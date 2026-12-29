@@ -152,7 +152,7 @@ You do everything in the interface. There are no other commands to type.
 | `t` | Enter the token for prices |
 | `i` | Import a file of prices for the selected stock |
 | `x` | Remove the selected stock; its past forecasts are kept |
-| `/` | Find |
+| `/` | Show only what contains what you type; esc ends it |
 | `?` | List all keys |
 | `q` | Quit |
 
