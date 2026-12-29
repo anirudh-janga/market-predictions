@@ -89,7 +89,7 @@ func walk(t *testing.T, h model.History, m model.Model) backtest.Track {
 
 func skill(t *testing.T, track backtest.Track) backtest.Skill {
 	t.Helper()
-	s, err := track.Skill(domain.OneYear, 1)
+	s, err := track.Skill(domain.OneQuarter, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

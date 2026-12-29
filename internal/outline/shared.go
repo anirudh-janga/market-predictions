@@ -65,7 +65,7 @@ func finding(f app.Finding) item {
 		before = fmt.Sprintf("To 2006 · R² %s · corrected p %.3f", present.Percent(d.RSquared), d.HolmPValue)
 	}
 	return item{
-		id: fmt.Sprint(f.Years), title: fmt.Sprintf("%s · %s · %s", years(f.Years), f.Grade, f.GradeText), status: gradeStatus(f.Grade),
+		id: f.Horizon, title: fmt.Sprintf("%s · %s · %s", f.Horizon, f.Grade, f.GradeText), status: gradeStatus(f.Grade),
 		detail: slices.Concat(
 			[]string{before},
 			since,
@@ -90,9 +90,9 @@ func (s State) past() item {
 			out.children = append(out.children, item{id: f.Ticker, title: f.Ticker})
 		}
 		one := forecast(f, r.Note)
-		// Forecasts of the same day and years differ only in the version of the models, whose
+		// Forecasts of the same day and horizon differ only in the version of the models, whose
 		// newest comes last. Another day's forecast must not change this one's id.
-		one.id = fmt.Sprintf("%s %d", f.Made, f.Outlook.Years)
+		one.id = f.Made + " " + f.Outlook.Horizon
 		for slices.ContainsFunc(out.children[i].children, func(i item) bool { return i.id == one.id }) {
 			one.id += "+"
 		}
@@ -103,12 +103,12 @@ func (s State) past() item {
 
 func forecast(f app.Result, note string) item {
 	out := item{
-		title: fmt.Sprintf("%s · due %s", years(f.Outlook.Years), f.Due), status: tree.Empty, notes: []string{"made " + f.Made + " · " + f.Status},
-		detail: []string{"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High) + " a year"},
+		title: fmt.Sprintf("%s · due %s", f.Outlook.Horizon, f.Due), status: tree.Empty, notes: []string{"made " + f.Made + " · " + f.Status},
+		detail: []string{"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High)},
 	}
 	if f.Growth != nil && f.Inside != nil {
 		out.status = map[bool]tree.Status{true: tree.Ready, false: tree.Failed}[*f.Inside]
-		out.detail = append(out.detail, "Price growth · "+present.Percent(*f.Growth)+" a year", "", note)
+		out.detail = append(out.detail, "Price growth · "+present.Percent(*f.Growth), "", note)
 	}
 	return out
 }

@@ -2,15 +2,17 @@
 package verdict
 
 import (
-	"math"
 	"sort"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
 
-// settleDays is how many days before the due day the price that settles a forecast may
-// be, and how long after it to wait for prices to arrive before giving up.
-const settleDays = 31
+const (
+	// staleDays is how old a price may be to stand for a day: enough for a long weekend.
+	staleDays = 7
+	// waitDays is how long after the due day prices may still arrive.
+	waitDays = 31
+)
 
 // State is how far the settling of a forecast has come.
 type State int
@@ -32,7 +34,7 @@ type Verdict struct {
 // State returns how far the settling has come.
 func (v Verdict) State() State { return v.state }
 
-// Growth returns the yearly growth of the price, if the forecast was judged.
+// Growth returns the growth of the price over the whole horizon, if the forecast was judged.
 func (v Verdict) Growth() (float64, bool) { return v.growth, v.state == Judged }
 
 // Inside reports whether the growth was within the range forecast.
@@ -47,7 +49,7 @@ func On(f domain.Forecast, prices []domain.Quote, today domain.Date) Verdict {
 		return Verdict{}
 	}
 	complete := len(prices) > 0 && !prices[len(prices)-1].Day().Before(f.Due())
-	if !complete && today.DaysSince(f.Due()) <= settleDays {
+	if !complete && today.DaysSince(f.Due()) <= waitDays {
 		return Verdict{}
 	}
 	first, okFirst := priceOn(prices, f.Quote().Day())
@@ -55,14 +57,14 @@ func On(f domain.Forecast, prices []domain.Quote, today domain.Date) Verdict {
 	if !okFirst || !okLast {
 		return Verdict{state: NoPrice}
 	}
-	growth := math.Pow(last/first, 1/float64(f.Horizon().Years())) - 1
-	return Verdict{Judged, growth, f.Range().Contains(growth)}
+	growth, h, forecast := last/first-1, f.Horizon(), f.Range() // the range is in yearly returns
+	return Verdict{Judged, growth, h.Total(forecast.Low()) <= growth && growth <= h.Total(forecast.High())}
 }
 
-// priceOn returns the last price up to a day, if there is one from the month before it.
+// priceOn returns the last price up to a day, if there is one from the week before it.
 func priceOn(prices []domain.Quote, day domain.Date) (float64, bool) {
 	n := sort.Search(len(prices), func(i int) bool { return prices[i].Day().After(day) })
-	if n == 0 || day.DaysSince(prices[n-1].Day()) > settleDays {
+	if n == 0 || day.DaysSince(prices[n-1].Day()) > staleDays {
 		return 0, false
 	}
 	return prices[n-1].Price().USD(), true

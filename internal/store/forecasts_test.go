@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func forecast(t *testing.T, middle float64) domain.Forecast {
 		t.Fatal(err)
 	}
 	q := quote(t, "2026-01-30", 100)
-	f, err := domain.NewForecast(ticker, q.Day().AddDays(1), q, domain.OneYear, "1", middle, interval, probability(0.6), probability(0.4))
+	f, err := domain.NewForecast(ticker, q.Day().AddDays(1), q, domain.OneQuarter, "1", middle, interval, probability(0.6), probability(0.4))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestForecastsAreFinal(t *testing.T) {
 			t.Errorf("%s was allowed", statement)
 		}
 	}
-	if _, err := db.ExecContext(ctx, `REPLACE INTO forecast SELECT id, ticker, made, years, version,
+	if _, err := db.ExecContext(ctx, `REPLACE INTO forecast SELECT id, ticker, made, months, version,
 		priced, usd, 0.2, low, high, level, gains, beats FROM forecast`); err != nil {
 		t.Error(err)
 	}
@@ -135,5 +136,54 @@ func TestCalculations(t *testing.T) {
 	}
 	if _, err := s.Calculation(ctx, "k9"); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("an unknown key gave %v", err)
+	}
+}
+
+// A file from before horizons were counted in months keeps its forecasts, still final.
+func TestForecastsOfYearsSurviveTheUpdate(t *testing.T) {
+	ctx, path := context.Background(), filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := filepath.Glob("migrations/000[1-7]_*.sql")
+	if err != nil || len(old) != 7 {
+		t.Fatalf("got %v, %v", old, err)
+	}
+	statements := []string{}
+	for _, name := range old {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		statements = append(statements, string(text))
+	}
+	statements = append(statements, "PRAGMA user_version = 7",
+		"INSERT INTO forecast VALUES (4, 'EXM', '2026-01-31', 5, '1', '2026-01-30', 100, 0.1, -0.2, 0.3, 0.8, 0.6, 0.4)")
+	for _, s := range statements {
+		if _, err := db.ExecContext(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Forecasts(ctx)
+	if err != nil || len(got) != 1 || got[0].Horizon().String() != "5 years" || got[0].Return() != 0.1 {
+		t.Errorf("got %+v, %v; want the forecast over five years", got, err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if db, err = sql.Open("sqlite", path); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.ExecContext(ctx, "DELETE FROM forecast"); err == nil {
+		t.Error("a forecast could be deleted after the update")
 	}
 }

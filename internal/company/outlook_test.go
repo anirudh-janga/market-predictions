@@ -83,7 +83,7 @@ func simulate(t *testing.T, r company.Risk, h domain.Horizon) {
 	}
 	const trials = 200_000
 	rng := rand.New(rand.NewPCG(2, 2))
-	years := float64(h.Years())
+	years := h.Years()
 	middle := math.Log1p(o.Return())
 	var gains, beats, inside, growth, marketGrowth float64
 	for range trials {
@@ -115,12 +115,12 @@ func count(b bool) float64 {
 }
 
 func TestOnlySupportedViewsMoveTheForecast(t *testing.T) {
-	r, m := risky(t, 1, 0.3), market(t, domain.OneYear)
+	r, m := risky(t, 1, 0.3), market(t, domain.OneQuarter)
 	ranks, _ := ordinary().mustLook(t).Ranks()
 	views := func(g evidence.Grade) []company.View {
 		var out []company.View
 		for _, rank := range ranks {
-			out = append(out, company.NewView(rank, 0.05, g, domain.OneYear))
+			out = append(out, company.NewView(rank, 0.05, g))
 		}
 		return out
 	}
@@ -137,7 +137,7 @@ func TestOnlySupportedViewsMoveTheForecast(t *testing.T) {
 	}
 	near(t, "lean of all views", failed.SuggestedLean(), (-1.0/9-7.0/9+1-7.0/9)/4)
 	near(t, "lean of supported views", proven.SupportedLean(), proven.SuggestedLean())
-	// Three full premiums and half of momentum's, averaged over four views.
-	effect := 0.05 * (-1.0/9 - 7.0/9 + 1 - 7.0/18) / 4
+	// Four full premiums, averaged.
+	effect := 0.05 * (-1.0/9 - 7.0/9 + 1 - 7.0/9) / 4
 	near(t, "effect of proven views", math.Log((1+proven.Return())/(1+plain.Return())), effect)
 }

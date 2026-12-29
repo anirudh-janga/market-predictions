@@ -1,6 +1,6 @@
 ---
 name: analyse-company
-description: Analyse one US-listed company over one, three and five years with marketpred, covering forecast range, reasons for and against, fair value and risk. Use when the user asks how a stock or company may do in the long term, or whether it looks cheap or expensive.
+description: Analyse one US-listed company over the next month and quarter with marketpred, covering forecast range, reasons for and against, fair value and risk. Use when the user asks how a stock or company may do in the coming weeks or months, or whether it looks cheap or expensive.
 ---
 
 # Analyse a company
@@ -15,7 +15,7 @@ description: Analyse one US-listed company over one, three and five years with m
 2. Call `run_calculations` with the ticker: average return, volatility and a simulation. Read
    each result's `evidence`. If Python is missing, say so and go on.
 3. Call `list_notes`. Then look at the company's latest annual and quarterly report and at
-   recent news. Keep two to five findings that matter over years with `add_note`, each with the
+   recent news. Keep two to five findings that matter over the next quarter with `add_note`, each with the
    web address you read it at. Write what the source says, not your opinion. Skip what is
    already noted. If you cannot open web pages, say so; never note something from memory.
 

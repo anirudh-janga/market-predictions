@@ -29,19 +29,30 @@ const (
 	earningsLag = 6
 )
 
-// Market asks what real return US stocks earn after inflation and dividends, from 1871.
+// Market asks what US stocks return, dividends included and before inflation, from 1926.
 func Market(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
-	lib, first, last, err := load(ctx, src, series.StockPrice, series.Dividend, series.Earnings, series.CPI)
+	names := append(MarketSeries(), series.StockPrice, series.Earnings, series.CPI)
+	lib, first, last, err := load(ctx, src, names...)
 	if err != nil {
 		return Study{}, fmt.Errorf("market study: %w", err)
 	}
-	return Study{
-		first: first, last: last, horizon: h, library: lib,
-		skip:     1, // prices are monthly averages, so the next month still holds old news
-		lag:      earningsLag,
-		cases:    marketCases,
-		outcomes: realReturn,
-	}, nil
+	return Study{first: first, last: last, horizon: h, library: lib, cases: marketCases, outcomes: marketGrowth}, nil
+}
+
+// PastMarket returns the average annual log return of US stocks over every period of a
+// length that had ended by the last month, oldest first.
+func PastMarket(ctx context.Context, src Source, h domain.Horizon, last domain.Month) ([]float64, error) {
+	lib, first, _, err := load(ctx, src, MarketSeries()...)
+	if err != nil {
+		return nil, fmt.Errorf("past market returns: %w", err)
+	}
+	var out []float64
+	for from := first.Add(-1); from.Add(h.Months()).Sub(last) <= 0; from = from.Add(1) {
+		if growth, ok := marketGrowth(lib.AsOf(last.End()), from, h.Months()); ok {
+			out = append(out, growth...)
+		}
+	}
+	return out, nil
 }
 
 func marketCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
@@ -90,19 +101,8 @@ func logChanges(levels []float64) []float64 {
 	return out
 }
 
-// realReturn returns the average annual log return with dividends reinvested, after
-// inflation, over the months that follow from.
-func realReturn(r timeline.Reader, from domain.Month, months int) ([]float64, bool) {
-	end := from.Add(months)
-	prices, okPrices := r.Window(series.StockPrice, end, months+1)
-	dividends, okDividends := r.Window(series.Dividend, end, months)
-	cpi, okCPI := r.Window(series.CPI, end, months+1)
-	if !okPrices || !okDividends || !okCPI {
-		return nil, false
-	}
-	sum := -math.Log(cpi[months] / cpi[0])
-	for i, d := range dividends {
-		sum += math.Log((prices[i+1] + d/12) / prices[i]) // dividends are annual rates
-	}
-	return []float64{sum * 12 / float64(months)}, true
+// marketGrowth returns the average annual log return over the months that follow from.
+func marketGrowth(r timeline.Reader, from domain.Month, months int) ([]float64, bool) {
+	returns, ok := MarketReturns(r, from.Add(months), months)
+	return []float64{logGrowth(returns) * 12 / float64(months)}, ok
 }

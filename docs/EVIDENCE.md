@@ -1,17 +1,70 @@
 # What the evidence shows
 
-**No model here has been shown to predict long-term returns or risk.** Sixteen models were
-tested at one, three and five years. All 48 tests end in grade D, "not supported".
-
-This includes every idea from chaos theory and game theory.
+**No model here has been shown to predict returns up to a quarter ahead.** Thirteen models were
+tested at one month and at one quarter on 2026-12-29. All 26 tests end in grade D, "not
+supported". Until that day the program forecast one to five years ahead; those
+[48 tests](#one-to-five-years) failed as well.
 
 The rules were written down before any result was seen, in
-[PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The
-holdout is every forecast made from 2007 on whose outcome is known. It was run once, on
-2026-12-22. A volatility model was registered and tested a day later. The data ends in 2026-10, except for the six market models: Shiller's file ends in
-2023-09.
+[PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The held-back
+data since 2007 is only for models that pass development. None did, so it was not used, and stays
+unspent for these horizons.
 
-## What happened
+## One month and one quarter
+
+- **Momentum** came closest, and removed 3.8% of the squared error at a quarter. Alone, that would be
+  unlikely to be luck. Among twelve tests of its study it is not enough (corrected p = 0.079). It
+  also lost to the market after costs since 2007.
+- **Value** and **investment** pointed the expected way, too weakly.
+- **Market timing** by valuation, by calm and wild periods, or by similar past moments did not beat
+  the plain average. Neither did any mix of them.
+- **Entropy, long memory and GARCH**, the risk models tested before, were not tested again. Their
+  outcome does not exist for one month.
+
+R² is how much of the baseline's squared error the model removed, so above zero is better than the
+baseline. The corrected p-value allows for the number of tests in a study; below 0.05 passes.
+
+| Model | Months | Development R² | p | Corrected p | Grade |
+|---|---|---|---|---|---|
+| cape | 1 | +0.8% | 0.144 | 1.000 | D |
+| regime | 1 | -0.7% | 0.870 | 1.000 | D |
+| neighbours | 1 | -4.0% | 0.986 | 1.000 | D |
+| equal-weight | 1 | +0.1% | 0.426 | 1.000 | D |
+| hedge | 1 | +0.1% | 0.411 | 1.000 | D |
+| minimax-regret | 1 | +0.0% | 0.482 | 1.000 | D |
+| cape | 3 | +3.3% | 0.079 | 0.953 | D |
+| regime | 3 | -2.2% | 0.881 | 1.000 | D |
+| neighbours | 3 | -11.7% | 0.993 | 1.000 | D |
+| equal-weight | 3 | +0.1% | 0.483 | 1.000 | D |
+| hedge | 3 | +0.2% | 0.420 | 1.000 | D |
+| minimax-regret | 3 | -0.4% | 0.595 | 1.000 | D |
+| value | 1 | +0.3% | 0.021 | 0.212 | D |
+| value | 3 | +0.8% | 0.023 | 0.212 | D |
+| profitability | 1 | +0.1% | 0.275 | 1.000 | D |
+| profitability | 3 | +0.4% | 0.253 | 1.000 | D |
+| investment | 1 | +0.4% | 0.078 | 0.626 | D |
+| investment | 3 | +1.0% | 0.082 | 0.626 | D |
+| momentum | 1 | +1.3% | 0.009 | 0.095 | D |
+| momentum | 3 | +3.8% | 0.007 | 0.079 | D |
+| low-volatility | 1 | -0.0% | 0.555 | 1.000 | D |
+| low-volatility | 3 | -0.1% | 0.545 | 1.000 | D |
+| low-beta | 1 | -0.1% | 0.910 | 1.000 | D |
+| low-beta | 3 | -0.2% | 0.899 | 1.000 | D |
+| crowding | 1 | +0.0% | 0.462 | 0.702 | D |
+| crowding | 3 | +0.2% | 0.351 | 0.702 | D |
+
+A forecast for a company is therefore the average past return of the market, with a wide range
+around it. The program still shows what each model says, with its grade beside it.
+
+## One to five years
+
+Sixteen models were tested at one, three and five years. All 48 tests end in grade D. The
+held-back data is every forecast made from 2007 on whose outcome is known. It was run once, on
+2026-12-22. A volatility model was registered and tested a day later. The data ends in 2026-10,
+except for the six market models: Shiller's file ends in 2023-09. The figures as saved are in
+[evidence](evidence/).
+
+### What happened
 
 - **Momentum** was the only model to pass development, at all three horizons. After 2006 it
   had no edge, and lost 3.0% a year to the market after assumed costs.
@@ -31,13 +84,7 @@ holdout is every forecast made from 2007 on whose outcome is known. It was run o
   skill that the four did not have. Crowding pointed the expected way in the holdout but was
   too weak to tell from luck.
 
-## What the program does with this
-
-A model graded D has no weight. A forecast for a company is therefore the long-run return
-of the market, with a wide range around it. The program still shows what each model says, with
-its grade beside it.
-
-## All results
+### All results
 
 R² is how much of the baseline's squared error the model removed, so above zero is better
 than the baseline. Development p-values are corrected for the number of tests in a study.
@@ -112,7 +159,7 @@ costs. In the US the long side of value, investment and momentum lost to the mar
 Profitability earned 1.3% a year more than the market, but its deflated Sharpe of 0.51 is far below
 the 0.90 required.
 
-## Limits
+### Limits
 
 - The holdout has 15 to 18 separate one-year outcomes, depending on the study, and only two
   of five years. A real but
@@ -128,7 +175,8 @@ the 0.90 required.
 
     go run ./cmd/study refresh
     go run ./cmd/study -results /tmp/results.json develop
-    go run ./cmd/study -results /tmp/volatility.json volatility
+
+The code of the three risk models and their results were last together in commit f11f50a.
 
 Data: [Kenneth R. French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
 and [Robert J. Shiller](http://www.econ.yale.edu/~shiller/data.htm). It is downloaded, not

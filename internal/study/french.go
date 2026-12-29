@@ -3,27 +3,20 @@ package study
 import (
 	"context"
 	"fmt"
-	"math"
 
-	"github.com/anirudh-janga/market-predictions/internal/chaos"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/game"
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
-	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 // Features of the studies on Ken French data.
 const (
-	Score           model.Feature = "score"             // from -1 to +1, the end expected to win
-	ShareGain       model.Feature = "share-gain"        // replicator share above an equal share
-	LogVolatility36 model.Feature = "log-volatility-36" // of monthly market returns
-	Entropy         model.Feature = "permutation-entropy"
-	Hurst           model.Feature = "dfa-exponent"
+	Score     model.Feature = "score"      // from -1 to +1, the end expected to win
+	ShareGain model.Feature = "share-gain" // replicator share above an equal share
 
-	ExpectedVolatility model.Feature = "expected-log-volatility" // from a model of changing volatility
 )
 
 // MarketSeries names the series that MarketReturns reads.
@@ -144,48 +137,4 @@ func totalGrowth(r timeline.Reader, names []timeline.Name, last domain.Month, mo
 		out[i] = logGrowth(returns)
 	}
 	return out, true
-}
-
-// Risk asks how volatile the US market will be, on a log scale.
-func Risk(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
-	lib, first, last, err := load(ctx, src, MarketSeries()...)
-	if err != nil {
-		return Study{}, fmt.Errorf("risk study: %w", err)
-	}
-	return Study{
-		first: first, last: last, horizon: h, library: lib,
-		cases: riskCases,
-		outcomes: func(r timeline.Reader, from domain.Month, months int) ([]float64, bool) {
-			returns, ok := MarketReturns(r, from.Add(months), months)
-			return []float64{math.Log(stats.StdDev(returns))}, ok
-		},
-	}, nil
-}
-
-// riskMemory is how many months of returns a forecast of risk needs.
-const riskMemory = 120
-
-func riskCases(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
-	returns, ok := MarketReturns(r, t, riskMemory)
-	if !ok {
-		return nil, false, nil
-	}
-	entropy, err := chaos.PermutationEntropy(returns, 4)
-	if err != nil {
-		return nil, false, err
-	}
-	sizes := make([]float64, riskMemory)
-	for i, x := range returns {
-		sizes[i] = math.Abs(x)
-	}
-	hurst, err := chaos.DFAExponent(sizes, []int{8, 10, 12, 15, 20, 24, 30})
-	if err != nil {
-		return nil, false, err
-	}
-	c, err := model.NewCase("us-market", map[model.Feature]float64{
-		LogVolatility36: math.Log(stats.StdDev(returns[riskMemory-36:])),
-		Entropy:         entropy,
-		Hurst:           hurst,
-	})
-	return []model.Case{c}, true, err
 }

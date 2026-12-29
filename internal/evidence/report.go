@@ -16,16 +16,13 @@ type Report struct {
 	DataThrough string     `json:"data_through"` // last month of the US data
 	Findings    []Finding  `json:"findings"`
 	Nonlinear   *Nonlinear `json:"nonlinear_structure,omitempty"` // nil until tested
-
-	// FailedFits counts the months in which the volatility model did not fit.
-	FailedFits int `json:"failed_volatility_fits"`
 }
 
 // Finding is the evidence for one model at one horizon.
 type Finding struct {
 	Study       string       `json:"study"`
 	Model       string       `json:"model"`
-	Years       int          `json:"horizon_years"`
+	Months      int          `json:"horizon_months"`
 	Development Development  `json:"development"`
 	Holdout     *Holdout     `json:"holdout,omitempty"`
 	Replication *Replication `json:"replication,omitempty"`
@@ -94,7 +91,7 @@ func (r Report) HoldoutRun() bool {
 // Find returns the finding for a model at a horizon.
 func (r Report) Find(model string, h domain.Horizon) (Finding, bool) {
 	for _, f := range r.Findings {
-		if f.Model == model && f.Years == h.Years() {
+		if f.Model == model && f.Months == h.Months() {
 			return f, true
 		}
 	}

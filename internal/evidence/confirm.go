@@ -62,9 +62,12 @@ func (t trial) confirm(ctx context.Context, src study.Source, h domain.Horizon, 
 		return err
 	}
 	for _, track := range tracks {
-		i := slices.IndexFunc(findings, func(f Finding) bool { return f.Model == track.Name() && f.Years == h.Years() })
+		i := slices.IndexFunc(findings, func(f Finding) bool { return f.Model == track.Name() && f.Months == h.Months() })
 		if i < 0 {
 			return fmt.Errorf("%s has no development result", track.Name())
+		}
+		if !findings[i].promising() {
+			continue // the holdout is spent only on what passed
 		}
 		if findings[i].Holdout, err = holdout(track, h, findings[i].Development); err != nil {
 			return err

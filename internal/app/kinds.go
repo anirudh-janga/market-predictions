@@ -36,7 +36,7 @@ func expectedVolatility(ctx context.Context, c Calculator, s sample) ([]Line, ma
 	}
 	var lines []Line
 	for i, h := range domain.Horizons() {
-		lines = append(lines, Line{years(h.Years()), percent(got.Expected[i]*math.Sqrt(12)) + " a year"})
+		lines = append(lines, Line{h.String(), percent(got.Expected[i]*math.Sqrt(12)) + " a year"})
 	}
 	if got.Fitted {
 		lines = append(lines, Line{"Shocks", fmt.Sprintf("%.0f%% of a jump in volatility is left after a month", 100*got.Persistence)})
@@ -49,17 +49,15 @@ func expectedVolatility(ctx context.Context, c Calculator, s sample) ([]Line, ma
 func simulatedPaths(ctx context.Context, c Calculator, s sample) ([]Line, map[string]any, error) {
 	const paths, seed = 10_000, 1
 	got, err := c.Simulation(ctx, compute.SimulationInput{
-		Returns: s.Returns, Growth: s.Growth, Months: domain.FiveYears.Months(), Paths: paths, Seed: seed,
+		Returns: s.Returns, Growth: s.Growth, Months: domain.OneQuarter.Months(), Paths: paths, Seed: seed,
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	var lines []Line
 	for _, b := range got.Bands {
-		if b.Months == 12 || b.Months == 36 || b.Months == 60 {
-			lines = append(lines, Line{years(b.Months / 12), fmt.Sprintf("$100 becomes $%.0f; half of paths $%.0f to $%.0f, nine in ten $%.0f to $%.0f",
-				100*b.Middle, 100*b.Lower, 100*b.Upper, 100*b.Low, 100*b.High)})
-		}
+		lines = append(lines, Line{domain.OneQuarter.String(), fmt.Sprintf("$100 becomes $%.0f; half of paths $%.0f to $%.0f, nine in ten $%.0f to $%.0f",
+			100*b.Middle, 100*b.Lower, 100*b.Upper, 100*b.Low, 100*b.High)})
 	}
 	lines = append(lines,
 		Line{"Loss", percent(got.Loss) + " of paths end below the start"},
@@ -76,13 +74,6 @@ func chance(p float64) string {
 		return "< 0.001"
 	}
 	return fmt.Sprintf("= %.3f", p)
-}
-
-func years(n int) string {
-	if n == 1 {
-		return "1 year"
-	}
-	return fmt.Sprintf("%d years", n)
 }
 
 // withFigures adds every field of the result under the name it has in JSON.

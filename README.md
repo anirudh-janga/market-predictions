@@ -5,13 +5,13 @@
 > model, including the models that failed, is shown next to every number.
 
 A terminal app, with an MCP server for AI agents, that asks one question about a listed
-company: *is it likely to be worth more over the next one, three and five years, and
+company: *is it likely to be worth more over the next month and quarter, and
 how much should anyone believe that answer?*
 
-It does not day trade, time the market in the short term, or cover options.
+It does not day trade or cover options.
 
-**What we found:** none of the sixteen models tested here, including those from chaos theory
-and game theory, could be shown to predict long-term returns or risk. See
+**What we found:** none of the models tested here, including those from chaos theory
+and game theory, could be shown to predict returns, neither up to a quarter ahead nor over years. See
 [the evidence](docs/EVIDENCE.md).
 
 ## Start
@@ -64,7 +64,7 @@ Agents do everything through these tools. The plugin starts their server, `marke
 | `refresh_data` | Download new research data, and accounts and prices of every followed company |
 | `import_prices` | Store daily closing prices from CSV text |
 | `import_prices_file` | Store daily closing prices from a CSV file on this computer |
-| `analyse_company` | Forecast a followed company over one, three and five years |
+| `analyse_company` | Forecast a followed company over one month and one quarter |
 | `compare_companies` | Analyse several followed companies, or all of them, side by side |
 | `show_evidence` | Show how every model did when tested on history, failures included |
 | `review_forecasts` | Compare past forecasts with what happened since |

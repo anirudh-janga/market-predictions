@@ -12,11 +12,11 @@ import (
 // strong returns a finding that meets every registered rule.
 func strong() evidence.Finding {
 	return evidence.Finding{
-		Model: "value", Years: 1,
+		Model: "value", Months: 1,
 		Development: evidence.Development{RSquared: 0.02, HolmPValue: 0.01},
 		Holdout:     &evidence.Holdout{Blocks: 18, RSquared: 0.01, PValue: 0.05, Coverage: 0.8},
 		Replication: &evidence.Replication{PValue: 0.01},
-		Economics:   &evidence.Economics{DeflatedSharpe: 0.95},
+		Economics:   &evidence.Economics{AnnualExcess: 0.01, DeflatedSharpe: 0.95},
 	}
 }
 
@@ -26,14 +26,9 @@ func TestGradesFollowTheRegisteredRules(t *testing.T) {
 		spoil func(*evidence.Finding)
 		want  evidence.Grade
 	}{
-		{"everything met", func(*evidence.Finding) {}, evidence.Strong},
-		{"no replication abroad", func(f *evidence.Finding) { f.Replication.PValue = 0.05 }, evidence.Moderate},
-		{"replication impossible", func(f *evidence.Finding) { f.Replication = nil }, evidence.Moderate},
-		{"costs eat the return", func(f *evidence.Finding) { f.Economics.DeflatedSharpe = 0.89 }, evidence.Moderate},
-		{"holdout not significant", func(f *evidence.Finding) { f.Holdout.PValue = 0.10 }, evidence.Weak},
-		{"intervals too narrow", func(f *evidence.Finding) { f.Holdout.Coverage = 0.64 }, evidence.Weak},
-		{"intervals too wide", func(f *evidence.Finding) { f.Holdout.Coverage = 0.96 }, evidence.Weak},
-		{"too few separate outcomes", func(f *evidence.Finding) { f.Holdout.Blocks = 4 }, evidence.Weak},
+		{"everything met", func(*evidence.Finding) {}, evidence.Weak},
+		{"a loss after costs", func(f *evidence.Finding) { f.Economics.AnnualExcess = -0.01 }, evidence.NotSupported},
+		{"no test of costs", func(f *evidence.Finding) { f.Economics = nil }, evidence.Weak},
 		{"holdout worse than baseline", func(f *evidence.Finding) { f.Holdout.RSquared = 0 }, evidence.NotSupported},
 		{"development not significant", func(f *evidence.Finding) { f.Development.HolmPValue = 0.05 }, evidence.NotSupported},
 		{"development worse than baseline", func(f *evidence.Finding) { f.Development.RSquared = -0.1 }, evidence.NotSupported},
@@ -75,10 +70,10 @@ func TestReportSurvivesSaving(t *testing.T) {
 	if !reflect.DeepEqual(got, r) {
 		t.Errorf("read back %+v, want %+v", got, r)
 	}
-	if _, ok := got.Find("value", domain.OneYear); !ok {
+	if _, ok := got.Find("value", domain.OneMonth); !ok {
 		t.Error("the finding was not found")
 	}
-	if _, ok := got.Find("value", domain.FiveYears); ok {
+	if _, ok := got.Find("value", domain.OneQuarter); ok {
 		t.Error("a finding was invented for an untested horizon")
 	}
 	if _, err := evidence.Read(bytes.NewBufferString(`{"grade": "A"}`)); err == nil {

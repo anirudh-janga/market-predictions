@@ -43,7 +43,7 @@ func (service) Compare(context.Context, ...string) (app.Comparison, error) {
 	return app.Comparison{Notice: app.Notice, Failed: []app.Failure{{Ticker: "A", Reason: "no prices"}}}, nil
 }
 func (service) Evidence() app.Evidence {
-	failed := evidence.Finding{Model: "minimax-regret", Years: 5, Holdout: &evidence.Holdout{RSquared: -0.25}}
+	failed := evidence.Finding{Model: "minimax-regret", Months: 3, Holdout: &evidence.Holdout{RSquared: -0.25}}
 	return app.Evidence{Notice: app.Notice, Findings: []app.Finding{{Finding: failed, Grade: "D"}}}
 }
 func (service) Review(context.Context) (app.Review, error) {

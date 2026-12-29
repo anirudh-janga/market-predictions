@@ -34,7 +34,7 @@ type Service interface {
 
 const instructions = app.Notice + `
 
-Forecasts how US-listed companies may do over one, three and five years. No model here has
+Forecasts how US-listed companies may do over the next month and quarter. No model here has
 been shown to predict returns, unless show_evidence says otherwise. When you pass a result
 on, say so, give the range and not only the middle, and repeat the caveats. Do not present
 a result as a reason to buy or sell.
@@ -79,7 +79,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 	}, t.importPrices)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "analyse_company",
-		Description: "Forecast a followed company over 1, 3 and 5 years: ranges, chances, reasons with their evidence grade, fair value, risk and caveats. The first forecast of a day is kept for review.",
+		Description: "Forecast a followed company over one month and one quarter: ranges, chances, reasons with their evidence grade, fair value, risk and caveats. The first forecast of a day is kept for review.",
 		Annotations: adds(false),
 	}, t.analyse)
 	mcp.AddTool(server, &mcp.Tool{
@@ -211,7 +211,7 @@ type evidenceOutput struct {
 
 type tested struct {
 	Model   string   `json:"model"`
-	Years   int      `json:"years"`
+	Horizon string   `json:"horizon"`
 	Grade   string   `json:"grade"`
 	Meaning string   `json:"meaning"`
 	Before  float64  `json:"r_squared_to_2006" jsonschema:"share of the baseline's squared error removed while developing; below zero is worse than the baseline"`
@@ -222,7 +222,7 @@ func (t tools) evidence(_ context.Context, _ *mcp.CallToolRequest, _ nothing) (*
 	e := t.service.Evidence()
 	out := evidenceOutput{Notice: e.Notice, Summary: e.Summary, Structure: e.Structure}
 	for _, f := range e.Findings {
-		row := tested{Model: f.Model, Years: f.Years, Grade: f.Grade, Meaning: f.GradeText, Before: f.Development.RSquared}
+		row := tested{Model: f.Model, Horizon: f.Horizon, Grade: f.Grade, Meaning: f.GradeText, Before: f.Development.RSquared}
 		if f.Holdout != nil {
 			row.Since = &f.Holdout.RSquared
 		}

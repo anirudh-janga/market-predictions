@@ -7,7 +7,7 @@ terminal app for people and an MCP server over stdio for agents. Two plugins (Cl
 Code and Antigravity CLI) register that server and add skills.
 
 For a US-listed company it shows the case for and against, price, a fair-value range, and
-forecasts of growth relative to the market over 1, 3 and 5 years. Each forecast carries an
+forecasts of growth relative to the market over one month and one quarter. Each forecast carries an
 evidence grade earned in backtests.
 
 ## What the data allows
@@ -164,7 +164,7 @@ An experiment, for fun. Not financial advice; ...
 [1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
   ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
     $284.53 · neutral · $268.9 billion
-    5 years · -14.6% to +23.4% a year · 57% chance of a gain
+    3 months · -10.2% to +13.9% · 57% chance of a gain
   ◐ NVDA · NVIDIA CORP
     being analysed
 ↑↓ move · tab next view · enter open or close · x remove · / find · q quit

@@ -146,7 +146,7 @@ func TestGradesAreShown(t *testing.T) {
 	t.Parallel()
 	s, _, _ := calculating(t)
 	got, err := s.Calculate(context.Background(), "volatility", app.USMarket)
-	if err != nil || !strings.HasSuffix(got.Evidence, "not supported") {
+	if err != nil || !strings.Contains(got.Evidence, "failed") {
 		t.Errorf("evidence is %q, %v; the model failed its test", got.Evidence, err)
 	}
 }

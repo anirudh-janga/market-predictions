@@ -23,11 +23,17 @@ func quote(t *testing.T, day string, usd float64) domain.Quote {
 	return domain.NewQuote(must[domain.Date](t)(domain.ParseDate(day)), must[domain.Price](t)(domain.NewPrice(usd)))
 }
 
+// year is a horizon of forecasts kept from before, which are still judged.
+func year(t *testing.T) domain.Horizon {
+	t.Helper()
+	return must[domain.Horizon](t)(domain.ParseHorizon(12))
+}
+
 func TestVerdicts(t *testing.T) {
 	half := must[domain.Probability](t)(domain.NewProbability(0.5))
 	made := quote(t, "2020-06-30", 100)
 	f := must[domain.Forecast](t)(domain.NewForecast(
-		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, domain.OneYear, "1", 0.05,
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, year(t), "1", 0.05,
 		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
 	for name, c := range map[string]struct {
 		today  string
@@ -41,8 +47,8 @@ func TestVerdicts(t *testing.T) {
 		"inside the range":              {"2021-06-30", []domain.Quote{quote(t, "2021-06-30", 110)}, verdict.Judged, 0.1, true},
 		"outside the range":             {"2021-06-30", []domain.Quote{quote(t, "2021-06-30", 50)}, verdict.Judged, -0.5, false},
 		"a later price does not matter": {"2021-07-02", []domain.Quote{quote(t, "2021-06-29", 110), quote(t, "2021-07-02", 1)}, verdict.Judged, 0.1, true},
-		"last price just before":        {"2021-09-01", []domain.Quote{quote(t, "2021-06-10", 110)}, verdict.Judged, 0.1, true},
-		"last price long before":        {"2021-09-01", []domain.Quote{quote(t, "2021-01-10", 110)}, verdict.NoPrice, 0, false},
+		"last price just before":        {"2021-09-01", []domain.Quote{quote(t, "2021-06-23", 110)}, verdict.Judged, 0.1, true},
+		"last price too long before":    {"2021-09-01", []domain.Quote{quote(t, "2021-06-20", 110)}, verdict.NoPrice, 0, false},
 	} {
 		got := verdict.On(f, append([]domain.Quote{made}, c.later...), must[domain.Date](t)(domain.ParseDate(c.today)))
 		growth, judged := got.Growth()
@@ -52,11 +58,23 @@ func TestVerdicts(t *testing.T) {
 	}
 }
 
+// The price at which a forecast was made must not settle it when no later one is known.
+func TestTheFirstPriceDoesNotSettleAMonth(t *testing.T) {
+	half := must[domain.Probability](t)(domain.NewProbability(0.5))
+	made := quote(t, "2020-06-30", 100)
+	f := must[domain.Forecast](t)(domain.NewForecast(
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, domain.OneMonth, "1", 0.05,
+		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
+	if got := verdict.On(f, []domain.Quote{made}, made.Day().AddMonths(3)); got.State() != verdict.NoPrice {
+		t.Errorf("got %+v, want no price", got)
+	}
+}
+
 // A split restates every price before it, the one the forecast was made at included.
 func TestASplitDoesNotChangeTheVerdict(t *testing.T) {
 	half := must[domain.Probability](t)(domain.NewProbability(0.5))
 	f := must[domain.Forecast](t)(domain.NewForecast(
-		must[domain.Ticker](t)(domain.NewTicker("EXM")), quote(t, "2020-06-30", 100).Day(), quote(t, "2020-06-30", 100), domain.OneYear, "1", 0.05,
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), quote(t, "2020-06-30", 100).Day(), quote(t, "2020-06-30", 100), year(t), "1", 0.05,
 		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
 	restated := []domain.Quote{quote(t, "2020-06-30", 50), quote(t, "2021-06-30", 55)}
 	if growth, _ := verdict.On(f, restated, restated[1].Day()).Growth(); math.Abs(growth-0.1) > 1e-9 {

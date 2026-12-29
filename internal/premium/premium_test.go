@@ -4,7 +4,6 @@ import (
 	"math"
 	"testing"
 
-	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 )
 
@@ -14,14 +13,13 @@ func TestTableIsAsRegistered(t *testing.T) {
 		sort, model, factor string
 		winner              int // the decile claimed to do best
 		cost                float64
-		kept                [3]float64
 	}{
-		{"value", "value", "hml", 10, 0.006, [3]float64{1, 0.77, 0.61}},
-		{"profitability", "profitability", "rmw", 10, 0.004, [3]float64{1, 0.77, 0.61}},
-		{"investment", "investment", "cma", 1, 0.012, [3]float64{1, 0.77, 0.61}},
-		{"momentum", "momentum", "wml", 10, 0.03, [3]float64{1.0 / 2, 1.0 / 6, 1.0 / 10}},
-		{"variance", "low-volatility", "", 1, 0.006, [3]float64{}},
-		{"beta", "low-beta", "", 1, 0.006, [3]float64{}},
+		{"value", "value", "hml", 10, 0.006},
+		{"profitability", "profitability", "rmw", 10, 0.004},
+		{"investment", "investment", "cma", 1, 0.012},
+		{"momentum", "momentum", "wml", 10, 0.03},
+		{"variance", "low-volatility", "", 1, 0.006},
+		{"beta", "low-beta", "", 1, 0.006},
 	}
 	all := premium.All()
 	if len(all) != len(registered) {
@@ -35,11 +33,6 @@ func TestTableIsAsRegistered(t *testing.T) {
 		}
 		if p.Cost() != want.cost || p.Score(want.winner) != 1 || p.Score(11-want.winner) != -1 {
 			t.Errorf("%s: cost %v, scores %v and %v", p, p.Cost(), p.Score(want.winner), p.Score(11-want.winner))
-		}
-		for j, h := range domain.Horizons() {
-			if p.Kept(h) != want.kept[j] {
-				t.Errorf("%s keeps %v over %s, want %v", p, p.Kept(h), h, want.kept[j])
-			}
 		}
 	}
 }

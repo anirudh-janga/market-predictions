@@ -54,7 +54,7 @@ type Analysis struct {
 func caveats() []string {
 	return []string{
 		"The studies were of large portfolios that keep replacing their members, not of single companies.",
-		"How much of a portfolio's premium one company keeps is a judgement, not an estimate; it was never tested.",
+		"That one company keeps the whole of a portfolio's premium for a quarter is a judgement; it was never tested.",
 		"The fair-value models are untested.",
 	}
 }
@@ -73,10 +73,10 @@ type Lean struct {
 	Summary   string  `json:"summary"`
 }
 
-// Outlook is the forecast for one horizon. Returns are yearly, after inflation and with
-// dividends.
+// Outlook is the forecast for one horizon. Returns are over the whole horizon, with
+// dividends and before inflation.
 type Outlook struct {
-	Years       int     `json:"years"`
+	Horizon     string  `json:"horizon"`
 	Return      float64 `json:"middling_return"`
 	Low         float64 `json:"range_low"`
 	High        float64 `json:"range_high"`
@@ -93,15 +93,15 @@ type Reason struct {
 	Side    string  `json:"side"` // for, against or neutral
 	Score   float64 `json:"score"`
 	Decile  int     `json:"decile"`
-	Effect  float64 `json:"claimed_effect_first_year"` // beyond the market, if the claim held
+	Effect  float64 `json:"claimed_yearly_effect"` // beyond the market, if the claim held
 	Grades  []Grade `json:"evidence"`
 }
 
 // Grade is the evidence for a model at one horizon.
 type Grade struct {
-	Years int    `json:"years"`
-	Grade string `json:"grade"`
-	Text  string `json:"meaning"`
+	Horizon string `json:"horizon"`
+	Grade   string `json:"grade"`
+	Text    string `json:"meaning"`
 }
 
 // FairValue holds estimates of what a share is worth. The models are untested.
@@ -222,9 +222,10 @@ func (s forecasts) look(ctx context.Context, l domain.Listing, b background) (co
 }
 
 func outlook(f domain.Forecast) Outlook {
+	h := f.Horizon()
 	return Outlook{
-		Years: f.Horizon().Years(), Return: f.Return(),
-		Low: f.Range().Low(), High: f.Range().High(), Level: f.Range().Level().Float(),
+		Horizon: h.String(), Return: h.Total(f.Return()),
+		Low: h.Total(f.Range().Low()), High: h.Total(f.Range().High()), Level: f.Range().Level().Float(),
 		Gains: f.Gains().Float(), BeatsMarket: f.BeatsMarket().Float(),
 	}
 }
@@ -254,7 +255,7 @@ func (s forecasts) reasons(ranks []company.Rank, b background) []Reason {
 		}
 		for _, h := range domain.Horizons() {
 			g := s.evidence.GradeOf(r.Premium(), h)
-			reason.Grades = append(reason.Grades, Grade{h.Years(), g.Letter(), g.String()})
+			reason.Grades = append(reason.Grades, Grade{h.String(), g.Letter(), g.String()})
 		}
 		out = append(out, reason)
 	}

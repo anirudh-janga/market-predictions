@@ -40,14 +40,14 @@ func TestAnalysis(t *testing.T) {
 	db := openWithResearch(t)
 	failed := evidence.Report{} // nothing tested, so nothing supported
 	a := analyse(t, ready(t, db, failed, newClock()))
-	if a.Notice != app.Notice || len(a.Outlooks) != 3 || len(a.Reasons) != 4 || len(a.FairValue.Estimates) != 2 {
+	if a.Notice != app.Notice || len(a.Outlooks) != 2 || len(a.Reasons) != 4 || len(a.FairValue.Estimates) != 2 {
 		t.Errorf("incomplete analysis: %+v", a)
 	}
 	if a.Lean.Supported != 0 || a.Lean.Suggested == 0 {
 		t.Errorf("lean = %+v; want none supported and some suggested", a.Lean)
 	}
 	for _, r := range a.Reasons {
-		if len(r.Grades) != 3 || r.Grades[0].Grade != "-" {
+		if len(r.Grades) != 2 || r.Grades[0].Grade != "-" {
 			t.Errorf("%s is graded %v without a test", r.Model, r.Grades)
 		}
 	}
@@ -55,8 +55,8 @@ func TestAnalysis(t *testing.T) {
 		t.Error("the caveats that the registration requires are missing")
 	}
 	kept, err := db.Forecasts(context.Background())
-	if err != nil || len(kept) != 3 || kept[0].Return() != a.Outlooks[0].Return {
-		t.Errorf("kept %v, %v; want the three forecasts shown", kept, err)
+	if err != nil || len(kept) != 2 || kept[0].Horizon().Total(kept[0].Return()) != a.Outlooks[0].Return {
+		t.Errorf("kept %v, %v; want the two forecasts shown", kept, err)
 	}
 }
 
@@ -71,9 +71,9 @@ func TestSecondForecastOfTheDaySaysItIsNotKept(t *testing.T) {
 func TestEvidenceChangesTheForecast(t *testing.T) {
 	t.Parallel()
 	proven := evidence.Report{}
-	for _, h := range []domain.Horizon{domain.ThreeYears} { // support at one horizon must show
+	for _, h := range []domain.Horizon{domain.OneQuarter} { // support at one horizon must show
 		proven.Findings = append(proven.Findings, evidence.Finding{
-			Model: "value", Years: h.Years(),
+			Model: "value", Months: h.Months(),
 			Development: evidence.Development{RSquared: 0.1, HolmPValue: 0.01},
 			Holdout:     &evidence.Holdout{Blocks: 9, RSquared: 0.1, PValue: 0.01, Coverage: 0.8},
 		})

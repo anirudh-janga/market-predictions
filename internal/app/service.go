@@ -44,7 +44,7 @@ func NewService(s Store, r Registry, e Exchange, w Worker, research []Dataset, f
 		companies:    companies{s, r},
 		updates:      updates{s, r, e, w, research, now},
 		forecasts:    forecasts{s, found, now},
-		calculations: calculations{s, w, found, now},
+		calculations: calculations{s, w, now},
 		findings:     findings{s, now},
 		store:        s,
 	}

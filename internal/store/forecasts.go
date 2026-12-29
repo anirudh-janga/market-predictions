@@ -15,9 +15,9 @@ func (s *Store) SaveForecasts(ctx context.Context, forecasts []domain.Forecast) 
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		for _, f := range forecasts {
 			result, err := tx.ExecContext(ctx,
-				`INSERT INTO forecast (ticker, made, years, version, priced, usd, middle, low, high, level, gains, beats)
+				`INSERT INTO forecast (ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats)
 				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-				f.Ticker().String(), f.Made().String(), f.Horizon().Years(), f.Version(),
+				f.Ticker().String(), f.Made().String(), f.Horizon().Months(), f.Version(),
 				f.Quote().Day().String(), f.Quote().Price().USD(), f.Return(),
 				f.Range().Low(), f.Range().High(), f.Range().Level().Float(),
 				f.Gains().Float(), f.BeatsMarket().Float())
@@ -41,8 +41,8 @@ func (s *Store) SaveForecasts(ctx context.Context, forecasts []domain.Forecast) 
 // Forecasts returns every forecast kept, oldest first.
 func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT ticker, made, years, version, priced, usd, middle, low, high, level, gains, beats
-		 FROM forecast ORDER BY made, ticker, years, version`)
+		`SELECT ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats
+		 FROM forecast ORDER BY made, ticker, months, version`)
 	if err != nil {
 		return nil, fmt.Errorf("load forecasts: %w", err)
 	}
@@ -50,7 +50,7 @@ func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 	var out []domain.Forecast
 	for rows.Next() {
 		var r forecastRow
-		if err := rows.Scan(&r.ticker, &r.made, &r.years, &r.version, &r.priced, &r.usd,
+		if err := rows.Scan(&r.ticker, &r.made, &r.months, &r.version, &r.priced, &r.usd,
 			&r.middle, &r.low, &r.high, &r.level, &r.gains, &r.beats); err != nil {
 			return nil, fmt.Errorf("load forecasts: %w", err)
 		}
@@ -65,7 +65,7 @@ func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 
 type forecastRow struct {
 	ticker, made, version, priced string
-	years                         int
+	months                        int
 	usd, middle, low, high        float64
 	level, gains, beats           float64
 }
@@ -75,7 +75,7 @@ func (r forecastRow) decode() (domain.Forecast, error) {
 	ticker := decode(&d, domain.NewTicker, r.ticker)
 	made, priced := decode(&d, domain.ParseDate, r.made), decode(&d, domain.ParseDate, r.priced)
 	price := decode(&d, domain.NewPrice, r.usd)
-	horizon := decode(&d, domain.ParseHorizon, r.years)
+	horizon := decode(&d, domain.ParseHorizon, r.months)
 	level := decode(&d, domain.NewProbability, r.level)
 	gains, beats := decode(&d, domain.NewProbability, r.gains), decode(&d, domain.NewProbability, r.beats)
 	if d.err != nil {

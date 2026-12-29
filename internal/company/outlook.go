@@ -83,8 +83,8 @@ type Market struct {
 	mean, spread float64
 }
 
-// NewMarket summarises past outcomes, each the average yearly log return after inflation
-// with dividends.
+// NewMarket summarises past outcomes, each the average yearly log return with
+// dividends, before inflation.
 func NewMarket(h domain.Horizon, outcomes []float64) (Market, error) {
 	m := Market{horizon: h, mean: stats.Mean(outcomes), spread: stats.StdDev(outcomes)}
 	if len(outcomes) < 2 || !(m.spread > 0) {
@@ -101,10 +101,10 @@ type View struct {
 }
 
 // NewView applies a premium to a company. perScore is the yearly return beyond the market
-// that the study found for a portfolio with a score of +1; only the share of it that a
-// company can be expected to keep is used.
-func NewView(r Rank, perScore float64, g evidence.Grade, h domain.Horizon) View {
-	return View{r, perScore * r.Score() * r.Premium().Kept(h), g}
+// that the study found for a portfolio with a score of +1. A company is assumed to keep
+// all of it for up to a quarter.
+func NewView(r Rank, perScore float64, g evidence.Grade) View {
+	return View{r, perScore * r.Score(), g}
 }
 
 // Rank returns the company's place on the characteristic.
@@ -142,7 +142,7 @@ func Forecast(m Market, r Risk, views []View) (Outlook, error) {
 		suggested += v.rank.Score() / float64(len(views))
 	}
 	premium /= max(1, weights)
-	years := float64(m.horizon.Years())
+	years := m.horizon.Years()
 	own := r.own / math.Sqrt(years)
 	drag := (r.own*r.own + (r.beta*r.beta-1)*m.spread*m.spread*years) / 2
 	o := Outlook{
@@ -162,7 +162,7 @@ func Forecast(m Market, r Risk, views []View) (Outlook, error) {
 // Horizon returns how far ahead the forecast looks.
 func (o Outlook) Horizon() domain.Horizon { return o.horizon }
 
-// Return returns the middling yearly return after inflation, with dividends.
+// Return returns the middling yearly return, with dividends and before inflation.
 func (o Outlook) Return() float64 { return math.Expm1(o.mean) }
 
 // Range returns the interval of yearly returns meant to hold the outcome with the given
@@ -172,8 +172,8 @@ func (o Outlook) Range(level domain.Probability) (domain.Interval, error) {
 	return domain.NewInterval(math.Expm1(o.mean-half), math.Expm1(o.mean+half), level)
 }
 
-// Gains returns the probability that the share is worth more, after inflation and with
-// dividends, at the end.
+// Gains returns the probability that the share has earned something at the end, with
+// dividends and before inflation.
 func (o Outlook) Gains() domain.Probability { return o.gains }
 
 // BeatsMarket returns the probability that it returns more than the US market.
