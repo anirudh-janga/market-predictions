@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 )
 
 // Report holds everything the studies found. It and the types below are plain records,
@@ -93,13 +92,6 @@ func (r Report) Find(model string, h domain.Horizon) (Finding, bool) {
 	return Finding{}, false
 }
 
-// GradeOf returns the grade of a premium at a horizon. One that was never tested there is
-// untested.
-func (r Report) GradeOf(p premium.Premium, h domain.Horizon) Grade {
-	f, _ := r.Find(p.Model(), h)
-	return f.Grade()
-}
-
 // Volatility returns the supported model of volatility to use at a horizon: the one that did
 // best in development. It reports false if there is none.
 func (r Report) Volatility(h domain.Horizon) (Fit, bool) {
@@ -115,11 +107,6 @@ func (r Report) Volatility(h domain.Horizon) (Fit, bool) {
 		}
 	}
 	return best, highest > 0
-}
-
-// Supports reports whether evidence supports a premium at any of the horizons.
-func (r Report) Supports(p premium.Premium, horizons ...domain.Horizon) bool {
-	return slices.ContainsFunc(horizons, func(h domain.Horizon) bool { return r.GradeOf(p, h).Weight() > 0 })
 }
 
 // Write saves the report as JSON.

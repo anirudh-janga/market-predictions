@@ -33,7 +33,7 @@ trust.
 | `internal/volatility` | Describes how much a price moved, as the volatility models need it |
 | `internal/stats` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
-| `internal/forecast` | Applies the studied premiums to a company, as far as evidence supports them |
+| `internal/forecast` | Applies what the studies support to a company |
 | `internal/verdict` | Settles a forecast with the prices that came after it |
 | `internal/app` | The service. All use cases live here |
 | `internal/agent` | Has Claude Code research a company in the background |
@@ -106,7 +106,7 @@ Use the pattern that is already here before bringing in another.
 | Reach something outside the program | Adapter behind the consumer's interface | `quotes.Tiingo` behind `app.Exchange` |
 | Swap one method for another | Strategy | `model.Model`, `backtest.Weigher` |
 | Add behaviour to any of those | A wrapper with the same interface | `model.Tuned` |
-| Choose from a fixed set | Table of rows | `characteristics` in `company` |
+| Choose from a fixed set | Table of rows | `Models` in `volatility` |
 | Limit what a caller can see | A read-only view | `timeline.Reader` |
 | Keep and find values | Repository that speaks `domain` | `store.Store` |
 | Show state | State, to a pure function, to output | `outline.Build` |

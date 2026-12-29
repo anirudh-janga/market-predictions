@@ -38,7 +38,7 @@ func (registry) Accounts(context.Context, domain.CIK) (map[series.Item][]timelin
 		return months(lastYear.Add(-120), lastYear, 12, 2, func() float64 { return x })
 	}
 	out := map[series.Item][]timeline.Observation{}
-	for item, x := range map[series.Item]float64{series.Equity: 500, series.Assets: 1000, series.NetIncome: 60, series.Operating: 80} {
+	for item, x := range map[series.Item]float64{series.Equity: 500, series.NetIncome: 60} {
 		obs, err := yearly(x)
 		if err != nil {
 			return nil, err

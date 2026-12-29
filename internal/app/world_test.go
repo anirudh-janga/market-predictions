@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/store"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -21,8 +20,7 @@ import (
 
 var thisMonth = domain.MonthOf(2026, time.June)
 
-// openWithResearch opens a store that holds thirty years of random research data, in which
-// higher deciles do better. The file is made once and copied for each test.
+// openWithResearch opens a store that holds thirty years of random research data. The file is made once and copied for each test.
 func openWithResearch(t *testing.T) *store.Store {
 	t.Helper()
 	file, err := researchFile()
@@ -60,14 +58,6 @@ func fillWithResearch(db *store.Store) error {
 	all := map[timeline.Name]func() float64{
 		series.Bills:        constant(0.003),
 		series.MarketExcess: noise(0.005, 0.04),
-	}
-	for _, p := range premium.ForCompanies() {
-		for d := 1; d <= 10; d++ {
-			all[series.Decile(p, d)] = noise(0.008+0.001*float64(d), 0.02)
-			if d < 10 {
-				all[series.Breakpoint(p, 10*d)] = constant(float64(d) * map[bool]float64{true: 0.1, false: 10}[p == premium.Value])
-			}
-		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(all)) { // in a fixed order, so that every run draws the same numbers
 		obs, err := months(thisMonth.Add(-360), thisMonth, 1, 0, all[name])

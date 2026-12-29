@@ -258,6 +258,7 @@ analysis is what the user starts.
 | 62 | Score of past forecasts | Each forecast records its method and version; the record compares versions and the plain average on the same prices |
 | 63 | One outlook, three months ahead | A stock shows the prediction for a quarter alone; the one for a month is saved and scored |
 | 64 | Failed models removed | Market timing, combinations, crowding, chaos measures and GARCH on stocks are gone, with the downloads only they used; their results stay in the evidence; forecasts are the same as before |
+| 65 | Stocks without unproven models | A stock no longer shows what failed models claim, nor a lean; forecasts are the same as before |
 
 ## Not planned
 

@@ -192,8 +192,7 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 
 ## Reading a forecast
 
-- **Lean** counts only models that the tests support. At present that is none, so it is
-  neutral for every company. The lean of unproven models is shown apart.
+- **Direction** is not predicted: no model here has shown that it can tell which way a price goes.
 - **Outlook** is for three months from now. A prediction for one month is saved with it, and shows
   only under **Past forecasts**, to learn sooner how the methods do.
 - **Range** holds the outcome with the probability shown, if the assumptions hold. Returns
@@ -203,7 +202,7 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
   middle of the range is the average return of the market, less an allowance for risk.
 - **Grades** run from A, strong, to D, not supported. See [the evidence](EVIDENCE.md).
 - **Fair value** comes from models that were never tested here.
-- **Compare** orders by the chance of a gain. While no model is supported, that order only
+- **Compare** orders by the chance of a gain. No model can pick companies, so that order only
   shows whose shares have been steadier.
 
 ## Limits

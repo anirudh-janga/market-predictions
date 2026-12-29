@@ -40,16 +40,11 @@ func TestAnalysis(t *testing.T) {
 	db := openWithResearch(t)
 	failed := evidence.Report{} // nothing tested, so nothing supported
 	a := analyse(t, ready(t, db, failed, newClock()))
-	if a.Notice != app.Notice || len(a.Outlooks) != 2 || len(a.Reasons) != 4 || len(a.FairValue.Estimates) != 2 {
+	if a.Notice != app.Notice || len(a.Outlooks) != 2 || len(a.FairValue.Estimates) != 2 {
 		t.Errorf("incomplete analysis: %+v", a)
 	}
-	if a.Lean.Supported != 0 || a.Lean.Suggested == 0 {
-		t.Errorf("lean = %+v; want none supported and some suggested", a.Lean)
-	}
-	for _, r := range a.Reasons {
-		if len(r.Grades) != 2 || r.Grades[0].Grade != "-" {
-			t.Errorf("%s is graded %v without a test", r.Model, r.Grades)
-		}
+	if !strings.Contains(a.Direction, "No model") {
+		t.Errorf("direction = %q; no model can tell it", a.Direction)
 	}
 	if len(a.Caveats) == 0 {
 		t.Error("the caveats that the registration requires are missing")
@@ -68,26 +63,17 @@ func TestSecondForecastOfTheDaySaysItIsNotKept(t *testing.T) {
 	}
 }
 
-func TestEvidenceChangesTheForecast(t *testing.T) {
+// A model that seems to predict returns must not reach a forecast by way of the report alone.
+func TestOnlyModelsOfVolatilityReachAForecast(t *testing.T) {
 	t.Parallel()
-	proven := evidence.Report{}
-	for _, h := range []domain.Horizon{domain.OneQuarter} { // support at one horizon must show
-		proven.Findings = append(proven.Findings, evidence.Finding{
-			Model: "value", Months: h.Months(),
-			Development: evidence.Development{RSquared: 0.1, HolmPValue: 0.01},
-			Holdout:     &evidence.Holdout{Blocks: 9, RSquared: 0.1, PValue: 0.01, Coverage: 0.8},
-		})
-	}
+	proven := evidence.Report{Findings: []evidence.Finding{{
+		Model: "value", Months: domain.OneQuarter.Months(),
+		Development: evidence.Development{RSquared: 0.1, HolmPValue: 0.01},
+		Holdout:     &evidence.Holdout{Blocks: 9, RSquared: 0.1, PValue: 0.01, Coverage: 0.8},
+	}}}
 	plain := analyse(t, ready(t, openWithResearch(t), evidence.Report{}, newClock()))
-	moved := analyse(t, ready(t, openWithResearch(t), proven, newClock()))
-	if moved.Lean.Supported == 0 || moved.Outlooks[1].Return == plain.Outlooks[1].Return {
-		t.Errorf("a supported model did not move the forecast: %+v", moved.Lean)
-	}
-	if moved.Outlooks[0].Return != plain.Outlooks[0].Return {
-		t.Error("a model moved the forecast at a horizon where it has no support")
-	}
-	if strings.Contains(moved.Lean.Summary, "no model") {
-		t.Errorf("summary = %q although a model is supported", moved.Lean.Summary)
+	if got := analyse(t, ready(t, openWithResearch(t), proven, newClock())); got.Outlooks[1] != plain.Outlooks[1] {
+		t.Errorf("the forecast is %+v, want %+v", got.Outlooks[1], plain.Outlooks[1])
 	}
 }
 

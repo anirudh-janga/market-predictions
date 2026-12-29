@@ -62,15 +62,12 @@ type Item string
 // The items kept. All but Shares are from annual accounts, in dollars.
 const (
 	Equity    Item = "equity"
-	Assets    Item = "assets"
 	NetIncome Item = "net-income"
-	Interest  Item = "interest"
-	Operating Item = "operating-income"
 	Shares    Item = "shares" // outstanding, from annual and quarterly reports
 )
 
 // Items lists every item kept.
-func Items() []Item { return []Item{Equity, Assets, NetIncome, Interest, Operating, Shares} }
+func Items() []Item { return []Item{Equity, NetIncome, Shares} }
 
 // Account names an item of a company's accounts.
 func Account(c domain.CIK, i Item) timeline.Name {
