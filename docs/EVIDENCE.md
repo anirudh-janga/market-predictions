@@ -9,7 +9,7 @@ Fifteen models were tested at one month and at one quarter on 2026-12-29:
   until there are five more years of data.
 
 Until that day the program forecast one to five years ahead; those [48 tests](#one-to-five-years)
-all failed.
+all failed. [Options prices](#options-prices) were tested as well, and failed.
 
 The rules were written down before any result was seen, in
 [PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The held-back
@@ -70,6 +70,37 @@ The blend passes all three conditions, so the program will use it for the range 
   of sources names no share prices, but it may know something of those years.
 - **The clean months are few.** They point the same way, and they are too few to prove anything.
 - As before, the tests were of industries, not of single companies.
+
+## Options prices
+
+The price of an option shows how much its buyers and sellers expect a share to move. The question was
+whether adding that to `three-windows` makes its forecast for a quarter better. The test was
+registered on 2026-12-29 and run once. **It failed, so options prices have no weight in the
+prediction (grade D).**
+
+The test used the VIX, which is what options on the 500 largest US companies expect, for forecasts made
+from 1993-03 to 2006-09. That is 163 months. R² is the share of the squared error of `three-windows`
+that was removed.
+
+| Forecast | R² | p |
+|---|---|---|
+| `three-windows` mixed with options, at the weight that did best so far | +8.5% | 0.19 |
+| Options alone, corrected for expecting too much | -2.0% | not a test |
+| Options alone, as they are | -111% | not a test |
+
+- **The mix did better, but it may be luck.** With no true advantage, a result this good comes up in
+  about one of five such tests. The limit was one in twenty.
+- **Options expected far too much movement.** Taken as they are, they are much worse than looking at
+  how much prices moved lately.
+- **What is not known.** The data since 2007 and the check on Apple were not looked at, because the
+  rules keep them for ideas that pass. The options behind the VIX end in 30 days, not in a quarter, and
+  no free source has a long history for many single companies. So this does not show that
+  options are useless, only that there is no good evidence here that they help.
+
+The figures as saved are in [evidence/options-2026-12-29.json](evidence/options-2026-12-29.json).
+The code of the test is not in the program. The last commit that had it is
+[`3e8e890`](https://github.com/anirudh-janga/market-predictions/tree/3e8e89067bd03764faf81263542b1b1271048f97), where
+`go run ./cmd/study refresh` and then `go run ./cmd/study -results <new file> options` repeat it.
 
 ## Returns
 
@@ -252,3 +283,10 @@ They still count towards multiple testing: a new study of the same question must
 Data: [Kenneth R. French](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
 and [Robert J. Shiller](http://www.econ.yale.edu/~shiller/data.htm). It is downloaded, not
 redistributed here.
+
+The blend has its own steps, after `refresh`. The first asks Chronos-3 about 54,000 past months at each
+horizon and takes about a quarter of an hour:
+
+    go run ./cmd/study ask-chronos
+    go run ./cmd/study -blend <new file> develop-blend     # the file must hold []
+    go run ./cmd/study -blend <new file> confirm-blend

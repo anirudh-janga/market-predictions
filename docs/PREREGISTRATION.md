@@ -320,3 +320,57 @@ forecasts where both had a number, and n is the number of such months divided by
 and then all are divided by their sum. V2 keeps its starting weight before that division. The 24
 makes the weights slow: at one month, a method with twice the error for a year loses a quarter of its
 weight.
+
+### 2026-12-29: what options prices expect
+
+Written before any figure below was compared with what followed. An option costs more when buyers
+and sellers expect the price of a share to move more, so its price implies a volatility. This is the
+starting-weight rule for one more method in the blend registered above. H is 3 months only.
+
+**What is already known.** The literature finds that implied volatility tells much about later
+volatility, and that it is usually too high, more so for an index than for single companies. The
+outcomes since 2007 have been used once, for V1 and V2. Of the data below, only the layout, the dates
+covered and Apple's implied volatility on four days were looked at.
+
+**Data.**
+
+- **Market:** Cboe's VIX index at the last close of each month, from 1990-01. It is the volatility
+  that options on the S&P 500 imply for 30 days. There is no index for three months before 2009. Cboe
+  worked out the years before 2003 afterwards, by the same rule.
+- **One company:** Apple, whose past option prices Market Data offers without an account, from the
+  first month with implied volatilities. It is the only company with a long free history. It was
+  not picked for its result, but it is a survivor, and one company proves little.
+- **A share's implied volatility** on a day: from the closing option prices, in each expiry from 45
+  to 150 days away, the mean over the calls and puts at the two strikes nearest to the price. Between
+  the two expiries around 91 days, the total variance is interpolated. If all are on one side of 91
+  days, the nearest is used if it is 60 to 120 days away. Otherwise there is none. A forecast uses the
+  last day of prices, if it is at most 7 days old.
+
+**V4 `options`.** v = ½·log(implied variance per trading day / A(60)), with 252 days a year. The
+forecast is v − g on the market. The gap g is the mean of v minus the outcome, over all months of the
+market whose outcome was public by then, at least 36. For a company it is v − g/2, with the
+market's g. The half is a judgement: single companies have a smaller gap, and the VIX also counts
+options far from the price, which are dearer than those used here.
+
+**B2 `options-blend`:** (1 − w)·V2 + w·V4, on the scale of the outcome, with V2 fitted to all
+industries as before.
+
+| Step | Forecasts | Weight w | Passes if |
+|---|---|---|---|
+| Development | Market, from the first with a gap; outcomes to 2006-12 | In each month, the one of {0, 0.1, …, 1} with the least squared error over the months known by then; 0.2 until 36 are known. Ties go to the smaller | R² against V2 above zero, p < 0.05 |
+| Holdout, run once | Market, from 2007-01 | w*, the weight that this rule gives at the end of 2006-12 | R² above zero |
+| One company, run once | Apple | w*/2 | R² above zero |
+
+The error is squared, on the outcome of the volatility study. The p-value is as registered, with
+blocks of 12 months. The errors of V4 alone, and of the VIX without correction, are reported and are
+not tests.
+
+**Starting weight in the program**, as a share against V2, rounded to the nearest 0.05:
+
+- all three pass: w*/2. It is halved because the test was mostly of an index, with options of 30
+  days;
+- only the company fails: w*/4;
+- otherwise 0. The method is then still saved and scored beside the others.
+
+The program uses g/2 with the g of all months known. A share without options data keeps the
+other methods, and the weight then changes with the record as registered above.
