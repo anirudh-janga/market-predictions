@@ -79,8 +79,13 @@ func (p Past) Change(later []float64) float64 { return p.against(stats.Mean(late
 
 // Expected returns the yearly standard deviation that a forecast of Change means.
 func (p Past) Expected(change float64) float64 {
+	return math.Exp(change) * Yearly(p.Average())
+}
+
+// Yearly returns the yearly standard deviation that a daily variance means.
+func Yearly(variance float64) float64 {
 	const tradingDays = 252
-	return math.Exp(change) * math.Sqrt(p.Average()*tradingDays)
+	return math.Sqrt(variance * tradingDays)
 }
 
 // Features returns what the models learn from.

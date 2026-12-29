@@ -53,7 +53,7 @@ func estimate(method string, past volatility.Past, features map[model.Feature]fl
 	return domain.NewEstimate(method, past.Expected(change))
 }
 
-// weights returns how much each supported method counts.
+// weights returns how much each supported method counts, given how earlier forecasts did.
 func (f Forecaster) weights(h domain.Horizon) []volatility.Share {
 	fit, ok := f.found.Volatility(h)
 	if !ok {
@@ -63,10 +63,11 @@ func (f Forecaster) weights(h domain.Horizon) []volatility.Share {
 	if !ok || !blend.Used() {
 		return []volatility.Share{{Method: fit.Model, Weight: 1}}
 	}
-	return []volatility.Share{
+	start := []volatility.Share{
 		{Method: fit.Model, Weight: 1 - blend.Share},
 		{Method: volatility.Pretrained().Name(), Weight: blend.Share},
 	}
+	return volatility.Learn(start, f.record[h], h)
 }
 
 func (f Forecaster) blend(h domain.Horizon) (evidence.Blend, bool) {

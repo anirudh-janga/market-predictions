@@ -321,6 +321,11 @@ and then all are divided by their sum. V2 keeps its starting weight before that 
 makes the weights slow: at one month, a method with twice the error for a year loses a quarter of its
 weight.
 
+Clarified on 2026-12-29, while writing the code and before any such forecast was due: ρ is kept
+between ¼ and 4. Otherwise one month in which V2 happened to be almost exactly right would make any
+other method look hopeless. The movement that followed is measured on at least 15 daily returns for
+each month, as in the study.
+
 ### 2026-12-29: what options prices expect
 
 Written before any figure below was compared with what followed. An option costs more when buyers
