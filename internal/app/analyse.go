@@ -84,6 +84,7 @@ type Outlook struct {
 	Gains       float64 `json:"chance_of_gain"`
 	BeatsMarket float64 `json:"chance_of_beating_market"`
 	Lean        float64 `json:"supported_lean"`
+	Width       string  `json:"range_width_from,omitempty"`
 }
 
 // Reason is one studied premium applied to the company.
@@ -172,7 +173,7 @@ func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, k
 		}
 		forecasts = append(forecasts, f)
 		shown := outlook(f)
-		shown.Lean = o.SupportedLean()
+		shown.Lean, shown.Width = o.SupportedLean(), widthFrom(o.Method())
 		out.Outlooks = append(out.Outlooks, shown)
 		out.Lean.Supported += o.SupportedLean() / float64(len(domain.Horizons()))
 		out.Lean.Suggested = o.SuggestedLean() // the same at every horizon
@@ -219,6 +220,14 @@ func (s forecasts) look(ctx context.Context, l domain.Listing, b background) (co
 		return company.Snapshot{}, err
 	}
 	return company.Look(library, l.CIK(), prices, b.day)
+}
+
+// widthFrom puts the method behind the width of a range into words.
+func widthFrom(method string) string {
+	if method == company.PastAverage {
+		return "how much the price moved on average, as there are too few daily prices to say more"
+	}
+	return "how much the price moved lately (" + method + ")"
 }
 
 func outlook(f domain.Forecast) Outlook {

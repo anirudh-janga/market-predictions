@@ -18,7 +18,8 @@ type world struct {
 	prices   func(domain.Month) float64
 	day      domain.Date
 	market   map[timeline.Name]map[domain.Month]float64
-	ranked   domain.Month // of the ranking of all companies
+	ranked   domain.Month   // of the ranking of all companies
+	daily    []domain.Quote // instead of the month-end prices, if given
 }
 
 var lastYear = domain.MonthOf(2025, time.December)
@@ -98,6 +99,9 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 			t.Fatal(err)
 		}
 		quotes = append(quotes, domain.NewQuote(m.End(), p))
+	}
+	if w.daily != nil {
+		quotes = w.daily
 	}
 	return company.Look(library, cik(t), quotes, w.day)
 }

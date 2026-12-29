@@ -8,6 +8,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
+	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -140,4 +141,73 @@ func TestOnlySupportedViewsMoveTheForecast(t *testing.T) {
 	// Four full premiums, averaged.
 	effect := 0.05 * (-1.0/9 - 7.0/9 + 1 - 7.0/9) / 4
 	near(t, "effect of proven views", math.Log((1+proven.Return())/(1+plain.Return())), effect)
+}
+
+// Of two companies that moved as much over five years, the one that moved more lately must
+// get the wider range, and as wide as the model says.
+func TestRecentMovementsSetTheWidth(t *testing.T) {
+	fit := model.Linear{Terms: []model.Term{{Feature: "one-month", Weight: 1}}} // next is as last month
+	width := func(recent float64) float64 {
+		m := market(t, domain.OneQuarter)
+		r, scaled, err := trading(t, recent).Expect(m, "last-month", fit)
+		if err != nil || r.Method() != "last-month" {
+			t.Fatalf("method %q, %v", r.Method(), err)
+		}
+		o, err := company.Forecast(scaled, r, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		level, err := domain.NewProbability(0.8)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i, err := o.Range(level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return math.Log((1 + i.High()) / (1 + i.Low()))
+	}
+	const sides, z, quarters = 2, 1.2815515655, 4
+	near(t, "width after calm", width(0.005), sides*z*0.005*math.Sqrt(252*quarters))
+	near(t, "width after wild days", width(0.03), sides*z*0.03*math.Sqrt(252*quarters))
+}
+
+// trading is a company whose price moved by 1% a day, and by another size in the last month.
+func trading(t *testing.T, recent float64) company.Risk {
+	t.Helper()
+	w := ordinary()
+	usd, days := 100.0, 7*365
+	for i := range days {
+		day := w.day.AddDays(i - days + 1)
+		size := 0.01
+		if days-i <= 40 { // more than 21 trading days
+			size = recent
+		}
+		if i%7 > 4 {
+			continue // a weekend
+		}
+		p, err := domain.NewPrice(usd * math.Exp(size*float64(len(w.daily)%2)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.daily = append(w.daily, domain.NewQuote(day, p))
+	}
+	excess, bills := map[domain.Month]float64{}, map[domain.Month]float64{}
+	for m := lastYear.Add(-83); m.Sub(w.day.Month()) <= 0; m = m.Add(1) {
+		excess[m], bills[m] = 0.02*math.Sin(float64(m.Sub(lastYear))), 0.002
+	}
+	w.market = map[timeline.Name]map[domain.Month]float64{series.MarketExcess: excess, series.Bills: bills}
+	r, err := w.mustLook(t).Risk()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestMonthlyPricesKeepTheAverage(t *testing.T) {
+	r, m := risky(t, 1, 0.3), market(t, domain.OneMonth)
+	same, scaled, err := r.Expect(m, "last-month", model.Linear{Constant: 5})
+	if err != nil || same.Method() != company.PastAverage || scaled != m || same.Own() != r.Own() {
+		t.Errorf("monthly prices were taken for daily ones: %+v, %v", same, err)
+	}
 }

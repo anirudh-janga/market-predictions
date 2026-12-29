@@ -90,7 +90,8 @@ func prediction(a app.Analysis) []string {
 			present.Percent(o.Return), present.Chance(o.Gains), present.Chance(o.BeatsMarket)))
 	}
 	return append(out,
-		"Returns over the whole time, with dividends and before inflation. The likely range is meant to hold "+present.Chance(a.Outlooks[0].Level)+" of the time.", "",
+		"Returns over the whole time, with dividends and before inflation. The likely range is meant to hold "+present.Chance(a.Outlooks[0].Level)+" of the time.",
+		"Its width comes from "+a.Outlooks[0].Width, "",
 		"bearish "+present.Meter(a.Lean.Supported, 15)+" bullish", a.Lean.Summary,
 		"Record · "+a.Record, "Price of "+a.PriceDay)
 }

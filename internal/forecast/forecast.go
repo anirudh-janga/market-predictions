@@ -16,7 +16,7 @@ import (
 
 // Version names the models behind a forecast. Raise it whenever a change would alter a
 // forecast, so that the record can tell them apart.
-const Version = "2"
+const Version = "3"
 
 // rangeLevel is the probability with which a forecast's range is meant to hold.
 const rangeLevel = 0.8
@@ -93,7 +93,14 @@ func (f Forecaster) Outlook(ranks []company.Rank, r company.Risk, h domain.Horiz
 	for i, rank := range ranks {
 		views[i] = f.view(rank, f.found.GradeOf(rank.Premium(), h), h)
 	}
-	return company.Forecast(f.markets[h], r, views)
+	market := f.markets[h]
+	if fit, ok := f.found.Volatility(h); ok {
+		var err error
+		if r, market, err = r.Expect(market, fit.Model, fit.Linear); err != nil {
+			return company.Outlook{}, err
+		}
+	}
+	return company.Forecast(market, r, views)
 }
 
 // Claimed returns the yearly return beyond the market that a rank would mean over a

@@ -163,8 +163,8 @@ An experiment, for fun. Not financial advice; ...
 ● data updated today · ● worker ready
 [1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
   ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
-    $284.53 · neutral · $268.9 billion
-    3 months · -10.2% to +13.9% · 57% chance of a gain
+    $281.79 · neutral · $266.3 billion
+    3 months · -21.0% to +29.7% · 53% chance of a gain
   ◐ NVDA · NVIDIA CORP
     being analysed
 ↑↓ move · tab next view · enter open or close · x remove · / find · q quit
