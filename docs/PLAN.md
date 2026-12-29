@@ -263,7 +263,11 @@ analysis is what the user starts.
 | 67 | Test of the blend | Results published, also if it fails; months that Chronos-3 cannot have seen are shown alone |
 | 68 | Blend in the forecasts | Any number of methods; each one's own number is saved; the range uses the blend only if it passed |
 | 69 | Weights from the record | Weights follow the registered formula from judged forecasts, and are shown |
+| 70 | Registration of options prices as a method | Data, correction, tests and the rule for the starting weight are fixed before any result |
+| 71 | Test of options prices | Every result published, also if it fails; the starting weight follows from the rule |
+| 72 | Options prices from a documented service | The user pastes a free token once, as for share prices; implied volatility is kept by day; without it, everything else works |
+| 73 | Options prices in the forecasts | The method enters the blend with its starting weight, and its number is saved and scored |
 
 ## Not planned
 
-Releases, hosting, paid data, intraday data, options, portfolio advice.
+Releases, hosting, paid data, intraday data, trading options, portfolio advice.
