@@ -42,6 +42,11 @@ func Confirm(ctx context.Context, src study.Source, development Report) (Report,
 	if err := addPremiumTests(ctx, src, out.Findings); err != nil {
 		return Report{}, err
 	}
+	for _, h := range domain.Horizons() {
+		if err := out.addRanges(ctx, src, h); err != nil {
+			return Report{}, err
+		}
+	}
 	market, err := src.Series(ctx, series.MarketExcess)
 	if err != nil {
 		return Report{}, err

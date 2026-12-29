@@ -73,12 +73,17 @@ func world(t *testing.T, valuePremium float64) fake {
 		}
 	}
 	for _, asset := range series.DailyAssets() {
-		level := 0.0
+		level, variances := 0.0, []float64{}
 		f.add(t, series.DailyVariance(asset), first, last, func() float64 {
 			level = 0.9*level + 0.3*rng.NormFloat64()
-			return 1e-4 * math.Exp(level+0.3*rng.NormFloat64())
+			variances = append(variances, 1e-4*math.Exp(level+0.3*rng.NormFloat64()))
+			return variances[len(variances)-1]
 		})
-		f.add(t, series.DailyGrowth(asset), first, last, noise(0.008, 0.05))
+		f.add(t, series.DailyGrowth(asset), first, last, func() float64 {
+			variance := variances[0]
+			variances = variances[1:]
+			return math.Sqrt(21*variance) * rng.NormFloat64()
+		})
 	}
 	for _, p := range premium.All() {
 		for d := 1; d <= 10; d++ {
@@ -139,6 +144,13 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 		if f, _ := confirmed.Find(model, domain.OneMonth); f.Grade() != evidence.Weak {
 			t.Errorf("%s was planted, and graded %s", model, f.Grade())
 		}
+	}
+	if len(confirmed.Ranges) != 6 || len(confirmed.Fits) != 6 { // two models and the baseline at two horizons
+		t.Errorf("%d ranges and %d fits, want 6 of each", len(confirmed.Ranges), len(confirmed.Fits))
+	}
+	average, best := confirmed.Ranges[0], confirmed.Ranges[1]
+	if best.Score >= average.Score || math.Abs(best.Coverage-0.8) > 0.05 {
+		t.Errorf("ranges %+v are no better than %+v", best, average)
 	}
 	if f, _ := r.Find("value", domain.OneMonth); f.Holdout != nil {
 		t.Error("confirming changed the development report")

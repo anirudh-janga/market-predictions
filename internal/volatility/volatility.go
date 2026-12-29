@@ -70,6 +70,12 @@ func (p Past) Average() float64 { return stats.Mean(p.monthly) }
 // what the models forecast.
 func (p Past) Change(later []float64) float64 { return p.against(stats.Mean(later)) }
 
+// Expected returns the yearly standard deviation that a forecast of Change means.
+func (p Past) Expected(change float64) float64 {
+	const tradingDays = 252
+	return math.Exp(change) * math.Sqrt(p.Average()*tradingDays)
+}
+
 // Features returns what the models learn from.
 func (p Past) Features() map[model.Feature]float64 {
 	return map[model.Feature]float64{
