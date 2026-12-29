@@ -4,6 +4,12 @@
 //	go run ./cmd/study refresh   # download the data
 //	go run ./cmd/study develop   # score the development window
 //	go run ./cmd/study confirm   # score the holdout, once
+//
+// The study of the blend has its own results. The first step needs uv and downloads Chronos-3.
+//
+//	go run ./cmd/study ask-chronos
+//	go run ./cmd/study develop-blend
+//	go run ./cmd/study confirm-blend
 package main
 
 import (
@@ -37,10 +43,11 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	database := flag.String("db", "research.db", "database of research data")
+	blend := flag.String("blend", "internal/evidence/blend.json", "file of results of the blend")
 	results := flag.String("results", "internal/evidence/results.json", "file of results")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		return fmt.Errorf("give options first, then one of refresh, develop or confirm")
+		return fmt.Errorf("give options first, then a command")
 	}
 	db, err := store.Open(ctx, *database)
 	if err != nil {
@@ -54,8 +61,14 @@ func run() error {
 		return develop(ctx, db, *results)
 	case "confirm":
 		return confirm(ctx, db, *results)
+	case "ask-chronos":
+		return askChronos(ctx, db, filepath.Dir(*database))
+	case "develop-blend":
+		return developBlend(ctx, db, *blend)
+	case "confirm-blend":
+		return confirmBlend(ctx, db, *blend)
 	default:
-		return fmt.Errorf("say refresh, develop or confirm")
+		return fmt.Errorf("say refresh, develop, confirm, ask-chronos, develop-blend or confirm-blend")
 	}
 }
 

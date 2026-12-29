@@ -46,7 +46,7 @@ func (t Track) Skill(h domain.Horizon, seed uint64) (Skill, error) {
 	skill := Skill{
 		months:   len(own),
 		blocks:   len(own) / h.Months(),
-		rSquared: 1 - stats.Mean(own)/stats.Mean(base),
+		rSquared: t.RSquared(),
 		pValue:   1,
 	}
 	if slices.Equal(own, base) {
@@ -61,6 +61,19 @@ func (t Track) Skill(h domain.Horizon, seed uint64) (Skill, error) {
 		return Skill{}, fmt.Errorf("skill of %s at %s: %w", t.name, h, err)
 	}
 	return skill, nil
+}
+
+// RSquared returns the share of the baseline's squared error that the model removed. Unlike
+// Skill it needs no minimum of months, and says nothing about luck.
+func (t Track) RSquared() float64 {
+	own, base := t.monthlyErrors()
+	return 1 - stats.Mean(own)/stats.Mean(base)
+}
+
+// Months returns the number of months in which the forecasts were made.
+func (t Track) Months() int {
+	own, _ := t.monthlyErrors()
+	return len(own)
 }
 
 // monthlyErrors returns the squared errors of the model and of the baseline, averaged over

@@ -1,0 +1,52 @@
+[
+  {
+    "study": "blend",
+    "model": "blend",
+    "horizon_months": 1,
+    "development": {
+      "months": 786,
+      "separate_outcomes": 786,
+      "out_of_sample_r2": 0.016520868718499893,
+      "p_value": 0.0004,
+      "holm_p_value": 0.0008,
+      "interval_factor": 0.8443935735084975,
+      "beat_rate": 0.503308052283363
+    },
+    "chronos_3_alone_r2": -0.003688659099443159,
+    "chronos_3_share": 0.4,
+    "chronos_3_weights": {
+      "constant": 0.013986490306458875,
+      "terms": [
+        {
+          "feature": "chronos-3",
+          "weight": 1.0290202759045577
+        }
+      ]
+    }
+  },
+  {
+    "study": "blend",
+    "model": "blend",
+    "horizon_months": 3,
+    "development": {
+      "months": 782,
+      "separate_outcomes": 260,
+      "out_of_sample_r2": 0.02503688916770408,
+      "p_value": 0.0154,
+      "holm_p_value": 0.0154,
+      "interval_factor": 0.8237602925773804,
+      "beat_rate": 0.48693888588426176
+    },
+    "chronos_3_alone_r2": 0.006373259579240953,
+    "chronos_3_share": 0.4,
+    "chronos_3_weights": {
+      "constant": 0.012412622465478524,
+      "terms": [
+        {
+          "feature": "chronos-3",
+          "weight": 0.9887118285057391
+        }
+      ]
+    }
+  }
+]

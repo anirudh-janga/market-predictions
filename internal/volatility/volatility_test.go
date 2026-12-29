@@ -42,3 +42,21 @@ func TestPastsThatSayNothing(t *testing.T) {
 		}
 	}
 }
+
+// A sum of three average months means no change, whatever the unit of the variances.
+func TestChangeOfASum(t *testing.T) {
+	past, err := volatility.NewPast(append(slices.Repeat([]float64{2}, 23), 26))
+	if err != nil {
+		t.Fatal(err)
+	}
+	relative := past.Relative()
+	if math.Abs(relative[0]-2.0/3) > 1e-12 || math.Abs(relative[23]-26.0/3) > 1e-12 {
+		t.Errorf("relative variances %v, want two thirds and then 26 thirds", relative)
+	}
+	if got, err := volatility.ChangeOf(12, 3); err != nil || math.Abs(got-math.Log(2)) > 1e-12 {
+		t.Errorf("four times the variance is a change of %v, %v, want log 2", got, err)
+	}
+	if _, err := volatility.ChangeOf(0, 3); err == nil {
+		t.Error("a sum of zero was accepted")
+	}
+}
