@@ -1,4 +1,4 @@
-// Package verdict settles a forecast with the prices that came after it.
+// Package verdict settles a forecast or an opinion with the prices that came after it.
 package verdict
 
 import (
