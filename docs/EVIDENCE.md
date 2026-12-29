@@ -9,7 +9,7 @@ Fifteen models were tested at one month and at one quarter on 2026-12-29:
   until there are five more years of data.
 
 Until that day the program forecast one to five years ahead; those [48 tests](#one-to-five-years)
-all failed.
+all failed. [Options prices](#options-prices) were tested as well, and failed.
 
 The rules were written down before any result was seen, in
 [PREREGISTRATION.md](PREREGISTRATION.md). Development used outcomes that ended by 2006. The held-back
@@ -47,6 +47,37 @@ The tests were of industries. A single company moves more, and jumps on its own 
 model does there is not known, and past forecasts will show it. A look at one company, IBM since
 2005, was mixed: its ranges scored 2% better than the average at a month and 2% worse at a
 quarter. One company is too little to conclude anything from.
+
+## Options prices
+
+The price of an option shows how much its buyers and sellers expect a share to move. The question was
+whether adding that to `three-windows` makes its forecast for a quarter better. The test was
+registered on 2026-12-29 and run once. **It failed, so options prices have no weight in the
+prediction (grade D).**
+
+The test used the VIX, which is what options on the 500 largest US companies expect, for forecasts made
+from 1993-03 to 2006-09. That is 163 months. R² is the share of the squared error of `three-windows`
+that was removed.
+
+| Forecast | R² | p |
+|---|---|---|
+| `three-windows` mixed with options, at the weight that did best so far | +8.5% | 0.19 |
+| Options alone, corrected for expecting too much | -2.0% | not a test |
+| Options alone, as they are | -111% | not a test |
+
+- **The mix did better, but it may be luck.** With no true advantage, a result this good comes up in
+  about one of five such tests. The limit was one in twenty.
+- **Options expected far too much movement.** Taken as they are, they are much worse than looking at
+  how much prices moved lately.
+- **What is not known.** The data since 2007 and the check on Apple were not looked at, because the
+  rules keep them for ideas that pass. The options behind the VIX end in 30 days, not in a quarter, and
+  no free source has a long history for many single companies. So this does not show that
+  options are useless, only that there is no good evidence here that they help.
+
+The figures as saved are in [evidence/options-2026-12-29.json](evidence/options-2026-12-29.json).
+The code of the test is not in the program. The last commit that had it is
+[`3e8e890`](https://github.com/anirudh-janga/market-predictions/tree/3e8e89067bd03764faf81263542b1b1271048f97), where
+`go run ./cmd/study refresh` and then `go run ./cmd/study -results <new file> options` repeat it.
 
 ## Returns
 
