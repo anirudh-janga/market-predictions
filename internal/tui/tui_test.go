@@ -3,6 +3,7 @@ package tui_test
 import (
 	"context"
 	"errors"
+	"image/color"
 	"io"
 	"os"
 	"path/filepath"
@@ -243,6 +244,18 @@ func TestAStockOpensInPlace(t *testing.T) {
 	}
 	s.press("/bad", "enter", "enter")
 	s.shows("no prices", "i imports prices from a file")
+}
+
+func TestColoursFollowTheBackground(t *testing.T) {
+	s := open(t)
+	dark, words := s.model.View().Content, s.text()
+	s.send(tea.BackgroundColorMsg{Color: color.White})
+	if s.model.View().Content == dark {
+		t.Error("a light terminal gets the colours for a dark one")
+	}
+	if s.text() != words {
+		t.Error("the colours change the text")
+	}
 }
 
 func TestTabs(t *testing.T) {
@@ -494,7 +507,7 @@ func watching(t *testing.T) (s *screen, look func()) {
 	fake := newService()
 	s = &screen{t: t, service: fake, model: tui.New(context.Background(), fake, fake, tui.Every{Look: 1, Retry: 1})}
 	batch, ok := s.model.Init()().(tea.BatchMsg)
-	if !ok || len(batch) != 4 {
+	if !ok || len(batch) != 5 {
 		t.Fatal("opening does not start a timer")
 	}
 	s.finish(batch[0])

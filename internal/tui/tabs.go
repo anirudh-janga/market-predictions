@@ -20,15 +20,15 @@ type tabs struct {
 	current int
 }
 
-// set replaces what the tabs hold.
-func (t tabs) set(views []outline.View) tabs {
+// set replaces what the tabs hold and how it looks.
+func (t tabs) set(views []outline.View, look tree.Styles) tabs {
 	next := tabs{current: t.current}
 	for _, v := range views {
 		one := tab{id: v.ID, title: v.Title, empty: v.Empty}
 		if i := t.index(v.ID); i >= 0 {
 			one.tree = t.all[i].tree
 		}
-		one.tree = one.tree.SetNodes(v.Nodes...)
+		one.tree = one.tree.Styled(look).SetNodes(v.Nodes...)
 		next.all = append(next.all, one)
 	}
 	return next

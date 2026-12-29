@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/anirudh-janga/market-predictions/internal/tree"
@@ -37,12 +38,13 @@ func TestOpeningAndClosing(t *testing.T) {
 	m := open(t, build())
 	m = open(t, m.Move(1))
 	want := []string{
-		"▾ Fruit",
-		"  ▾ ◐ Citrus",
-		"      sour · yellow or green",
-		"      Lemon",
-		"      Lime",
-		"    ● Fig",
+		"  ▾ Fruit",
+		"▌ ├─ ▾ ◐ Citrus",
+		"▌ │    sour · yellow or green",
+		"  │  ├─ • Lemon",
+		"  │  └─ • Lime",
+		"  └─ ● Fig",
+		"",
 		"  ✗ Salt",
 		"    one",
 		"    two",
@@ -54,7 +56,7 @@ func TestOpeningAndClosing(t *testing.T) {
 	if got := m.Selected(); !slices.Equal(got, tree.Path{"fruit", "citrus"}) {
 		t.Errorf("Out selected %v", got)
 	}
-	if got := lines(m.Out()); len(got) != 7 { // closes the branch
+	if got := lines(m.Out()); len(got) != 8 { // closes the branch
 		t.Errorf("after closing: %q", got)
 	}
 	if _, ok := m.Move(9).Toggle(); ok {
@@ -65,7 +67,7 @@ func TestOpeningAndClosing(t *testing.T) {
 func TestEarlierValuesDoNotChange(t *testing.T) {
 	before := build()
 	_ = open(t, before)
-	if got := lines(before); len(got) != 4 {
+	if got := lines(before); len(got) != 5 {
 		t.Errorf("opening a copy changed the original: %q", got)
 	}
 }
@@ -91,22 +93,22 @@ func TestScrollingShowsTheWholeItem(t *testing.T) {
 		by   int
 		want []string
 	}{
-		{1, []string{"  ✗ Salt", "    one", "    two"}},
-		{-1, []string{"▸ Fruit", "  ✗ Salt", "    one"}},
+		{1, []string{"▌ ✗ Salt", "▌   one", "▌   two"}},
+		{-1, []string{"▌ ▸ Fruit", "", "  ✗ Salt"}},
 	} {
 		m = m.Move(step.by)
 		if got := lines(m); !slices.Equal(got, step.want) {
 			t.Errorf("after moving %d: %q, want %q", step.by, got, step.want)
 		}
 	}
-	if got := lines(build().SetSize(40, 1).Move(1)); !slices.Equal(got, []string{"  ✗ Salt"}) {
+	if got := lines(build().SetSize(40, 1).Move(1)); !slices.Equal(got, []string{"▌ ✗ Salt"}) {
 		t.Errorf("an item taller than the screen shows %q, want its start", got)
 	}
 }
 
 func TestTheScreenFillsWhenThereIsRoom(t *testing.T) {
 	m := open(t, build()).Move(9).SetSize(40, 2).SetSize(40, 20)
-	if got := lines(m); len(got) != 7 {
+	if got := lines(m); len(got) != 8 {
 		t.Errorf("a taller screen still hides items: %q", got)
 	}
 	m = open(t, build()).SetSize(40, 3).Move(9).SetNodes(tree.Leaf("a", "A"), tree.Leaf("b", "B"))
@@ -117,7 +119,7 @@ func TestTheScreenFillsWhenThereIsRoom(t *testing.T) {
 
 func TestLineBreaksInText(t *testing.T) {
 	m := tree.Model{}.SetSize(40, 9).SetNodes(tree.Leaf("a", "two\nlines").With(tree.Failed, "first\nsecond\tpart"))
-	if got, want := lines(m), []string{"  ✗ two lines", "    first", "    second part"}; !slices.Equal(got, want) {
+	if got, want := lines(m), []string{"▌ ✗ two lines", "▌   first", "▌   second part"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -154,7 +156,7 @@ func TestWorkingItemsMove(t *testing.T) {
 		seen[ansi.Strip(m.View())] = true
 		m = m.Animate()
 	}
-	if len(seen) != 4 || !seen["  ◐ a\n  ● b"] || !seen["  ◑ a\n  ● b"] {
+	if len(seen) != 4 || !seen["▌ ◐ a\n  ● b"] || !seen["▌ ◑ a\n  ● b"] {
 		t.Errorf("the frames are %v", seen)
 	}
 }
@@ -162,14 +164,14 @@ func TestWorkingItemsMove(t *testing.T) {
 func TestText(t *testing.T) {
 	m := tree.Model{}.SetSize(16, 20).SetNodes(
 		tree.Branch("a", "A", tree.Leaf("b", "B")).With(tree.None, "note").Holding("one two three\n\n  four five six"), tree.Leaf("c", "C").Holding(""))
-	if got := lines(m); !slices.Equal(got, []string{"▸ A", "    note", "  C"}) {
+	if got := lines(m); !slices.Equal(got, []string{"▌ ▸ A", "▌   note", "", "  • C"}) {
 		t.Errorf("closed it shows %q", got)
 	}
-	want := []string{"▾ A", "    note", "    one two", "    three", "    ", "      four five", "      six", "    B", "  C"}
+	want := []string{"▌ ▾ A", "▌   note", "▌   one two", "▌   three", "▌   ", "▌     four five", "▌     six", "  └─ • B", "", "  • C"}
 	if got := lines(open(t, m)); !slices.Equal(got, want) {
 		t.Errorf("open it shows %q, want %q", got, want)
 	}
-	if got := lines(m.Open().Out()); len(got) != 3 {
+	if got := lines(m.Open().Out()); len(got) != 4 {
 		t.Errorf("closed again it shows %q", got)
 	}
 	if _, ok := m.Move(1).Toggle(); ok {
@@ -183,7 +185,7 @@ func TestLongTextScrolls(t *testing.T) {
 		by   int
 		want string
 	}{
-		{0, "▾ A|1|2"}, {1, "1|2|3"}, {1, "2|3|4"}, {1, "3|4|B"}, {-1, "2|3|4"}, {-1, "1|2|3"}, {-9, "▾ A|1|2"}, {9, "2|3|4"},
+		{0, "▾ A|1|2"}, {1, "1|2|3"}, {1, "2|3|4"}, {1, "4||• B"}, {-1, "2|3|4"}, {-1, "1|2|3"}, {-9, "▾ A|1|2"}, {9, "2|3|4"},
 	} {
 		if step.by != 0 {
 			m = m.Move(step.by)
@@ -191,10 +193,32 @@ func TestLongTextScrolls(t *testing.T) {
 		m = m.SetNodes(tree.Leaf("a", "A").Holding("1\n2\n3\n4"), tree.Leaf("b", "B")) // new results keep the place
 		got := lines(m)
 		for j := range got {
-			got[j] = strings.TrimSpace(got[j])
+			got[j] = strings.Trim(got[j], "▌ ")
 		}
 		if text := strings.Join(got, "|"); text != step.want {
 			t.Errorf("step %d shows %q, want %q", i, text, step.want)
 		}
+	}
+}
+
+func TestOnlyAPlainListHasNoBlankLines(t *testing.T) {
+	a, b := tree.Branch("a", "A", tree.Leaf("x", "X")), tree.Leaf("b", "B")
+	m := tree.Model{}.SetSize(20, 9).SetNodes(a, b)
+	if got, want := lines(m), []string{"▌ ▸ A", "  • B"}; !slices.Equal(got, want) {
+		t.Errorf("a plain list shows %q, want %q", got, want)
+	}
+	if got, want := lines(m.Open()), []string{"▌ ▾ A", "  └─ • X", "", "  • B"}; !slices.Equal(got, want) {
+		t.Errorf("with an open item it shows %q, want %q", got, want)
+	}
+}
+
+func TestStylesColourWithoutChangingTheText(t *testing.T) {
+	bold := lipgloss.NewStyle().Bold(true)
+	m := build().Styled(tree.Styles{Cursor: bold, Guide: bold, Title: bold, Note: bold, Signs: map[tree.Status]lipgloss.Style{tree.Failed: bold}})
+	if m.View() == build().View() {
+		t.Error("the styles change nothing")
+	}
+	if got, want := lines(m), lines(build()); !slices.Equal(got, want) {
+		t.Errorf("styled text is %q, want %q", got, want)
 	}
 }

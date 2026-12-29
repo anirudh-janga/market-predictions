@@ -162,10 +162,13 @@ will call the worker for it.
 An experiment, for fun. Not financial advice; ...
 ● data updated today · ● worker ready
 [1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data
-  ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
-    neutral · an agent's view of 2026-12-28, untested
-    $281.79 · $266.3 billion
-  ◐ NVDA · NVIDIA CORP
+▌ ▾ ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
+▌   neutral · an agent's view of 2026-12-28, untested
+▌   $281.79 · $266.3 billion
+  ├─ ▸ Fair value · not tested
+  └─ ▸ Limits
+
+  ▸ ◐ NVDA · NVIDIA CORP
     being analysed
 ↑↓ move · tab next view · enter open or close · x remove · / find · q quit
 ```
@@ -177,6 +180,9 @@ An experiment, for fun. Not financial advice; ...
 - A stock is analysed as soon as it is followed, whoever followed it.
 - Each tab is a view of its own, and keeps what is open and selected in it.
 - Status: `●` ready, `◐` working, `○` no data, `✗` failed. Never by colour alone.
+- The look follows career-os, another terminal program of the owner: a bar marks the selected item,
+  thin lines join what belongs together, and greys with one accent leave colour for what went
+  well or wrong. All colours are in one file, for dark and for light terminals.
 - The tree is a component of its own that knows nothing about companies.
 
 ### Agent runs in tmux (removed)
@@ -272,6 +278,7 @@ analysis is what the user starts.
 | 76 | Chances instead of a range | Every outlook shows the chances of a gain, a loss and a move over 10%; the range is saved but not shown; past forecasts show how often each chance came true |
 | 77 | One word for each stock | A stock shows bullish, neutral or bearish: the newest view of an agent, with its date, marked untested; neutral without one or after a quarter; the chances show once it is open |
 | 78 | Record of the agents' views | Every opinion is settled with the price a quarter later; past forecasts compare bullish, neutral and bearish ones |
+| 79 | Tree in the look of career-os | A bar beside the selected item, guide lines, bold names, one accent; readable without colour and on light and dark terminals |
 
 ## Not planned
 

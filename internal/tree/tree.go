@@ -29,17 +29,14 @@ func (s Status) String() string { return [...]string{"", "●", "◐", "○", "�
 // turning is the sign of Working, frame by frame.
 var turning = [...]string{"◐", "◓", "◑", "◒"}
 
-var statusStyles = map[Status]lipgloss.Style{
-	Ready:   lipgloss.NewStyle().Foreground(lipgloss.Green),
-	Working: lipgloss.NewStyle().Foreground(lipgloss.Yellow),
-	Empty:   lipgloss.NewStyle().Faint(true),
-	Failed:  lipgloss.NewStyle().Foreground(lipgloss.Red),
+// Styles is how the tree looks. The zero value has no colours, and everything can still be read.
+type Styles struct {
+	Cursor lipgloss.Style // the bar beside the selected item
+	Guide  lipgloss.Style // the lines between items, and the dots between facts
+	Title  lipgloss.Style // the first fact about an item that opens
+	Note   lipgloss.Style // what matters less
+	Signs  map[Status]lipgloss.Style
 }
-
-var (
-	selectedStyle = lipgloss.NewStyle().Reverse(true)
-	noteStyle     = lipgloss.NewStyle().Faint(true)
-)
 
 // Node is an item. One with children is a branch, any other a leaf. Either can hold text.
 type Node struct {
@@ -97,7 +94,8 @@ func (p Path) key() string { return strings.Join(p, "\x00") }
 type row struct {
 	node  Node
 	path  Path
-	depth int
+	first string // guide lines before its title
+	rest  string // guide lines before what follows the title
 }
 
 // Model is the tree and what the user sees of it. The zero value is an empty tree.
@@ -110,6 +108,13 @@ type Model struct {
 	width    int
 	height   int
 	frame    int // of the signs that move
+	styles   Styles
+}
+
+// Styled returns the tree with another look.
+func (m Model) Styled(s Styles) Model {
+	m.styles = s
+	return m
 }
 
 // SetNodes replaces the items. Branches stay open and the same item stays selected, as far
@@ -138,13 +143,13 @@ func (m Model) Selected() Path {
 // While part of the selected item is off the screen that way, it scrolls that many lines
 // instead, so that long text can be read.
 func (m Model) Move(by int) Model {
-	first, last := m.extent()
-	switch end := last - m.height; {
+	at, _ := m.extent()
+	switch end := at.last - m.height; {
 	case by > 0 && m.top < end:
 		m.top = min(m.top+by, end)
 		return m
-	case by < 0 && m.top > first:
-		m.top = max(m.top+by, first)
+	case by < 0 && m.top > at.first:
+		m.top = max(m.top+by, at.first)
 		return m
 	}
 	m.selected = min(max(m.selected+by, 0), max(len(m.rows)-1, 0))
@@ -203,7 +208,7 @@ func (m Model) setOpen(path Path, open bool) Model {
 // arrange lists the visible items again and selects the one at the path, or its nearest
 // parent that is still there.
 func (m Model) arrange(selected Path) Model {
-	m.rows = m.visible(nil, m.roots, nil)
+	m.rows = m.visible(nil, m.roots, row{})
 	m.selected = min(m.selected, max(len(m.rows)-1, 0))
 	for n := len(selected); n > 0; n-- {
 		same := func(r row) bool { return slices.Equal(r.path, selected[:n]) }
@@ -215,80 +220,159 @@ func (m Model) arrange(selected Path) Model {
 	return m.scroll()
 }
 
-func (m Model) visible(rows []row, nodes []Node, parent Path) []row {
-	for _, n := range nodes {
-		path := append(slices.Clone(parent), n.id)
-		rows = append(rows, row{n, path, len(parent)})
-		if m.open[path.key()] {
-			rows = m.visible(rows, n.children, path)
+func (m Model) visible(rows []row, nodes []Node, parent row) []row {
+	for i, n := range nodes {
+		r := row{node: n, path: append(slices.Clone(parent.path), n.id)}
+		switch {
+		case len(parent.path) == 0: // the top has no guide lines
+		case i == len(nodes)-1:
+			r.first, r.rest = parent.rest+"└─ ", parent.rest+"   "
+		default:
+			r.first, r.rest = parent.rest+"├─ ", parent.rest+"│  "
+		}
+		rows = append(rows, r)
+		if m.open[r.path.key()] {
+			rows = m.visible(rows, n.children, r)
 		}
 	}
 	return rows
 }
 
-// extent returns the lines that the selected item takes, from its first to before its last.
-func (m Model) extent() (first, last int) {
+// span is the lines that a row takes, from its first to before its last.
+type span struct{ first, last int }
+
+// spans returns where each row is. A blank line sets items at the top apart, unless both take
+// a single line, as in a plain list.
+func (m Model) spans() []span {
+	out := make([]span, len(m.rows))
+	line, alone := 0, true // alone: the item before takes a single line
+	for i, r := range m.rows {
+		height := m.lines(r)
+		top := len(r.path) == 1
+		if i > 0 && top && (!alone || height > 1) {
+			line++
+		}
+		alone = top && height == 1
+		out[i] = span{line, line + height}
+		line += height
+	}
+	return out
+}
+
+// lines returns how many lines draw returns.
+func (m Model) lines(r row) int {
+	n := 1 + len(r.node.notes)
+	if m.isOpen(r) {
+		for _, text := range r.node.text {
+			n += len(wrapped(text, m.room(r)))
+		}
+	}
+	return n
+}
+
+// room is the width that text has next to the guide lines.
+func (m Model) room(r row) int { return max(m.width-4-ansi.StringWidth(r.rest), 1) }
+
+// extent returns the lines that the selected item takes, and how many there are in all.
+func (m Model) extent() (selected span, total int) {
 	if len(m.rows) == 0 {
-		return 0, 0
+		return span{}, 0
 	}
-	for _, r := range m.rows[:m.selected] {
-		first += len(m.draw(r, false))
-	}
-	return first, first + len(m.draw(m.rows[m.selected], false))
+	all := m.spans()
+	return all[m.selected], all[len(all)-1].last
 }
 
 // scroll moves the screen as little as needed to show the selected item in full, or to fill
 // the screen with it if it is taller.
 func (m Model) scroll() Model {
-	first, last := m.extent()
-	total := last
-	for _, r := range m.rows[min(m.selected+1, len(m.rows)):] {
-		total += len(m.draw(r, false))
-	}
-	end := last - m.height
+	at, total := m.extent()
+	end := at.last - m.height
 	m.top = min(m.top, max(total-m.height, 0)) // no blank lines while items are hidden above
-	m.top = min(max(m.top, min(first, end)), max(first, end))
+	m.top = min(max(m.top, min(at.first, end)), max(at.first, end))
 	return m
 }
 
 // View draws the part of the tree that fits.
 func (m Model) View() string {
-	var lines []string
-	for i, r := range m.rows {
-		lines = append(lines, m.draw(r, i == m.selected)...)
+	_, total := m.extent()
+	shown := make([]string, max(min(m.height, total-m.top), 0))
+	for i, at := range m.spans() {
+		if at.last <= m.top || at.first >= m.top+m.height {
+			continue
+		}
+		for j, text := range m.draw(m.rows[i], i == m.selected) {
+			if line := at.first + j - m.top; line >= 0 && line < len(shown) {
+				shown[line] = text
+			}
+		}
 	}
-	lines = lines[min(m.top, len(lines)):]
-	return strings.Join(lines[:min(m.height, len(lines))], "\n")
+	return strings.Join(shown, "\n")
 }
 
 // draw returns the lines of an item: its title, its notes and, if it is open, its text.
 func (m Model) draw(r row, selected bool) []string {
-	indent := strings.Repeat("  ", r.depth)
-	marker := "  "
-	if r.node.opens() {
-		marker = "▸ "
-		if m.isOpen(r) {
-			marker = "▾ "
-		}
-	}
-	title := r.node.title
+	gutter := "  "
 	if selected {
-		title = selectedStyle.Render(title)
+		gutter = m.styles.Cursor.Render("▌") + " "
 	}
-	if r.node.status != None {
-		title = statusStyles[r.node.status].Render(m.sign(r.node.status)) + " " + title
-	}
-	lines := []string{m.cut(indent + marker + title)}
-	for _, note := range r.node.notes {
-		lines = append(lines, m.cut(indent+"    "+noteStyle.Render(note)))
+	lines := []string{m.cut(gutter + m.styles.Guide.Render(r.first) + m.marker(r) + " " + m.title(r.node))}
+	rest := gutter + m.styles.Guide.Render(r.rest) + "  "
+	for i, note := range r.node.notes {
+		style := m.styles.Note
+		if i == 0 { // the one that matters most
+			style = lipgloss.NewStyle()
+		}
+		lines = append(lines, m.cut(rest+dotted(note, style, m.styles.Guide)))
 	}
 	if !m.isOpen(r) {
 		return lines
 	}
-	for _, line := range r.node.text {
-		lines = append(lines, wrapped(indent+"    "+line, m.width)...)
+	for _, text := range r.node.text {
+		for _, part := range wrapped(text, m.room(r)) {
+			lines = append(lines, m.cut(rest+dotted(part, lipgloss.NewStyle(), m.styles.Guide)))
+		}
 	}
 	return lines
+}
+
+// marker says whether an item opens. The status of an item that does not takes its place.
+func (m Model) marker(r row) string {
+	switch {
+	case m.isOpen(r):
+		return m.styles.Guide.Render("▾")
+	case r.node.opens():
+		return m.styles.Guide.Render("▸")
+	case r.node.status != None:
+		return m.sign(r.node.status)
+	default:
+		return m.styles.Guide.Render("•")
+	}
+}
+
+func (m Model) title(n Node) string {
+	if !n.opens() {
+		return dotted(n.title, lipgloss.NewStyle(), m.styles.Guide)
+	}
+	name, facts, more := strings.Cut(n.title, dot)
+	text := m.styles.Title.Render(name)
+	if more {
+		text += m.styles.Guide.Render(dot) + dotted(facts, lipgloss.NewStyle(), m.styles.Guide)
+	}
+	if n.status != None {
+		text = m.sign(n.status) + " " + text
+	}
+	return text
+}
+
+const dot = " · "
+
+// dotted draws facts with dots between them, each kind in a style of its own.
+func dotted(text string, facts, dots lipgloss.Style) string {
+	parts := strings.Split(text, dot)
+	for i, part := range parts {
+		parts[i] = facts.Render(part)
+	}
+	return strings.Join(parts, dots.Render(dot))
 }
 
 // wrapped breaks a line so that what follows stays below its start.
@@ -313,10 +397,11 @@ func (m Model) Animate() Model {
 
 func (m Model) sign(s Status) string {
 	const framesPerSign = 2
+	sign := s.String()
 	if s == Working {
-		return turning[m.frame/framesPerSign%len(turning)]
+		sign = turning[m.frame/framesPerSign%len(turning)]
 	}
-	return s.String()
+	return m.styles.Signs[s].Render(sign)
 }
 
 func (m Model) cut(line string) string { return ansi.Truncate(line, m.width, "…") }
