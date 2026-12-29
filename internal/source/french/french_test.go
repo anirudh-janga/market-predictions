@@ -101,18 +101,15 @@ func TestDeciles(t *testing.T) {
 }
 
 func TestFactors(t *testing.T) {
-	got, err := fetch(t, "Europe_5_Factors", factorFile)
+	got, err := fetch(t, "F-F_Research_Data_Factors", factorFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	only(t, got[series.Factor("europe", "hml")], "1990-07", -0.0036)
+	only(t, got[series.MarketExcess], "1990-07", 0.0077)
+	only(t, got[series.Bills], "1990-07", 0.0068)
 
-	got, err = fetch(t, "F-F_Research_Data_5_Factors_2x3", factorFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 {
-		t.Errorf("the US five-factor file gave %d series, want only rmw and cma", len(got))
+	if _, err := fetch(t, "F-F_Research_Data_Factors", strings.ReplaceAll(factorFile, "Mkt-RF", "Market")); err == nil {
+		t.Error("a file without the market was accepted")
 	}
 }
 

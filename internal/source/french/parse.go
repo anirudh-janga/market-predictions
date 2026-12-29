@@ -10,6 +10,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
+	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
 const (
@@ -108,7 +109,7 @@ func parseDeciles(lines []string, p premium.Premium) (Observations, error) {
 	return out, nil
 }
 
-func parseFactors(lines []string, market string, only []string) (Observations, error) {
+func parseFactors(lines []string) (Observations, error) {
 	t, err := parseTable(lines)
 	if err != nil {
 		return nil, err
@@ -116,30 +117,17 @@ func parseFactors(lines []string, market string, only []string) (Observations, e
 	out := Observations{}
 	for _, r := range t.rows {
 		for i, x := range r.values {
-			factor := factorName(t.columns[i])
-			if len(only) > 0 && !slices.Contains(only, factor) {
-				continue
-			}
-			if err := out.observe(series.Factor(market, factor), r.month, x); err != nil {
+			if err := out.observe(series.Factor(strings.ToLower(t.columns[i])), r.month, x); err != nil {
 				return nil, err
 			}
 		}
 	}
-	for _, factor := range only {
-		if len(out[series.Factor(market, factor)]) == 0 {
-			return nil, fmt.Errorf("factor %s is missing", factor)
+	for _, name := range []timeline.Name{series.MarketExcess, series.Bills} {
+		if len(out[name]) == 0 {
+			return nil, fmt.Errorf("%s is missing", name)
 		}
 	}
 	return out, nil
-}
-
-// factorName hides that the library calls momentum "Mom" in the US and "WML" elsewhere.
-func factorName(column string) string {
-	name := strings.ToLower(column)
-	if name == "mom" {
-		return "wml"
-	}
-	return name
 }
 
 // parseBreakpoints reads rows of a date, firm counts, and the 5th to 100th percentiles.

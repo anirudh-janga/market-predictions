@@ -12,9 +12,7 @@ import (
 
 // The studies. Tests are corrected for multiplicity within each.
 const (
-	StudyMarket       = "market"
 	StudyCrossSection = "cross-section"
-	StudyCrowding     = "crowding"
 	StudyVolatility   = "volatility"
 )
 
@@ -24,7 +22,6 @@ type trial struct {
 	build    func(context.Context, study.Source, domain.Horizon) (study.Study, error)
 	baseline model.Model
 	models   []model.Model
-	combine  bool // also test the combinations of these models and the baseline
 }
 
 // PremiumModel returns the registered model for a premium: excess return in proportion to
@@ -33,13 +30,10 @@ func PremiumModel(p premium.Premium) (model.Model, error) {
 	return model.TunedTilt(model.NewTilt(p.Model(), model.Zero{}, study.Score, model.Positive))
 }
 
-// trials lists every registered hypothesis.
+// trials lists the registered hypotheses whose code is still here. docs/EVIDENCE.md has the
+// results of all.
 func trials() ([]trial, error) {
-	market, err := marketModels()
-	if err != nil {
-		return nil, err
-	}
-	out := []trial{{study: StudyMarket, build: study.Market, baseline: model.Mean{}, models: market, combine: true}}
+	var out []trial
 	for _, p := range premium.All() {
 		excess, err := PremiumModel(p)
 		if err != nil {
@@ -52,14 +46,9 @@ func trials() ([]trial, error) {
 			},
 		})
 	}
-	crowding, err := model.TunedTilt(model.NewTilt("crowding", model.Mean{}, study.ShareGain, model.Negative))
-	if err != nil {
-		return nil, err
-	}
-	return append(out,
-		trial{study: StudyVolatility, build: study.Movement, baseline: volatility.Baseline(), models: volatilityModels()},
-		trial{study: StudyCrowding, build: study.Crowding, baseline: model.Mean{}, models: []model.Model{crowding}},
-	), nil
+	return append(out, trial{
+		study: StudyVolatility, build: study.Movement, baseline: volatility.Baseline(), models: volatilityModels(),
+	}), nil
 }
 
 func volatilityModels() []model.Model {
@@ -68,21 +57,4 @@ func volatilityModels() []model.Model {
 		out = append(out, m)
 	}
 	return out
-}
-
-func marketModels() ([]model.Model, error) {
-	cape, err := model.TunedTilt(model.NewCentredTilt("cape", model.Mean{}, study.LogCAPE, model.Negative))
-	if err != nil {
-		return nil, err
-	}
-	regime, err := model.TunedRegime("regime", study.Volatility12)
-	if err != nil {
-		return nil, err
-	}
-	neighbours, err := model.TunedNeighbours("neighbours",
-		study.AnnualReturn(0), study.AnnualReturn(1), study.AnnualReturn(2), study.AnnualReturn(3))
-	if err != nil {
-		return nil, err
-	}
-	return []model.Model{cape, regime, neighbours}, nil
 }

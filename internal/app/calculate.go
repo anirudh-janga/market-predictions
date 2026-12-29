@@ -20,7 +20,6 @@ import (
 // Calculator does the numerical work.
 type Calculator interface {
 	MeanAboveZero(context.Context, compute.MeanInput) (compute.MeanTest, error)
-	Volatility(context.Context, compute.VolatilityInput) (compute.Volatility, error)
 	Simulation(context.Context, compute.SimulationInput) (compute.Simulation, error)
 	State() compute.State
 }
@@ -94,11 +93,6 @@ func kinds() []kind {
 			Kind{"returns", "Average return", "Average yearly return so far, and whether it could be luck."},
 			averageReturn,
 			"describes the past; it is not a forecast",
-		},
-		{
-			Kind{"volatility", "Expected volatility", "Volatility over one month and one quarter from a model in which it changes."},
-			expectedVolatility,
-			"failed as a forecast of US market risk over one to five years; not tested over a quarter",
 		},
 		{
 			Kind{"simulation", "Simulated paths", "Ten thousand price paths over a quarter, drawn from past shocks."},

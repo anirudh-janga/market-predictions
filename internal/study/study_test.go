@@ -31,12 +31,12 @@ func (f fake) Series(_ context.Context, name timeline.Name) (timeline.Series, er
 	return s, nil
 }
 
-func (f fake) add(t *testing.T, name timeline.Name, lag int, value func(i int) float64) {
+func (f fake) add(t *testing.T, name timeline.Name, value func(i int) float64) {
 	t.Helper()
 	var obs []timeline.Observation
 	for i := range months {
 		m := start.Add(i)
-		o, err := timeline.Observe(m, value(i), m.Add(lag).End())
+		o, err := timeline.Observe(m, value(i), m.End())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,26 +55,22 @@ func world(t *testing.T, changed int) fake {
 	t.Helper()
 	before, after := rand.New(rand.NewPCG(1, 1)), rand.New(rand.NewPCG(2, 2))
 	f := fake{}
-	draw := func(lag int, centre, spread float64) func(int) float64 {
+	draw := func(centre, spread float64) func(int) float64 {
 		return func(i int) float64 {
 			x, y := before.Float64(), after.Float64()
-			if i+lag > changed {
+			if i > changed {
 				x = y
 			}
 			return centre + spread*(x-0.5)
 		}
 	}
-	f.add(t, series.StockPrice, 0, draw(0, 100, 20))
-	f.add(t, series.CPI, 1, draw(1, 10, 1))
-	f.add(t, series.Earnings, 6, draw(6, 8, 2))
-	for _, factor := range []string{"mkt-rf", "rf", "hml", "rmw", "cma", "wml"} {
-		f.add(t, series.Factor("us", factor), 0, draw(0, 0.005, 0.05))
-	}
+	f.add(t, series.MarketExcess, draw(0.005, 0.05))
+	f.add(t, series.Bills, draw(0.005, 0.05))
 	for _, asset := range series.DailyAssets() {
-		f.add(t, series.DailyVariance(asset), 0, draw(0, 1e-4, 1e-4))
+		f.add(t, series.DailyVariance(asset), draw(1e-4, 1e-4))
 	}
 	for d := 1; d <= 10; d++ {
-		f.add(t, series.Decile(premium.Value, d), 0, draw(0, 0.01, 0.1))
+		f.add(t, series.Decile(premium.Value, d), draw(0.01, 0.1))
 	}
 	return f
 }
@@ -88,12 +84,8 @@ func studies(t *testing.T, src study.Source) map[string]study.Study {
 		}
 		out[name] = s
 	}
-	market, err := study.Market(ctx, src, domain.OneQuarter)
-	add("market", market, err)
 	cross, err := study.CrossSection(ctx, src, premium.Value, domain.OneQuarter)
 	add("cross-section", cross, err)
-	crowding, err := study.Crowding(ctx, src, domain.OneQuarter)
-	add("crowding", crowding, err)
 	movement, err := study.Movement(ctx, src, domain.OneQuarter)
 	add("movement", movement, err)
 	return out
@@ -160,44 +152,24 @@ func near(t *testing.T, name string, got, want float64) {
 	}
 }
 
-func TestMarketFiguresByHand(t *testing.T) {
+func TestPastMarketByHand(t *testing.T) {
 	f := fake{}
-	f.add(t, series.StockPrice, 0, func(i int) float64 { return 100 * math.Exp(0.01*float64(i)) })
-	f.add(t, series.CPI, 1, func(i int) float64 { return 10 * math.Exp(0.002*float64(i)) })
-	f.add(t, series.MarketExcess, 0, func(i int) float64 { return 0.0001 * float64(i%2) })
-	f.add(t, series.Bills, 0, func(int) float64 { return 0.01 })
-	f.add(t, series.Earnings, 6, func(i int) float64 { return 5 * math.Exp(0.002*float64(i)) })
-	s, err := study.Market(context.Background(), f, domain.OneMonth)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Real earnings are always 0.5, so CAPE is the price over CPI, one month late, over 0.5.
-	cases, ok, err := s.CasesAt(start.Add(200))
-	if err != nil || !ok {
-		t.Fatalf("no case: %v", err)
-	}
-	x, err := cases[0].Feature(study.LogCAPE)
-	if err != nil {
-		t.Fatal(err)
-	}
-	near(t, "log CAPE", x, math.Log(100*math.Exp(2)/(10*math.Exp(0.398))/0.5))
-	// Every month from 120 on is an example; half return 1% and half 1.01%.
-	if got := settled(t, s, start.Add(300)); math.Abs(got-12*math.Log(1.01005)) > 1e-5 {
-		t.Errorf("return = %v a year", got)
-	}
+	f.add(t, series.MarketExcess, func(i int) float64 { return 0.0001 * float64(i%2) })
+	f.add(t, series.Bills, func(int) float64 { return 0.01 })
 	past, err := study.PastMarket(context.Background(), f, domain.OneMonth, start.Add(300))
 	if err != nil || len(past) != 301 {
 		t.Fatalf("%d past months, %v; want 301", len(past), err)
 	}
 	near(t, "first past month", past[0], 12*math.Log(1.01))
+	near(t, "second past month", past[1], 12*math.Log(1.0101))
 }
 
 func TestCrossSectionMeasuresExcessOverTheMarket(t *testing.T) {
 	f := fake{}
-	f.add(t, series.MarketExcess, 0, func(int) float64 { return 0.004 })
-	f.add(t, series.Bills, 0, func(int) float64 { return 0.001 })
+	f.add(t, series.MarketExcess, func(int) float64 { return 0.004 })
+	f.add(t, series.Bills, func(int) float64 { return 0.001 })
 	for d := 1; d <= 10; d++ {
-		f.add(t, series.Decile(premium.Value, d), 0, func(int) float64 { return 0.01 })
+		f.add(t, series.Decile(premium.Value, d), func(int) float64 { return 0.01 })
 	}
 	s, err := study.CrossSection(context.Background(), f, premium.Value, domain.OneQuarter)
 	if err != nil {

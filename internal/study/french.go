@@ -5,19 +5,14 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/game"
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
-// Features of the studies on Ken French data.
-const (
-	Score     model.Feature = "score"      // from -1 to +1, the end expected to win
-	ShareGain model.Feature = "share-gain" // replicator share above an equal share
-
-)
+// Score is the feature of the study of premiums: from -1 to +1, the end expected to win.
+const Score model.Feature = "score"
 
 // MarketSeries names the series that MarketReturns reads.
 func MarketSeries() []timeline.Name {
@@ -80,61 +75,6 @@ func excessGrowth(r timeline.Reader, portfolios []timeline.Name, from domain.Mon
 			return nil, false
 		}
 		out[i] = (logGrowth(returns) - benchmark) * 12 / float64(months)
-	}
-	return out, true
-}
-
-// Crowding asks whether US factors earn less after capital has flowed into them, with flows
-// inferred from past returns by the replicator equation.
-func Crowding(ctx context.Context, src Source, h domain.Horizon) (Study, error) {
-	var names []timeline.Name
-	for _, f := range []string{"hml", "rmw", "cma", "wml"} {
-		names = append(names, series.Factor("us", f))
-	}
-	lib, first, last, err := load(ctx, src, names...)
-	if err != nil {
-		return Study{}, fmt.Errorf("crowding study: %w", err)
-	}
-	return Study{
-		first: first, last: last, horizon: h, library: lib,
-		cases: func(r timeline.Reader, t domain.Month) ([]model.Case, bool, error) {
-			return crowdingCases(r, names, t)
-		},
-		outcomes: func(r timeline.Reader, from domain.Month, months int) ([]float64, bool) {
-			growth, ok := totalGrowth(r, names, from.Add(months), months)
-			for i := range growth {
-				growth[i] *= 12 / float64(months)
-			}
-			return growth, ok
-		},
-	}, nil
-}
-
-func crowdingCases(r timeline.Reader, names []timeline.Name, t domain.Month) ([]model.Case, bool, error) {
-	growth, ok := totalGrowth(r, names, t, 60)
-	if !ok {
-		return nil, false, nil
-	}
-	cases := make([]model.Case, len(names))
-	for i, share := range game.ReplicatorShares(growth) {
-		gain := share - 1/float64(len(names))
-		c, err := model.NewCase(string(names[i]), map[model.Feature]float64{ShareGain: gain})
-		if err != nil {
-			return nil, false, err
-		}
-		cases[i] = c
-	}
-	return cases, true, nil
-}
-
-func totalGrowth(r timeline.Reader, names []timeline.Name, last domain.Month, months int) ([]float64, bool) {
-	out := make([]float64, len(names))
-	for i, name := range names {
-		returns, ok := r.Window(name, last, months)
-		if !ok {
-			return nil, false
-		}
-		out[i] = logGrowth(returns)
 	}
 	return out, true
 }

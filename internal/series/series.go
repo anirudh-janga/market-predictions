@@ -17,14 +17,6 @@ const (
 	Bills        timeline.Name = "us/factor/rf"
 )
 
-// The long history of US stocks, from Shiller.
-const (
-	StockPrice timeline.Name = "shiller/price"    // average of daily closes in the month
-	Dividend   timeline.Name = "shiller/dividend" // per share, annual rate
-	Earnings   timeline.Name = "shiller/earnings" // per share, trailing year
-	CPI        timeline.Name = "shiller/cpi"
-)
-
 // DailyMarket is the US market among the DailyAssets.
 const DailyMarket = "market"
 
@@ -50,9 +42,6 @@ func DailyGrowth(asset string) timeline.Name {
 	return timeline.Name("us/daily-growth/" + asset)
 }
 
-// Regions lists the markets outside the US with factor data.
-func Regions() []string { return []string{"europe", "japan", "asia-pacific", "emerging"} }
-
 // Decile names the monthly return of decile d of a sort, from 1 (lowest) to 10 (highest).
 func Decile(p premium.Premium, d int) timeline.Name {
 	return timeline.Name(fmt.Sprintf("us/%s/decile-%d", p, d))
@@ -64,11 +53,8 @@ func Breakpoint(p premium.Premium, percent int) timeline.Name {
 	return timeline.Name(fmt.Sprintf("us/%s/breakpoint-%d", p, percent))
 }
 
-// Factor names the monthly return of a factor in a market: "us" or a region. The factors
-// are mkt-rf, smb, hml, rmw, cma, wml and rf.
-func Factor(market, factor string) timeline.Name {
-	return timeline.Name(market + "/factor/" + factor)
-}
+// Factor names the monthly return of a US factor: mkt-rf, smb, hml or rf.
+func Factor(factor string) timeline.Name { return timeline.Name("us/factor/" + factor) }
 
 // Item is a line of a company's accounts.
 type Item string

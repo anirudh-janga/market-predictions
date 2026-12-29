@@ -58,8 +58,8 @@ func openAt(t *testing.T, path string) *store.Store {
 func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 	ctx, db := context.Background(), open(t)
 	today := domain.MonthOf(2026, time.December).End()
-	srv := library(t, "Japan_5_Factors", factorFile)
-	datasets := research.Datasets(srv.Client(), srv.URL, srv.URL+"/missing.xls")
+	srv := library(t, "F-F_Research_Data_Factors", factorFile)
+	datasets := research.Datasets(srv.Client(), srv.URL)
 
 	first, err := app.RefreshSeries(ctx, db, today, datasets)
 	if err != nil {
@@ -75,7 +75,7 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 	if added == 0 || failures != len(datasets)-1 {
 		t.Errorf("added %d figures with %d failures, want some and %d", added, failures, len(datasets)-1)
 	}
-	if _, err := db.Series(ctx, series.Factor("japan", "hml")); err != nil {
+	if _, err := db.Series(ctx, series.MarketExcess); err != nil {
 		t.Error(err)
 	}
 
@@ -93,7 +93,7 @@ func TestRefreshKeepsWhatWorkedAndNamesWhatFailed(t *testing.T) {
 func TestRefreshFailsWhenNothingWorked(t *testing.T) {
 	srv := library(t, "unknown", "")
 	_, err := app.RefreshSeries(context.Background(), open(t), domain.MonthOf(2026, time.December).End(),
-		research.Datasets(srv.Client(), srv.URL, srv.URL+"/missing.xls"))
+		research.Datasets(srv.Client(), srv.URL))
 	if err == nil {
 		t.Error("a refresh that stored nothing reported success")
 	}

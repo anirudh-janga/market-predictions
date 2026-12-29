@@ -32,7 +32,7 @@ func (f fake) Series(_ context.Context, name timeline.Name) (timeline.Series, er
 func world(t *testing.T, months int) fake {
 	t.Helper()
 	f := fake{}
-	names := []timeline.Name{series.StockPrice, series.Dividend, series.Earnings, series.CPI, series.MarketExcess, series.Bills}
+	names := []timeline.Name{series.MarketExcess, series.Bills}
 	for _, p := range premium.ForCompanies() {
 		for d := 1; d <= premium.Deciles; d++ {
 			names = append(names, series.Decile(p, d))
@@ -40,15 +40,11 @@ func world(t *testing.T, months int) fake {
 	}
 	for i, name := range names {
 		rng := rand.New(rand.NewPCG(1, uint64(i)))
-		centre, spread := 0.005, 0.05
-		if i < 4 { // levels, not returns
-			centre, spread = 100, 20
-		}
 		obs := make([]timeline.Observation, months)
 		for j := range obs {
 			m := start.Add(j)
 			var err error
-			if obs[j], err = timeline.Observe(m, centre+spread*(rng.Float64()-0.5), m.End()); err != nil {
+			if obs[j], err = timeline.Observe(m, 0.005+0.05*(rng.Float64()-0.5), m.End()); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -22,13 +22,12 @@ type Report struct {
 
 // Finding is the evidence for one model at one horizon.
 type Finding struct {
-	Study       string       `json:"study"`
-	Model       string       `json:"model"`
-	Months      int          `json:"horizon_months"`
-	Development Development  `json:"development"`
-	Holdout     *Holdout     `json:"holdout,omitempty"`
-	Replication *Replication `json:"replication,omitempty"`
-	Economics   *Economics   `json:"economics,omitempty"`
+	Study       string      `json:"study"`
+	Model       string      `json:"model"`
+	Months      int         `json:"horizon_months"`
+	Development Development `json:"development"`
+	Holdout     *Holdout    `json:"holdout,omitempty"`
+	Economics   *Economics  `json:"economics,omitempty"`
 }
 
 // Development holds results on outcomes that ended by the development cut-off.
@@ -54,13 +53,6 @@ type Holdout struct {
 	BrierReference float64 `json:"brier_reference"`
 }
 
-// Replication is the same premium measured outside the US.
-type Replication struct {
-	Months     int     `json:"months"`
-	AnnualMean float64 `json:"annual_mean"`
-	PValue     float64 `json:"p_value"`
-}
-
 // Economics is what holding the favoured deciles would have earned beyond the market in
 // the holdout, after assumed costs.
 type Economics struct {
@@ -71,7 +63,8 @@ type Economics struct {
 	DeflatedSharpe float64 `json:"deflated_sharpe"`
 }
 
-// Nonlinear is the surrogate-data test for structure beyond linear correlation.
+// Nonlinear is the surrogate-data test for structure beyond linear correlation, run on
+// 2026-12-29. Its code is gone, and the result is kept.
 type Nonlinear struct {
 	Months          int        `json:"months"`
 	PredictionError float64    `json:"prediction_error"`

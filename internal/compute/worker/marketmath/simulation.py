@@ -1,6 +1,5 @@
-"""Models of volatility that changes over time, and price paths simulated from them."""
+"""Price paths simulated from past shocks, with volatility that changes over time."""
 
-import math
 import warnings
 from dataclasses import dataclass
 
@@ -15,41 +14,6 @@ from marketmath.protocol import operation
 FEWEST_RETURNS = 120
 
 
-@dataclass(frozen=True)
-class VolatilityInput:
-    """Past returns, one per month, and how many months ahead to look."""
-
-    returns: list[float]
-    months: list[int]
-
-
-@dataclass(frozen=True)
-class VolatilityOutput:
-    """The standard deviation expected for the monthly returns over each number of months.
-
-    If the model does not fit, `fitted` is false and each figure is that of all past returns.
-    """
-
-    expected: list[float]
-    fitted: bool
-    persistence: float
-
-
-@operation("volatility")
-def volatility(given: VolatilityInput) -> VolatilityOutput:
-    """Forecast volatility by the model of Glosten, Jagannathan and Runkle (1993)."""
-    returns = series(given.returns, FEWEST_RETURNS, "returns")
-    within(len(given.months), 1, 100, "the number of horizons")
-    for months in given.months:
-        within(months, 1, 600, "each number of months")
-    fit = _fit(returns)
-    if fit is None:
-        return VolatilityOutput([float(returns.std(ddof=1))] * len(given.months), False, 0.0)
-    variance = fit.forecast(horizon=max(given.months)).variance.to_numpy()[-1]
-    expected = [math.sqrt(variance[:months].mean()) / PERCENT for months in given.months]
-    return VolatilityOutput(expected, True, _persistence(fit))
-
-
 PERCENT = 100
 """The model is fitted to returns in percent, because its search fails on very small numbers."""
 
@@ -59,7 +23,7 @@ HIGHEST_PERSISTENCE = 1 - 1e-6
 
 
 def _fit(returns: Vector) -> ARCHModelResult | None:
-    """Fit with one lag of each term, a constant mean and Student-t errors.
+    """Fit the model of Glosten, Jagannathan and Runkle (1993) with Student-t errors.
 
     Returns None if the search fails or finds a volatility that never settles.
     """

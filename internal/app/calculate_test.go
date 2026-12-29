@@ -36,10 +36,6 @@ func (c *calculator) MeanAboveZero(_ context.Context, in compute.MeanInput) (com
 	return compute.MeanTest{Mean: 0.01, StandardError: 0.002, PValue: 0.04}, c.saw(in.Values)
 }
 
-func (c *calculator) Volatility(_ context.Context, in compute.VolatilityInput) (compute.Volatility, error) {
-	return compute.Volatility{Expected: []float64{0.04, 0.05, 0.06}, Fitted: true, Persistence: 0.9}, c.saw(in.Returns)
-}
-
 func (c *calculator) Simulation(_ context.Context, in compute.SimulationInput) (compute.Simulation, error) {
 	return compute.Simulation{Bands: []compute.Band{{Months: 60, Low: 0.5, Lower: 0.9, Middle: 1.4, Upper: 2, High: 3}}, Loss: 0.3}, c.saw(in.Returns)
 }
@@ -139,15 +135,6 @@ func TestAPartlyCoveredMonthIsLeftOut(t *testing.T) {
 	clock.now = clock.now.AddDate(0, 2, 0)
 	if got, err := s.Calculate(ctx, "returns", "EXM"); err != nil || got.To != "2026-06" {
 		t.Errorf("used months up to %s, %v; July ended without prices after the 10th", got.To, err)
-	}
-}
-
-func TestGradesAreShown(t *testing.T) {
-	t.Parallel()
-	s, _, _ := calculating(t)
-	got, err := s.Calculate(context.Background(), "volatility", app.USMarket)
-	if err != nil || !strings.Contains(got.Evidence, "failed") {
-		t.Errorf("evidence is %q, %v; the model failed its test", got.Evidence, err)
 	}
 }
 

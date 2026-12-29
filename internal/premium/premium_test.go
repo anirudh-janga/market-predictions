@@ -10,16 +10,16 @@ import (
 // The figures of docs/PREREGISTRATION.md, copied from there.
 func TestTableIsAsRegistered(t *testing.T) {
 	registered := []struct {
-		sort, model, factor string
-		winner              int // the decile claimed to do best
-		cost                float64
+		sort, model string
+		winner      int // the decile claimed to do best
+		cost        float64
 	}{
-		{"value", "value", "hml", 10, 0.006},
-		{"profitability", "profitability", "rmw", 10, 0.004},
-		{"investment", "investment", "cma", 1, 0.012},
-		{"momentum", "momentum", "wml", 10, 0.03},
-		{"variance", "low-volatility", "", 1, 0.006},
-		{"beta", "low-beta", "", 1, 0.006},
+		{"value", "value", 10, 0.006},
+		{"profitability", "profitability", 10, 0.004},
+		{"investment", "investment", 1, 0.012},
+		{"momentum", "momentum", 10, 0.03},
+		{"variance", "low-volatility", 1, 0.006},
+		{"beta", "low-beta", 1, 0.006},
 	}
 	all := premium.All()
 	if len(all) != len(registered) {
@@ -27,9 +27,8 @@ func TestTableIsAsRegistered(t *testing.T) {
 	}
 	for i, want := range registered {
 		p := all[i]
-		factor, replicated := p.Factor()
-		if p.String() != want.sort || p.Model() != want.model || factor != want.factor || replicated != (want.factor != "") {
-			t.Errorf("got %s, %s, %q; want %s, %s, %q", p, p.Model(), factor, want.sort, want.model, want.factor)
+		if p.String() != want.sort || p.Model() != want.model {
+			t.Errorf("got %s, %s; want %s, %s", p, p.Model(), want.sort, want.model)
 		}
 		if p.Cost() != want.cost || p.Score(want.winner) != 1 || p.Score(11-want.winner) != -1 {
 			t.Errorf("%s: cost %v, scores %v and %v", p, p.Cost(), p.Score(want.winner), p.Score(11-want.winner))
