@@ -94,7 +94,7 @@ func New(ctx context.Context, s Service, version string) *mcp.Server {
 	}, t.evidence)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "review_forecasts",
-		Description: "Compare past forecasts with what happened since. Lists those that are due, and only counts the ones still waiting unless asked.",
+		Description: "Compare past forecasts with what happened since, and the methods behind them with the plain average. Lists those that are due, and only counts the ones still waiting unless asked.",
 		Annotations: reads(),
 	}, t.review)
 	t.addResearch(server)

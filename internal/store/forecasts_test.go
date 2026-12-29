@@ -30,8 +30,16 @@ func forecast(t *testing.T, middle float64) domain.Forecast {
 	if err != nil {
 		t.Fatal(err)
 	}
+	plain, err := domain.NewInterval(-0.3, 0.4, probability(0.8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	basis, err := domain.NewBasis("1", "three-windows", plain)
+	if err != nil {
+		t.Fatal(err)
+	}
 	q := quote(t, "2026-01-30", 100)
-	f, err := domain.NewForecast(ticker, q.Day().AddDays(1), q, domain.OneQuarter, "1", middle, interval, probability(0.6), probability(0.4))
+	f, err := domain.NewForecast(ticker, q.Day().AddDays(1), q, domain.OneQuarter, basis, middle, interval, probability(0.6), probability(0.4))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +78,7 @@ func TestForecastsAreFinal(t *testing.T) {
 		}
 	}
 	if _, err := db.ExecContext(ctx, `REPLACE INTO forecast SELECT id, ticker, made, months, version,
-		priced, usd, 0.2, low, high, level, gains, beats FROM forecast`); err != nil {
+		priced, usd, 0.2, low, high, level, gains, beats, method, plain_low, plain_high FROM forecast`); err != nil {
 		t.Error(err)
 	}
 	if got, err := s.Forecasts(ctx); err != nil || len(got) != 1 || got[0] != first {
@@ -173,7 +181,8 @@ func TestForecastsOfYearsSurviveTheUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.Forecasts(ctx)
-	if err != nil || len(got) != 1 || got[0].Horizon().String() != "5 years" || got[0].Return() != 0.1 {
+	if err != nil || len(got) != 1 || got[0].Horizon().String() != "5 years" || got[0].Return() != 0.1 ||
+		got[0].Method() != "past-average" || got[0].Plain() != got[0].Range() {
 		t.Errorf("got %+v, %v; want the forecast over five years", got, err)
 	}
 	if err := s.Close(); err != nil {

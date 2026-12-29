@@ -167,7 +167,11 @@ func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, k
 		if err != nil {
 			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 		}
-		f, err := forecast.Record(t, b.day, snapshot.Quote(), o)
+		plain, err := b.forecaster.Plain(ranks, risk, h)
+		if err != nil {
+			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
+		}
+		f, err := forecast.Record(t, b.day, snapshot.Quote(), o, plain)
 		if err != nil {
 			return Analysis{}, err
 		}

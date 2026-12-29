@@ -57,8 +57,8 @@ func On(f domain.Forecast, prices []domain.Quote, today domain.Date) Verdict {
 	if !okFirst || !okLast {
 		return Verdict{state: NoPrice}
 	}
-	growth, h, forecast := last/first-1, f.Horizon(), f.Range() // the range is in yearly returns
-	return Verdict{Judged, growth, h.Total(forecast.Low()) <= growth && growth <= h.Total(forecast.High())}
+	growth := last/first - 1
+	return Verdict{Judged, growth, within(f.Range(), f.Horizon(), growth)}
 }
 
 // priceOn returns the last price up to a day, if there is one from the week before it.

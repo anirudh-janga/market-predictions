@@ -69,7 +69,8 @@ For a company outside the catalog, press `a` and type its ticker and SEC number,
    calculations, findings of agents, data and limits. Open those in the same way. This tab shows first once you have a stock; before that, the catalog does.
 2. **Catalog** lists well-known technology companies by group, such as Chips or Software. `●` marks
    those you added. Being listed says nothing about how a company may do.
-3. **Past forecasts** compares them with what happened.
+3. **Past forecasts** compares them with what happened. **How the methods did** scores each method
+   and version against the plain average, for the same stocks and days.
 4. **Evidence** has the test results of every model, and the calculations about the US market.
 5. **Data** has the last result for each source, and the last problem in full.
 

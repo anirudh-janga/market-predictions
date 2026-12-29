@@ -24,6 +24,8 @@ description: Explain how well marketpred's models did when tested on history, in
 - **to 2006 / since**: models were developed on the first period, then tested once on the
   second. A model that failed the first was not always tested on the second. A model that did well
   only in the first most likely fitted noise.
+- **scores** of `review_forecasts`: each method and version beside the plain average, on the same
+  forecasts. This is the only evidence about single companies.
 - **nonlinear_structure**: whether the market shows the kind of structure chaos theory needs.
 
 ## Take care
