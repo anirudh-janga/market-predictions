@@ -8,7 +8,9 @@
 You need Go 1.27 or later. Calculations also need Python with some packages. The app gets them on
 first use with [uv](https://docs.astral.sh/uv/): your own if it is installed, or else a fixed
 version that it downloads from the Python Package Index, checks and keeps beside the database.
-This takes about 25 MB for uv and more for Python and its packages. If you prefer your own Python 3.12 or later with
+This takes about 25 MB for uv and more for Python and its packages. The first forecast also starts
+the download of Chronos-3 in the background: about 300 MB for the model and up to 1.2 GB for the
+packages that run it. Forecasts made before it is ready do without it. If you prefer your own Python 3.12 or later with
 numpy, scipy, statsmodels and arch, set `MARKETPRED_PYTHON` to its path. Forecasts work without
 either.
 
@@ -227,4 +229,4 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 | `MARKETPRED_PYTHON` | A Python with the packages, instead of uv |
 
 To remove everything the program stored, delete the database file, `tiingo-token` and the directories beside it
-that start with `worker-`, `uv-`, `plugin-` and `bin-`.
+that start with `worker-`, `uv-`, `models`, `plugin-` and `bin-`.

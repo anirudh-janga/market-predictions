@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
@@ -35,24 +34,16 @@ const PastAverage = "past-average"
 // Method names what the expected size of movements comes from.
 func (r Risk) Method() string { return r.method }
 
+// Past returns how much the price moved in each month. It reports false if there are too few
+// daily prices to say.
+func (r Risk) Past() (volatility.Past, bool) { return r.past, r.daily }
+
 // Expect returns the risk and the market with their volatility scaled so that together they
-// come to what a fitted model of volatility expects for this company. Without daily prices it
-// changes nothing.
-func (r Risk) Expect(m Market, name string, l model.Linear) (Risk, Market, error) {
-	if !r.daily {
-		return r, m, nil
-	}
-	c, err := model.NewCase("company", r.past.Features())
-	if err != nil {
-		return Risk{}, Market{}, err
-	}
-	change, err := l.Predict(c)
-	if err != nil {
-		return Risk{}, Market{}, fmt.Errorf("%s: %w", name, err)
-	}
-	scale := r.past.Expected(change) / math.Hypot(r.beta*m.spread*math.Sqrt(m.horizon.Years()), r.own)
-	r.own, m.spread, r.method = r.own*scale, m.spread*scale, name
-	return r, m, nil
+// come to the yearly standard deviation that a method expects for this company.
+func (r Risk) Expect(m Market, method string, volatility float64) (Risk, Market) {
+	scale := volatility / math.Hypot(r.beta*m.spread*math.Sqrt(m.horizon.Years()), r.own)
+	r.own, m.spread, r.method = r.own*scale, m.spread*scale, method
+	return r, m
 }
 
 // Beta returns how much the price tends to move for each 1% the market moves, drawn a third

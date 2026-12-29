@@ -61,8 +61,15 @@ The app measures how much the share moved from day to day over the last month, t
 and twelve months, and compares each with its average over up to five years. A formula turns the
 three results into the movement to expect. We fitted that formula to a century of prices of the US
 market and 49 industries, by the method that draws the best line through dots on a chart. A share
-that has been jumpy lately gets a wider spread of possible results. With less than two years of daily
-prices, the app uses the share's average movement instead.
+that has been jumpy lately gets a wider spread of possible results.
+
+A second opinion comes from [Chronos-3](https://huggingface.co/amazon/chronos-3-small), a free
+neural network by Amazon that learned from many kinds of data how numbers tend to go on. It sees only
+how much the share moved in each past month. The app takes a weighted average: the formula counts 60%
+and Chronos-3 40%. Two opinions that make different mistakes are, on average, a little better than one.
+Chronos-3 runs on your own computer. Until it is downloaded, the formula counts for everything.
+
+With less than two years of daily prices, the app uses the share's average movement instead.
 
 **3. What are the chances?** The app draws a bell curve around the middle: results near it are
 likely, and results far from it are rare. The chance of a gain is the part of the curve above zero,
@@ -89,8 +96,9 @@ follows the market, called its *beta*, and how much it moves for reasons of its 
   opinion on the company.
 - **The width has some evidence behind it.** We replayed every month since 2007 for the market and the
   49 industries, using only what was known at the time. A range drawn to hold 80% of the results held
-  83% of them, and such ranges scored about 5% better than ones from a plain five-year average. The
-  chances come from the same curve, but were not tested on their own.
+  83% of them, and such ranges scored about 5% better than ones from a plain five-year average. That
+  was the formula alone. Adding Chronos-3 made the error of the expected movement about 4% smaller,
+  which is a small gain. The chances come from the same curve, but were not tested on their own.
   [The evidence](docs/EVIDENCE.md#volatility) has the details.
 - **For single companies it is not proven.** They move more than whole industries. The app saves
   every prediction and checks it later. **Past forecasts** shows how often each chance came true.
@@ -103,6 +111,7 @@ follows the market, called its *beta*, and how much it moves for reasons of its 
 | Idea | Where to start | Research |
 |---|---|---|
 | Calm and wild spells last | [Volatility clustering](https://en.wikipedia.org/wiki/Volatility_clustering) | [Corsi, 2009](https://econpapers.repec.org/RePEc:oup:jfinec:v:7:y:2009:i:2:p:174-196): forecasting movement from several lengths of time, the idea behind step 2 |
+| Averaging several forecasts | [Our test of the blend](docs/EVIDENCE.md#a-blend-with-chronos-3) | [Clemen, 1989](https://doi.org/10.1016/0169-2070(89)90012-5): a review of about 200 papers finds that combined forecasts are usually more accurate |
 | Direction is hard to predict | [What we tested](docs/EVIDENCE.md#returns) | [Goyal and Welch, 2004](https://ideas.repec.org/p/nbr/nberwo/10483.html): for the market as a whole, well-known signals did not beat the plain average |
 | A few big winners lift the average | | [Bessembinder, 2018](https://econpapers.repec.org/RePEc:eee:jfinec:v:129:y:2018:i:3:p:440-457): the best 4% of US companies account for the whole gain of the US market since 1926, and the rest together only matched safe government bills |
 | Fitting a formula to data | [Least squares](https://www.mathsisfun.com/data/least-squares-regression.html) | |

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/chance"
 	"github.com/anirudh-janga/market-predictions/internal/company"
@@ -14,6 +15,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/forecast"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
+	"github.com/anirudh-janga/market-predictions/internal/volatility"
 )
 
 type forecastStore interface {
@@ -29,6 +31,7 @@ type forecastStore interface {
 type forecasts struct {
 	store    forecastStore
 	evidence evidence.Report
+	expert   Expert
 	clock    clock
 }
 
@@ -81,6 +84,15 @@ type Outlook struct {
 	BigLoss     float64 `json:"chance_of_loss_over_10_percent"`
 	BeatsMarket float64 `json:"chance_of_beating_market"`
 	Width       string  `json:"range_width_from,omitempty"`
+	Methods     []Share `json:"methods,omitempty"`
+}
+
+// Share is a method behind the width of a range: how much it counts, and the yearly volatility
+// that it expects. One that counts for nothing is kept to be compared later.
+type Share struct {
+	Method     string  `json:"method"`
+	Weight     float64 `json:"weight"`
+	Volatility float64 `json:"expected_yearly_volatility"`
 }
 
 // FairValue holds estimates of what a share is worth. The models are untested.
@@ -139,7 +151,18 @@ func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, k
 	}
 	var forecasts []domain.Forecast
 	for _, h := range domain.Horizons() {
-		o, err := b.forecaster.Outlook(risk, h)
+		sum, err := s.expert.ask(ctx, risk, h)
+		if ctx.Err() != nil {
+			return Analysis{}, ctx.Err()
+		}
+		if err != nil {
+			out.Unknown = append(out.Unknown, fmt.Sprintf("what Chronos-3 expects for %s: %s", h, err))
+		}
+		estimates, err := b.forecaster.Estimates(risk, h, sum)
+		if err != nil {
+			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
+		}
+		o, shares, err := b.forecaster.Outlook(risk, h, estimates)
 		if err != nil {
 			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 		}
@@ -147,13 +170,13 @@ func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, k
 		if err != nil {
 			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 		}
-		f, err := forecast.Record(t, b.day, snapshot.Quote(), o, plain)
+		f, err := forecast.Record(t, b.day, snapshot.Quote(), o, plain, estimates)
 		if err != nil {
 			return Analysis{}, err
 		}
 		forecasts = append(forecasts, f)
 		shown := outlook(f)
-		shown.Width = widthFrom(o.Method())
+		shown.Width, shown.Methods = widthFrom(shares), methods(estimates, shares)
 		out.Outlooks = append(out.Outlooks, shown)
 	}
 	out.addFairValue(snapshot, risk)
@@ -198,12 +221,28 @@ func (s forecasts) look(ctx context.Context, l domain.Listing, b background) (co
 	return company.Look(library, l.CIK(), prices, b.day)
 }
 
-// widthFrom puts the method behind the width of a range into words.
-func widthFrom(method string) string {
-	if method == company.PastAverage {
+// widthFrom puts what is behind the width of a range into words.
+func widthFrom(shares []volatility.Share) string {
+	if len(shares) == 0 {
 		return "how much the price moved on average, as there are too few daily prices to say more"
 	}
-	return "how much the price moved lately (" + method + ")"
+	parts := make([]string, len(shares))
+	for i, s := range shares {
+		parts[i] = fmt.Sprintf("%s %.0f%%", s.Method, 100*s.Weight)
+	}
+	return "how much the price moved lately (" + strings.Join(parts, ", ") + ")"
+}
+
+func methods(estimates []domain.Estimate, shares []volatility.Share) []Share {
+	var out []Share
+	for _, e := range estimates {
+		one := Share{Method: e.Method(), Volatility: e.Volatility()}
+		if i := slices.IndexFunc(shares, func(s volatility.Share) bool { return s.Method == e.Method() }); i >= 0 {
+			one.Weight = shares[i].Weight
+		}
+		out = append(out, one)
+	}
+	return out
 }
 
 func outlook(f domain.Forecast) Outlook {
@@ -261,6 +300,6 @@ func (s forecasts) background(ctx context.Context) (background, error) {
 		b.shared = append(b.shared, kept)
 	}
 	var err error
-	b.forecaster, err = forecast.Learn(ctx, s.store, s.evidence, b.day)
+	b.forecaster, err = forecast.Learn(ctx, s.store, s.evidence, s.expert.Tested, b.day)
 	return b, err
 }

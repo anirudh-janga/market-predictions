@@ -39,11 +39,11 @@ type Service struct {
 }
 
 // NewService connects the service to where data is kept and where it comes from.
-func NewService(s Store, r Registry, e Exchange, w Worker, research []Dataset, found evidence.Report, now func() time.Time) *Service {
+func NewService(s Store, r Registry, e Exchange, w Worker, x Expert, research []Dataset, found evidence.Report, now func() time.Time) *Service {
 	return &Service{
 		companies:    companies{s, r},
 		updates:      updates{s, r, e, w, research, now},
-		forecasts:    forecasts{s, found, now},
+		forecasts:    forecasts{s, found, x, now},
 		calculations: calculations{s, w, now},
 		findings:     findings{s, now},
 		store:        s,

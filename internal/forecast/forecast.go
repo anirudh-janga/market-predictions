@@ -9,11 +9,12 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/study"
+	"github.com/anirudh-janga/market-predictions/internal/volatility"
 )
 
 // Version names the models behind a forecast. Raise it whenever a change would alter a
 // forecast, so that the record can tell them apart.
-const Version = "3"
+const Version = "4"
 
 // rangeLevel is the probability with which a forecast's range is meant to hold.
 const rangeLevel = 0.8
@@ -23,11 +24,12 @@ const rangeLevel = 0.8
 type Forecaster struct {
 	markets map[domain.Horizon]company.Market
 	found   evidence.Report
+	blends  []evidence.Blend
 }
 
 // Learn sums up the market's past returns as they were public on a day.
-func Learn(ctx context.Context, src study.Source, found evidence.Report, day domain.Date) (Forecaster, error) {
-	f := Forecaster{map[domain.Horizon]company.Market{}, found}
+func Learn(ctx context.Context, src study.Source, found evidence.Report, blends []evidence.Blend, day domain.Date) (Forecaster, error) {
+	f := Forecaster{map[domain.Horizon]company.Market{}, found, blends}
 	for _, h := range domain.Horizons() {
 		if err := f.learn(ctx, src, h, day.LastFullMonth()); err != nil {
 			return Forecaster{}, fmt.Errorf("fit models: %w", err)
@@ -45,16 +47,21 @@ func (f Forecaster) learn(ctx context.Context, src study.Source, h domain.Horizo
 	return err
 }
 
-// Outlook forecasts a company over one horizon from its risk.
-func (f Forecaster) Outlook(r company.Risk, h domain.Horizon) (company.Outlook, error) {
+// Outlook forecasts a company over one horizon from its risk, with a range as wide as the
+// methods that evidence supports expect together. It also returns the share of each. Without
+// any estimate the range follows from the average movement.
+func (f Forecaster) Outlook(r company.Risk, h domain.Horizon, estimates []domain.Estimate) (company.Outlook, []volatility.Share, error) {
 	market := f.markets[h]
-	if fit, ok := f.found.Volatility(h); ok {
-		var err error
-		if r, market, err = r.Expect(market, fit.Model, fit.Linear); err != nil {
-			return company.Outlook{}, err
+	expected, shares, ok := volatility.Blend(estimates, f.weights(h))
+	if ok {
+		method := shares[0].Method
+		if len(shares) > 1 {
+			method = evidence.StudyBlend
 		}
+		r, market = r.Expect(market, method, expected)
 	}
-	return company.Forecast(market, r)
+	o, err := company.Forecast(market, r)
+	return o, shares, err
 }
 
 // Plain is Outlook with a range that follows from the average movement alone. Later it shows
@@ -63,8 +70,9 @@ func (f Forecaster) Plain(r company.Risk, h domain.Horizon) (company.Outlook, er
 	return company.Forecast(f.markets[h], r)
 }
 
-// Record puts an outlook in the form that is kept for review, beside the plain one.
-func Record(t domain.Ticker, day domain.Date, q domain.Quote, o, plain company.Outlook) (domain.Forecast, error) {
+// Record puts an outlook in the form that is kept for review, beside the plain one
+// and what each method expected.
+func Record(t domain.Ticker, day domain.Date, q domain.Quote, o, plain company.Outlook, estimates []domain.Estimate) (domain.Forecast, error) {
 	level, err := domain.NewProbability(rangeLevel)
 	if err != nil {
 		return domain.Forecast{}, err
@@ -77,7 +85,7 @@ func Record(t domain.Ticker, day domain.Date, q domain.Quote, o, plain company.O
 	if err != nil {
 		return domain.Forecast{}, err
 	}
-	basis, err := domain.NewBasis(Version, o.Method(), average)
+	basis, err := domain.NewBasis(Version, o.Method(), average, estimates...)
 	if err != nil {
 		return domain.Forecast{}, err
 	}

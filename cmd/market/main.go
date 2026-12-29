@@ -72,6 +72,7 @@ func run(args []string, out io.Writer) error {
 type program struct {
 	db     *store.Store
 	worker *compute.Client
+	expert *compute.Pretrained
 	path   string // of the database
 	agent  *agent.ClaudeCode
 }
@@ -90,7 +91,8 @@ func (p *program) open(ctx context.Context) (*app.Service, error) {
 	python := os.Getenv("MARKETPRED_PYTHON")
 	installer := uv.New(&http.Client{Timeout: 10 * time.Minute}, filepath.Dir(path), uv.Published(runtime.GOOS, runtime.GOARCH))
 	p.worker = compute.NewClient(compute.Python(filepath.Dir(path), python, installer), compute.Installed(python, installer))
-	return newService(p.db, p.worker, secret.NewFile(filepath.Join(filepath.Dir(path), "tiingo-token")))
+	p.expert = compute.NewPretrained(compute.PretrainedPython(filepath.Dir(path), installer), installer.Available)
+	return newService(p.db, p.worker, p.expert, secret.NewFile(filepath.Join(filepath.Dir(path), "tiingo-token")))
 }
 
 // often is how often the interface looks for results of agents, and tries again what it could
@@ -145,6 +147,9 @@ func (p *program) close() {
 	if p.worker != nil {
 		p.worker.Close()
 	}
+	if p.expert != nil {
+		p.expert.Close()
+	}
 	if p.db != nil {
 		_ = p.db.Close()
 	}
@@ -163,12 +168,19 @@ func databasePath() (string, error) {
 	return filepath.Join(dir, "marketpred.db"), os.MkdirAll(dir, 0o700)
 }
 
-func newService(db *store.Store, worker *compute.Client, token quotes.Keeper) (*app.Service, error) {
+// patience is how long a forecast waits for Chronos-3: enough to load it, not to download it.
+const patience = 30 * time.Second
+
+func newService(db *store.Store, worker *compute.Client, expert *compute.Pretrained, token quotes.Keeper) (*app.Service, error) {
 	version, err := compute.Version()
 	if err != nil {
 		return nil, err
 	}
 	found, err := evidence.Published()
+	if err != nil {
+		return nil, err
+	}
+	blends, err := evidence.PublishedBlend()
 	if err != nil {
 		return nil, err
 	}
@@ -178,6 +190,7 @@ func newService(db *store.Store, worker *compute.Client, token quotes.Keeper) (*
 		sec.NewClient(client, sec.DefaultDataURL, sec.DefaultListURL, os.Getenv("MARKETPRED_SEC_CONTACT")),
 		quotes.NewTiingo(client, quotes.DefaultTiingoURL, token),
 		app.Worker{Calculator: worker, Version: version},
+		app.Expert{Summer: compute.NewImpatient(expert, patience), Tested: blends},
 		research.Datasets(client, french.DefaultURL),
 		found, time.Now), nil
 }
