@@ -69,18 +69,13 @@ func exampleOf(t *testing.T, asset string, month int, x, outcome float64) model.
 	return e
 }
 
-func tilt(t *testing.T) model.Model {
-	t.Helper()
-	m, err := model.TunedTilt(model.NewCentredTilt("signal", model.Mean{}, signal, model.Either))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
+// line learns the effect of the signal, and mean only the average.
+func line() model.Model { return model.NewRegression("signal", signal) }
+func mean() model.Model { return model.NewRegression("mean") }
 
 func walk(t *testing.T, h model.History, m model.Model) backtest.Track {
 	t.Helper()
-	track, err := backtest.Walk(context.Background(), h, m, model.Mean{}, 120, never)
+	track, err := backtest.Walk(context.Background(), h, m, mean(), 120, never)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +97,7 @@ func TestRandomDataYieldsNoSkill(t *testing.T) {
 	const trials = 30
 	claimed := 0
 	for seed := range uint64(trials) {
-		s := skill(t, walk(t, simulate(t, 600, 0, seed+1), tilt(t)))
+		s := skill(t, walk(t, simulate(t, 600, 0, seed+1), line()))
 		if s.RSquared() > 0 && s.PValue() < 0.05 {
 			claimed++
 		}
@@ -113,7 +108,7 @@ func TestRandomDataYieldsNoSkill(t *testing.T) {
 }
 
 func TestRealEffectIsFound(t *testing.T) {
-	s := skill(t, walk(t, simulate(t, 900, 0.5, 1), tilt(t)))
+	s := skill(t, walk(t, simulate(t, 900, 0.5, 1), line()))
 	if s.RSquared() < 0.2 || s.PValue() > 0.01 {
 		t.Errorf("R² = %.2f, p = %.3f for a strong effect", s.RSquared(), s.PValue())
 	}
@@ -151,10 +146,10 @@ func TestForecastStartsWhenHistorySuffices(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 120 outcomes are known at month 131, so months 131 to 299 are forecast.
-	if n := walk(t, h, model.Mean{}).Len(); n != 169 {
+	if n := walk(t, h, mean()).Len(); n != 169 {
 		t.Errorf("%d forecasts, want 169", n)
 	}
-	track, err := backtest.Walk(context.Background(), h, model.Mean{}, model.Mean{}, 120, start.Add(200))
+	track, err := backtest.Walk(context.Background(), h, mean(), mean(), 120, start.Add(200))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +159,7 @@ func TestForecastStartsWhenHistorySuffices(t *testing.T) {
 }
 
 func TestWindowsSplitDevelopmentFromHoldout(t *testing.T) {
-	track := walk(t, simulate(t, 600, 0, 1), model.Mean{})
+	track := walk(t, simulate(t, 600, 0, 1), mean())
 	cut := start.Add(400)
 	development, err := track.EndedBy(cut)
 	if err != nil {
@@ -183,7 +178,7 @@ func TestWindowsSplitDevelopmentFromHoldout(t *testing.T) {
 }
 
 func TestModelEqualToItsBaselineHasNoSkill(t *testing.T) {
-	s := skill(t, walk(t, simulate(t, 400, 0, 1), model.Mean{}))
+	s := skill(t, walk(t, simulate(t, 400, 0, 1), mean()))
 	if s.RSquared() != 0 || s.PValue() != 1 {
 		t.Errorf("R² = %v, p = %v, want 0 and 1", s.RSquared(), s.PValue())
 	}
@@ -202,13 +197,13 @@ func TestLateAssetIsForecastOnceKnown(t *testing.T) {
 		t.Fatal(err)
 	}
 	// a: months 131 to 299. b: its first outcome is known at month 212.
-	if n := walk(t, h, model.Mean{}).Len(); n != 169+88 {
+	if n := walk(t, h, mean()).Len(); n != 169+88 {
 		t.Errorf("%d forecasts, want 257", n)
 	}
 }
 
 func TestCalibration(t *testing.T) {
-	track := walk(t, simulate(t, 1200, 0, 4), model.Mean{})
+	track := walk(t, simulate(t, 1200, 0, 4), mean())
 	level, err := domain.NewProbability(0.8)
 	if err != nil {
 		t.Fatal(err)

@@ -11,7 +11,6 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/forecast"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -40,9 +39,8 @@ type Analysis struct {
 	Price       float64   `json:"price_usd"`
 	PriceDay    string    `json:"price_day"`
 	MarketValue float64   `json:"market_value_usd"`
-	Lean        Lean      `json:"lean"`
+	Direction   string    `json:"direction"` // what can be said about which way the price goes
 	Outlooks    []Outlook `json:"outlooks"`
-	Reasons     []Reason  `json:"reasons"`
 	FairValue   FairValue `json:"fair_value"`
 	Risk        Risk      `json:"risk"`
 	Unknown     []string  `json:"cannot_say"`
@@ -53,11 +51,13 @@ type Analysis struct {
 // caveats must accompany every forecast for a company.
 func caveats() []string {
 	return []string{
-		"The studies were of large portfolios that keep replacing their members, not of single companies.",
-		"That one company keeps the whole of a portfolio's premium for a quarter is a judgement; it was never tested.",
+		"The width of the range comes from a study of whole industries, not of single companies.",
 		"The fair-value models are untested.",
 	}
 }
+
+// noDirection goes with every forecast. Change it if a study ever supports such a model.
+const noDirection = "No model here has shown that it can tell which way a price goes."
 
 // What Analysis.Record can say.
 const (
@@ -65,13 +65,6 @@ const (
 	recordKept    = "this forecast was kept for review"
 	recordEarlier = "an earlier forecast from today is the one kept for review"
 )
-
-// Lean is the meter from -1, bearish, to +1, bullish, averaged over the horizons.
-type Lean struct {
-	Supported float64 `json:"supported"` // by models with evidence; 0 when there are none
-	Suggested float64 `json:"suggested"` // by all models alike, proven or not
-	Summary   string  `json:"summary"`
-}
 
 // Outlook is the forecast for one horizon. Returns are over the whole horizon, with
 // dividends and before inflation.
@@ -83,26 +76,7 @@ type Outlook struct {
 	Level       float64 `json:"range_probability"`
 	Gains       float64 `json:"chance_of_gain"`
 	BeatsMarket float64 `json:"chance_of_beating_market"`
-	Lean        float64 `json:"supported_lean"`
 	Width       string  `json:"range_width_from,omitempty"`
-}
-
-// Reason is one studied premium applied to the company.
-type Reason struct {
-	Model   string  `json:"model"`
-	Finding string  `json:"finding"`
-	Side    string  `json:"side"` // for, against or neutral
-	Score   float64 `json:"score"`
-	Decile  int     `json:"decile"`
-	Effect  float64 `json:"claimed_yearly_effect"` // beyond the market, if the claim held
-	Grades  []Grade `json:"evidence"`
-}
-
-// Grade is the evidence for a model at one horizon.
-type Grade struct {
-	Horizon string `json:"horizon"`
-	Grade   string `json:"grade"`
-	Text    string `json:"meaning"`
 }
 
 // FairValue holds estimates of what a share is worth. The models are untested.
@@ -154,20 +128,18 @@ func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, k
 	if err != nil {
 		return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 	}
-	ranks, missing := snapshot.Ranks()
 	out := Analysis{
 		Notice: Notice, Company: describe(l), Day: b.day.String(),
 		Price: snapshot.Price().USD(), PriceDay: snapshot.Quote().Day().String(), MarketValue: snapshot.MarketValue(),
-		Risk: Risk{risk.Beta(), risk.Own()}, Caveats: caveats(), Record: recordEarlier,
+		Risk: Risk{risk.Beta(), risk.Own()}, Direction: noDirection, Caveats: caveats(), Record: recordEarlier,
 	}
-	out.explainMissing(missing)
 	var forecasts []domain.Forecast
 	for _, h := range domain.Horizons() {
-		o, err := b.forecaster.Outlook(ranks, risk, h)
+		o, err := b.forecaster.Outlook(risk, h)
 		if err != nil {
 			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 		}
-		plain, err := b.forecaster.Plain(ranks, risk, h)
+		plain, err := b.forecaster.Plain(risk, h)
 		if err != nil {
 			return Analysis{}, fmt.Errorf("analyse %s: %w", t, err)
 		}
@@ -177,13 +149,9 @@ func (s forecasts) analyse(ctx context.Context, t domain.Ticker, b background, k
 		}
 		forecasts = append(forecasts, f)
 		shown := outlook(f)
-		shown.Lean, shown.Width = o.SupportedLean(), widthFrom(o.Method())
+		shown.Width = widthFrom(o.Method())
 		out.Outlooks = append(out.Outlooks, shown)
-		out.Lean.Supported += o.SupportedLean() / float64(len(domain.Horizons()))
-		out.Lean.Suggested = o.SuggestedLean() // the same at every horizon
 	}
-	out.Lean.Summary = s.summarise(out.Lean.Supported, ranks)
-	out.Reasons = s.reasons(ranks, b)
 	out.addFairValue(snapshot, risk)
 	if !keep {
 		out.Record = recordNone
@@ -241,38 +209,6 @@ func outlook(f domain.Forecast) Outlook {
 		Low: h.Total(f.Range().Low()), High: h.Total(f.Range().High()), Level: f.Range().Level().Float(),
 		Gains: f.Gains().Float(), BeatsMarket: f.BeatsMarket().Float(),
 	}
-}
-
-// summarise puts the supported lean into words, and says why when there is none.
-func (s forecasts) summarise(supported float64, ranks []company.Rank) string {
-	measured := slices.ContainsFunc(ranks, func(r company.Rank) bool { return s.evidence.Supports(r.Premium(), domain.Horizons()...) })
-	proven := slices.ContainsFunc(premium.ForCompanies(), func(p premium.Premium) bool { return s.evidence.Supports(p, domain.Horizons()...) })
-	switch {
-	case !proven:
-		return "neutral: no model here has shown that it can tell"
-	case !measured:
-		return "neutral: the models with evidence could not be measured for this company"
-	}
-	return map[forecast.Direction]string{
-		forecast.Up: "bullish", forecast.Down: "bearish", forecast.Neither: "neutral",
-	}[forecast.DirectionOf(supported)]
-}
-
-func (s forecasts) reasons(ranks []company.Rank, b background) []Reason {
-	sides := map[forecast.Direction]string{forecast.Up: "for", forecast.Down: "against", forecast.Neither: "neutral"}
-	var out []Reason
-	for _, r := range ranks {
-		reason := Reason{
-			Model: r.Premium().Model(), Finding: r.String(), Side: sides[forecast.DirectionOf(r.Score())],
-			Score: r.Score(), Decile: r.Decile(), Effect: b.forecaster.Claimed(r),
-		}
-		for _, h := range domain.Horizons() {
-			g := s.evidence.GradeOf(r.Premium(), h)
-			reason.Grades = append(reason.Grades, Grade{h.String(), g.Letter(), g.String()})
-		}
-		out = append(out, reason)
-	}
-	return out
 }
 
 func (a *Analysis) explainMissing(missing map[string]error) {

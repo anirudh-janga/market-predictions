@@ -3,7 +3,6 @@ package outline
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/present"
@@ -30,14 +29,13 @@ func (s State) stock(c app.Company) item {
 	switch {
 	case known:
 		o := a.Outlooks[len(a.Outlooks)-1]
-		lean, _, _ := strings.Cut(a.Lean.Summary, ":")
 		out.status = tree.Ready
 		out.notes = []string{
-			fmt.Sprintf("$%.2f · %s · %s", a.Price, lean, present.Dollars(a.MarketValue)),
+			fmt.Sprintf("$%.2f · %s", a.Price, present.Dollars(a.MarketValue)),
 			fmt.Sprintf("%s · %s to %s · %s chance of a gain", o.Horizon, present.Percent(o.Low), present.Percent(o.High), present.Chance(o.Gains)),
 		}
 		out.detail = slices.Concat(s.toDo(), prediction(a))
-		out.children = []item{reasons(a), fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a)}
+		out.children = []item{fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a)}
 	default:
 		if problem != "" {
 			out.status, out.notes = tree.Failed, []string{"no prediction · enter shows why"}
@@ -92,33 +90,8 @@ func prediction(a app.Analysis) []string {
 		"Chance to beat the market · " + present.Chance(o.BeatsMarket), "",
 		"Returns are over the whole time, with dividends and before inflation.",
 		"The width of the range comes from " + o.Width + ".", "",
-		"bearish " + present.Meter(a.Lean.Supported, 15) + " bullish", a.Lean.Summary,
-		"Record · " + a.Record, "Price of " + a.PriceDay,
+		a.Direction, "Record · " + a.Record, "Price of " + a.PriceDay,
 	}
-}
-
-func reasons(a app.Analysis) item {
-	out := item{id: "models", title: fmt.Sprintf("What the models say · %d", len(a.Reasons))}
-	for _, r := range a.Reasons {
-		status, grades := tree.Empty, make([]string, len(r.Grades))
-		for i, g := range r.Grades {
-			status = better(status, gradeStatus(g.Grade))
-			grades[i] = g.Text
-		}
-		if len(slices.Compact(slices.Clone(grades))) == 1 {
-			grades = grades[:1]
-		} else {
-			for i, g := range r.Grades {
-				grades[i] = g.Horizon + " " + g.Text
-			}
-		}
-		out.children = append(out.children, item{
-			id: r.Model, title: r.Model + " · " + r.Side + " · evidence: " + strings.Join(grades, ", "), status: status,
-			detail: []string{r.Finding, fmt.Sprintf("Claims %s a year beyond the market", present.Percent(r.Effect))},
-		})
-	}
-	out.detail = []string{fmt.Sprintf("Counting unproven models alike: %+.2f, from -1 to +1", a.Lean.Suggested)}
-	return out
 }
 
 func fairValue(a app.Analysis) item {

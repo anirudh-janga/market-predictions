@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
@@ -150,65 +149,30 @@ func NewMarket(h domain.Horizon, outcomes []float64) (Market, error) {
 	return m, nil
 }
 
-// View is what one studied premium says about a company at one horizon.
-type View struct {
-	rank   Rank
-	effect float64
-	grade  evidence.Grade
-}
-
-// NewView applies a premium to a company. perScore is the yearly return beyond the market
-// that the study found for a portfolio with a score of +1. A company is assumed to keep
-// all of it for up to a quarter.
-func NewView(r Rank, perScore float64, g evidence.Grade) View {
-	return View{r, perScore * r.Score(), g}
-}
-
-// Rank returns the company's place on the characteristic.
-func (v View) Rank() Rank { return v.rank }
-
-// Effect returns the yearly return beyond the market that the premium would mean.
-func (v View) Effect() float64 { return v.effect }
-
-// Grade returns how strong the evidence for the premium is.
-func (v View) Grade() evidence.Grade { return v.grade }
-
 // Outlook is the forecast for a company over one horizon.
 type Outlook struct {
-	horizon              domain.Horizon
-	premium, mean        float64
-	spread               float64
-	beatsMarket, gains   domain.Probability
-	supported, suggested float64
-	method               string
+	horizon            domain.Horizon
+	mean, spread       float64
+	beatsMarket, gains domain.Probability
+	method             string
 }
 
-// Forecast combines the market's past with the company's own risk and with those views
-// that evidence supports, each weighted by its grade as the registration sets out.
+// Forecast combines the market's past with the company's own risk.
 //
 // The company is assumed to earn the market's return on average over all that could happen.
 // High risk is not assumed to pay more: the study of beta found no such reward. A few great
 // winners raise an average, so the middling result of a risky share must then be lower, by
 // half its extra variance. This is why most single shares have done worse than the market.
-func Forecast(m Market, r Risk, views []View) (Outlook, error) {
-	var weights, premium, supported, suggested float64
-	for _, v := range views {
-		w := v.grade.Weight()
-		weights += w
-		premium += w * v.effect
-		supported += w * v.rank.Score()
-		suggested += v.rank.Score() / float64(len(views))
-	}
-	premium /= max(1, weights)
+func Forecast(m Market, r Risk) (Outlook, error) {
 	years := m.horizon.Years()
 	own := r.own / math.Sqrt(years)
 	drag := (r.own*r.own + (r.beta*r.beta-1)*m.spread*m.spread*years) / 2
 	o := Outlook{
-		horizon: m.horizon, premium: premium, mean: m.mean + premium - drag,
-		spread: math.Hypot(r.beta*m.spread, own), supported: supported / max(1, weights), suggested: suggested, method: r.method,
+		horizon: m.horizon, mean: m.mean - drag,
+		spread: math.Hypot(r.beta*m.spread, own), method: r.method,
 	}
 	var err error
-	if o.beatsMarket, err = domain.NewProbability(stats.NormalCDF((premium - drag) / math.Hypot((r.beta-1)*m.spread, own))); err != nil {
+	if o.beatsMarket, err = domain.NewProbability(stats.NormalCDF(-drag / math.Hypot((r.beta-1)*m.spread, own))); err != nil {
 		return Outlook{}, fmt.Errorf("forecast: %w", err)
 	}
 	if o.gains, err = domain.NewProbability(stats.NormalCDF(o.mean / o.spread)); err != nil {
@@ -239,10 +203,3 @@ func (o Outlook) Gains() domain.Probability { return o.gains }
 
 // BeatsMarket returns the probability that it returns more than the US market.
 func (o Outlook) BeatsMarket() domain.Probability { return o.beatsMarket }
-
-// SupportedLean returns, from -1 for bearish to +1 for bullish, what the views with evidence
-// behind them say. It is 0 when no view has any.
-func (o Outlook) SupportedLean() float64 { return o.supported }
-
-// SuggestedLean is the same for all views alike, whether or not evidence supports them.
-func (o Outlook) SuggestedLean() float64 { return o.suggested }

@@ -1,5 +1,5 @@
-// Package french reads the Ken French data library: returns of US portfolios sorted into
-// deciles, the US market, and the breakpoints that define the deciles.
+// Package french reads the Ken French data library: returns of the US market and of its
+// industries.
 //
 // The library is copyright Eugene F. Fama and Kenneth R. French. Files are downloaded by
 // the user and not redistributed with this program.
@@ -9,7 +9,6 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
@@ -25,20 +24,10 @@ type Dataset struct {
 // Name returns the library's name for the file.
 func (d Dataset) Name() string { return d.file }
 
-// Datasets lists every file this program uses.
+// Datasets lists the files of monthly returns, which every forecast needs.
 func Datasets() []Dataset {
 	return []Dataset{
-		deciles("Portfolios_Formed_on_BE-ME", premium.Value),
-		deciles("Portfolios_Formed_on_OP", premium.Profitability),
-		deciles("Portfolios_Formed_on_INV", premium.Investment),
-		deciles("10_Portfolios_Prior_12_2", premium.Momentum),
-		deciles("Portfolios_Formed_on_VAR", premium.Variance),
-		deciles("Portfolios_Formed_on_BETA", premium.Beta),
 		{"F-F_Research_Data_Factors", parseFactors},
-		breakpoints("BE-ME_Breakpoints", premium.Value, 2),
-		breakpoints("OP_Breakpoints", premium.Profitability, 1),
-		breakpoints("INV_Breakpoints", premium.Investment, 1),
-		breakpoints("Prior_2-12_Breakpoints", premium.Momentum, 1),
 	}
 }
 
@@ -50,17 +39,8 @@ func DailyDatasets() []Dataset {
 	}
 }
 
-func deciles(file string, p premium.Premium) Dataset {
-	return Dataset{file, func(lines []string) (Observations, error) { return parseDeciles(lines, p) }}
-}
-
-// breakpoints describes a file whose rows give counts firm counts before the percentiles.
-func breakpoints(file string, p premium.Premium, counts int) Dataset {
-	return Dataset{file, func(lines []string) (Observations, error) { return parseBreakpoints(lines, p, counts) }}
-}
-
 // observe records a figure as public when its month ended: returns are visible in the
-// market that day, and breakpoints rank companies on prices and accounts already public.
+// market that day.
 func (o Observations) observe(name timeline.Name, m domain.Month, value float64) error {
 	obs, err := timeline.Observe(m, value, m.End())
 	if err != nil {

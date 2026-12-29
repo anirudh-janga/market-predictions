@@ -16,7 +16,7 @@ Checked from a cloud container on 2026-12-22.
 
 | Source | Result | Used for |
 |---|---|---|
-| Ken French library: US deciles from 1926/1963, regional factors from 1990, breakpoints | Works, through 2026-10 | Main validation; no survivorship bias. The regional factors are no longer used |
+| Ken French library: US deciles from 1926/1963, regional factors from 1990, breakpoints | Works, through 2026-10 | Main validation; no survivorship bias. Only the returns of the market and of industries are still used |
 | Shiller `ie_data.xls`, 1871 onwards | Works, but **the last row is 2023-09** | Market-level validation; no longer used |
 | SEC company facts, with filing dates | Works | Company fundamentals |
 | SEC ticker list (`www.sec.gov`) | Refused without a contact in the User-Agent | Ticker lookup when the user supplies one; CIK entry otherwise |
@@ -26,7 +26,7 @@ Checked from a cloud container on 2026-12-22.
 
 Consequences, stated up front:
 
-- Models are proven on **portfolios**, not on individual stocks. Applying a decile result
+- Models are proven on **portfolios**, not on individual stocks. Applying a result of industries
   to one company is an extrapolation, and the app says so.
 - Residual income and P/E fair values have no survivorship-free test data here. They are
   shown as context, graded *untested*, and get no weight in a forecast.
@@ -258,16 +258,14 @@ analysis is what the user starts.
 | 62 | Score of past forecasts | Each forecast records its method and version; the record compares versions and the plain average on the same prices |
 | 63 | One outlook, three months ahead | A stock shows the prediction for a quarter alone; the one for a month is saved and scored |
 | 64 | Failed models removed | Market timing, combinations, crowding, chaos measures and GARCH on stocks are gone, with the downloads only they used; their results stay in the evidence; forecasts are the same as before |
-| 65 | Registration of a weighted blend with Chronos-3 | Inputs, weights, the tests and the rule for using the blend are fixed before any result |
-| 66 | Chronos-3 in Python | It runs in a process of its own at a fixed revision; its forecast for one series does not depend on the others; without it, everything else works |
-| 67 | Test of the blend | Results published, also if it fails; months that Chronos-3 cannot have seen are shown alone |
-| 68 | Blend in the forecasts | Any number of methods; each one's own number is saved; the range uses the blend only if it passed |
-| 69 | Weights from the record | Weights follow the registered formula from judged forecasts, and are shown |
-| 70 | Registration of options prices as a method | Data, correction, tests and the rule for the starting weight are fixed before any result |
-| 71 | Test of options prices | Every result published, also if it fails; the starting weight follows from the rule |
-| 72 | Options prices from a documented service | The user pastes a free token once, as for share prices; implied volatility is kept by day; without it, everything else works |
-| 73 | Options prices in the forecasts | The method enters the blend with its starting weight, and its number is saved and scored |
+| 65 | Stocks without unproven models | A stock no longer shows what failed models claim, nor a lean; forecasts are the same as before |
+| 66 | Studies of premiums removed | The code and downloads of the six company-picking models are gone; their results stay in the evidence; forecasts are the same as before |
+| 67 | Registration of a weighted blend with Chronos-3 | Inputs, weights, the tests and the rule for using the blend are fixed before any result |
+| 68 | Chronos-3 in Python | It runs in a process of its own at a fixed revision; its forecast for one series does not depend on the others; without it, everything else works |
+| 69 | Test of the blend | Results published, also if it fails; months that Chronos-3 cannot have seen are shown alone |
+| 70 | Blend in the forecasts | Any number of methods; each one's own number is saved; the range uses the blend only if it passed |
+| 71 | Weights from the record | Weights follow the registered formula from judged forecasts, and are shown |
 
 ## Not planned
 
-Releases, hosting, paid data, intraday data, trading options, portfolio advice.
+Releases, hosting, paid data, intraday data, options, portfolio advice.

@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 )
 
 // Report holds everything the studies found. It and the types below are plain records,
@@ -27,7 +26,6 @@ type Finding struct {
 	Months      int         `json:"horizon_months"`
 	Development Development `json:"development"`
 	Holdout     *Holdout    `json:"holdout,omitempty"`
-	Economics   *Economics  `json:"economics,omitempty"`
 }
 
 // Development holds results on outcomes that ended by the development cut-off.
@@ -39,7 +37,7 @@ type Development struct {
 	HolmPValue         float64  `json:"holm_p_value"`
 	IntervalFactor     float64  `json:"interval_factor"`
 	BeatRate           float64  `json:"beat_rate"`
-	OverfitProbability *float64 `json:"overfit_probability,omitempty"`
+	OverfitProbability *float64 `json:"overfit_probability,omitempty"` // of models with settings to choose; none is left
 }
 
 // Holdout holds results on forecasts made after the development cut-off.
@@ -51,16 +49,6 @@ type Holdout struct {
 	Coverage       float64 `json:"coverage_of_80pc_interval"`
 	Brier          float64 `json:"brier"`
 	BrierReference float64 `json:"brier_reference"`
-}
-
-// Economics is what holding the favoured deciles would have earned beyond the market in
-// the holdout, after assumed costs.
-type Economics struct {
-	Months         int     `json:"months"`
-	AnnualCost     float64 `json:"annual_cost"`
-	AnnualExcess   float64 `json:"annual_net_excess"`
-	SharpeRatio    float64 `json:"annual_sharpe_ratio"`
-	DeflatedSharpe float64 `json:"deflated_sharpe"`
 }
 
 // Nonlinear is the surrogate-data test for structure beyond linear correlation, run on
@@ -93,13 +81,6 @@ func (r Report) Find(model string, h domain.Horizon) (Finding, bool) {
 	return Finding{}, false
 }
 
-// GradeOf returns the grade of a premium at a horizon. One that was never tested there is
-// untested.
-func (r Report) GradeOf(p premium.Premium, h domain.Horizon) Grade {
-	f, _ := r.Find(p.Model(), h)
-	return f.Grade()
-}
-
 // Volatility returns the supported model of volatility to use at a horizon: the one that did
 // best in development. It reports false if there is none.
 func (r Report) Volatility(h domain.Horizon) (Fit, bool) {
@@ -115,11 +96,6 @@ func (r Report) Volatility(h domain.Horizon) (Fit, bool) {
 		}
 	}
 	return best, highest > 0
-}
-
-// Supports reports whether evidence supports a premium at any of the horizons.
-func (r Report) Supports(p premium.Premium, horizons ...domain.Horizon) bool {
-	return slices.ContainsFunc(horizons, func(h domain.Horizon) bool { return r.GradeOf(p, h).Weight() > 0 })
 }
 
 // Write saves the report as JSON.

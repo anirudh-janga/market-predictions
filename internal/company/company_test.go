@@ -7,7 +7,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -18,7 +17,6 @@ type world struct {
 	prices   func(domain.Month) float64
 	day      domain.Date
 	market   map[timeline.Name]map[domain.Month]float64
-	ranked   domain.Month   // of the ranking of all companies
 	daily    []domain.Quote // instead of the month-end prices, if given
 }
 
@@ -30,12 +28,10 @@ func ordinary() world {
 	}
 	return world{
 		accounts: map[series.Item]map[domain.Month]float64{
-			series.Equity: year(500, 480), series.Assets: year(1080, 1000), series.NetIncome: year(60, 55),
-			series.Operating: year(80, 75), series.Interest: year(5, 5), series.Shares: {lastYear.Add(3): 10},
+			series.Equity: year(500, 480), series.NetIncome: year(60, 55), series.Shares: {lastYear.Add(3): 10},
 		},
 		prices: func(m domain.Month) float64 { return 100 + float64(m.Sub(lastYear)) },
 		day:    domain.MonthOf(2026, time.June).End(),
-		ranked: domain.MonthOf(2026, time.April),
 	}
 }
 
@@ -77,17 +73,6 @@ func (w world) look(t *testing.T) (company.Snapshot, error) {
 	for name, values := range w.market {
 		all = append(all, monthly(t, name, values, 0))
 	}
-	// A tenth of companies lies below 10, two tenths below 20, and so on; for value the
-	// figures are a hundredth of that.
-	for _, p := range premium.ForCompanies() {
-		for percent := 10; percent <= 90; percent += 10 {
-			limit := float64(percent)
-			if p == premium.Value {
-				limit /= 100
-			}
-			all = append(all, monthly(t, series.Breakpoint(p, percent), map[domain.Month]float64{w.ranked: limit}, 0))
-		}
-	}
 	library, err := timeline.NewLibrary(all...)
 	if err != nil {
 		t.Fatal(err)
@@ -122,50 +107,8 @@ func near(t *testing.T, name string, got, want float64) {
 	}
 }
 
-func TestRanks(t *testing.T) {
-	s := ordinary().mustLook(t)
-	near(t, "price", s.Price().USD(), 106) // not the later price that the data also holds
-	ranks, missing := s.Ranks()
-	if len(missing) > 0 {
-		t.Errorf("missing: %v", missing)
-	}
-	want := map[string]struct {
-		value  float64
-		decile int
-		score  float64
-	}{
-		"value":         {500.0 / 1060, 5, -1.0 / 9},
-		"profitability": {15, 2, -7.0 / 9},
-		"investment":    {8, 1, 1},                           // slow growth is the end expected to win
-		"momentum":      {100 * (105.0/94 - 1), 2, -7.0 / 9}, // from June to May
-	}
-	for _, r := range ranks {
-		w := want[r.Premium().String()]
-		near(t, r.Premium().String(), r.Value(), w.value)
-		near(t, r.Premium().String()+" score", r.Score(), w.score)
-		if r.Decile() != w.decile {
-			t.Errorf("%s: decile %d, want %d", r.Premium().String(), r.Decile(), w.decile)
-		}
-	}
-}
-
-func TestMissingFiguresAreNamed(t *testing.T) {
-	w := ordinary()
-	delete(w.accounts, series.Operating)
-	w.accounts[series.Equity][lastYear] = -20
-	ranks, missing := w.mustLook(t).Ranks()
-	if len(ranks) != 2 || missing["value"] == nil || missing["profitability"] == nil {
-		t.Errorf("ranks %v, missing %v", ranks, missing)
-	}
-}
-
-func TestOldRankingsAreNotUsed(t *testing.T) {
-	w := ordinary()
-	w.ranked = lastYear.Add(-3) // nine months before the day; momentum is ranked monthly
-	ranks, missing := w.mustLook(t).Ranks()
-	if len(ranks) != 3 || missing["momentum"] == nil {
-		t.Errorf("ranks %v, missing %v", ranks, missing)
-	}
+func TestLaterPricesAreNotSeen(t *testing.T) {
+	near(t, "price", ordinary().mustLook(t).Price().USD(), 106)
 }
 
 func TestUnusableCompaniesAreRefused(t *testing.T) {

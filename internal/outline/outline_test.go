@@ -19,9 +19,8 @@ func state() outline.State {
 	return outline.State{
 		Companies: []app.Company{{Ticker: "EXM", Name: "Example Corp"}, {Ticker: "BAD", Name: "Bad Corp"}, {Ticker: "NEW", Name: "New Corp"}},
 		Analyses: map[string]app.Analysis{"EXM": {
-			Price: 12.5, MarketValue: 2.5e9, Lean: app.Lean{Summary: "neutral: no model here has shown that it can tell"},
+			Price: 12.5, MarketValue: 2.5e9, Direction: "No model here has shown that it can tell",
 			Outlooks: []app.Outlook{{Horizon: "1 month", Low: -0.2, High: 0.3, Width: "how much the price moved lately"}, {Horizon: "3 months", Low: -0.1, High: 0.2}},
-			Reasons:  []app.Reason{{Model: "value", Side: "for", Finding: "cheap", Grades: []app.Grade{{Horizon: "1 month", Grade: "D", Text: "not supported"}, {Horizon: "3 months", Grade: "C", Text: "weak"}}}},
 			Caveats:  []string{"mind this"}, Unknown: []string{"time to fair value"},
 		}},
 		Problems: map[string]string{"BAD": "analyse BAD: no prices"},
@@ -73,7 +72,7 @@ func TestViews(t *testing.T) {
 	}
 	for view, wanted := range map[string][]string{
 		outline.Stocks: {
-			"● EXM · Example Corp", "$12.50 · neutral · $2.5 billion", "3 months · -10.0% to +20.0% · 0% chance of a gain", "agent · bearish · untested",
+			"● EXM · Example Corp", "$12.50 · $2.5 billion", "3 months · -10.0% to +20.0% · 0% chance of a gain", "agent · bearish · untested",
 			"✗ BAD · Bad Corp", "no prediction · enter shows why", "◐ NEW · New Corp", "being analysed",
 		},
 		outline.Evidence: {"US market", "Summary · 0 of 2 tests support a model", "✗ garch · risk"},
@@ -98,11 +97,9 @@ func inside(s outline.State, path string) string {
 func TestWhatItemsHold(t *testing.T) {
 	for path, wanted := range map[string][]string{
 		"stocks/EXM": {
-			"Outlook for 3 months from now", "Likely range · -10.0% to +20.0%", "bearish ", "neutral: no model here has shown", "▸ What the models say · 1", "▸ Fair value",
+			"Outlook for 3 months from now", "Likely range · -10.0% to +20.0%", "No model here has shown", "▸ Fair value",
 			"Risk · beta", "▸ Calculations · 1 done", "▸ From agents · 2 · untested", "▸ ✗ Data · 1 failed", "▸ Limits",
 		},
-		"stocks/EXM/models":                {"▸ ● value · for · evidence: 1 month not supported, 3 months weak"},
-		"stocks/EXM/models/value":          {"cheap", "Claims +0.0% a year beyond the market"},
 		"stocks/EXM/fair value":            {"No model fits this company."},
 		"stocks/EXM/calculations":          {"▸ ● Average return", "▸ ✗ Not possible"},
 		"stocks/EXM/calculations/returns":  {"Average · 7.5% a year", "trust · describes the past"},
@@ -218,22 +215,6 @@ func TestAForecastKeepsItsPlace(t *testing.T) {
 		text := inside(outline.State{Review: app.Review{Items: items}}, "past/EXM/2026-06-30 1 month")
 		if _, after, open := strings.Cut(text, "▾ ○ 1 month · due 2026-06-30 later"); !open || !strings.Contains(after, "Range") {
 			t.Errorf("with %d forecasts it shows\n%s", len(items), text)
-		}
-	}
-}
-
-func TestSignOfAModel(t *testing.T) {
-	for grades, want := range map[string]string{"D-D": "✗", "DD-": "✗", "---": "○", "D-C": "●"} {
-		r := app.Reason{Model: "value"}
-		for _, g := range grades {
-			r.Grades = append(r.Grades, app.Grade{Grade: string(g)})
-		}
-		s := state()
-		a := s.Analyses["EXM"]
-		a.Reasons = []app.Reason{r}
-		s.Analyses["EXM"] = a
-		if got := inside(s, "stocks/EXM/models"); !strings.Contains(got, want+" value") {
-			t.Errorf("grades %s: want the sign %s in\n%s", grades, want, got)
 		}
 	}
 }

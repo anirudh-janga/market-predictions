@@ -1,5 +1,5 @@
-// Package company judges one listed company as of a day: how it ranks on the premiums that
-// were studied, what simple models say it is worth, and the range of outcomes to expect.
+// Package company judges one listed company as of a day: what simple models say it is worth,
+// and the range of outcomes to expect.
 package company
 
 import (
@@ -8,6 +8,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/series"
+	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
@@ -59,15 +60,7 @@ func Look(library timeline.Library, cik domain.CIK, quotes []domain.Quote, day d
 }
 
 // SharedSeries names the series that every snapshot reads beside the company's own.
-func SharedSeries() []timeline.Name {
-	names := []timeline.Name{series.MarketExcess, series.Bills}
-	for _, c := range characteristics() {
-		for percent := 10; percent <= 90; percent += 10 {
-			names = append(names, series.Breakpoint(c.premium, percent))
-		}
-	}
-	return names
-}
+func SharedSeries() []timeline.Name { return study.MarketSeries() }
 
 func (s Snapshot) recent(i series.Item, maxMonths int) (domain.Month, float64, error) {
 	m, x, ok := s.reader.Latest(series.Account(s.cik, i))

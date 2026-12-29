@@ -10,7 +10,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -42,24 +41,18 @@ func (f fake) add(t *testing.T, name timeline.Name, first, last domain.Month, va
 	f[name] = s
 }
 
-// world is a century in which nothing can be forecast, except that the top value decile
-// beats the bottom one by twice valuePremium a month, and that wild months come together.
-// The deciles move with the market, so that luck in the market cannot hide the effect.
-func world(t *testing.T, valuePremium float64) fake {
+// world is a century in which prices move at random. If wild months come together, which they
+// do by as much as persistence, from 0 to 1, the size of the movements can be forecast.
+func world(t *testing.T, persistence float64) fake {
 	t.Helper()
 	first, last := domain.MonthOf(1926, time.July), domain.MonthOf(2026, time.June)
 	rng := rand.New(rand.NewPCG(7, 7))
 	f := fake{}
-	f.add(t, series.Bills, first, last, func() float64 { return 0.002 })
-	var market []float64
-	f.add(t, series.MarketExcess, first, last, func() float64 {
-		market = append(market, 0.006+0.045*rng.NormFloat64())
-		return market[len(market)-1]
-	})
+	f.add(t, series.MarketExcess, first, last, func() float64 { return 0.006 + 0.045*rng.NormFloat64() })
 	for _, asset := range series.DailyAssets() {
 		level, variances := 0.0, []float64{}
 		f.add(t, series.DailyVariance(asset), first, last, func() float64 {
-			level = 0.9*level + 0.3*rng.NormFloat64()
+			level = persistence*level + 0.3*rng.NormFloat64()
 			variances = append(variances, 1e-4*math.Exp(level+0.3*rng.NormFloat64()))
 			return variances[len(variances)-1]
 		})
@@ -69,64 +62,34 @@ func world(t *testing.T, valuePremium float64) fake {
 			return math.Sqrt(21*variance) * rng.NormFloat64()
 		})
 	}
-	for _, p := range premium.All() {
-		for d := 1; d <= 10; d++ {
-			extra, month := 0.0, 0
-			if p == premium.Value {
-				extra = valuePremium * (2*float64(d-1)/9 - 1)
-			}
-			f.add(t, series.Decile(p, d), first, last, func() float64 {
-				month++
-				return 0.002 + market[month-1] + extra + 0.02*rng.NormFloat64()
-			})
-		}
-	}
 	return f
 }
 
-// planted reports whether there is something for the model to find.
-func planted(f evidence.Finding) bool {
-	return f.Model == "value" || f.Study == evidence.StudyVolatility
-}
-
-// The whole procedure, from raw series to grades, must find what is there and claim
-// nothing that is not.
-func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
+// The whole procedure, from raw series to grades, must find what is there.
+func TestStudyFindsThePlantedEffect(t *testing.T) {
 	if testing.Short() {
-		t.Skip("takes over a minute; CI runs it in a job of its own")
+		t.Skip("takes long; CI runs it in a job of its own")
 	}
-	ctx, data := context.Background(), world(t, 0.004)
+	ctx, data := context.Background(), world(t, 0.9)
 	r, err := evidence.Develop(ctx, data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 2 * (6 + 2); len(r.Findings) != want {
-		t.Errorf("%d findings, want %d: 8 models at 2 horizons", len(r.Findings), want)
+	if len(r.Findings) != 4 {
+		t.Errorf("%d findings, want 4: 2 models at 2 horizons", len(r.Findings))
 	}
 	for _, f := range r.Findings {
 		if f.Holdout != nil || f.Grade() > evidence.NotSupported {
 			t.Errorf("%s has a holdout or a good grade after development alone", f.Model)
 		}
-		if found := f.Development.HolmPValue < 0.05; found != planted(f) {
-			t.Errorf("%s at %d months: effect found is %t, with p = %v", f.Model, f.Months, found, f.Development.HolmPValue)
-		}
 	}
-
 	confirmed, err := evidence.Confirm(ctx, data, r)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range confirmed.Findings {
-		if ran := f.Holdout != nil; ran != planted(f) {
-			t.Errorf("%s at %d months: holdout run is %t", f.Model, f.Months, ran)
-		}
-		if !planted(f) && f.Grade() != evidence.NotSupported {
-			t.Errorf("%s at %d months was graded %s; there is nothing to find", f.Model, f.Months, f.Grade())
-		}
-	}
-	for _, model := range []string{"value", "ewma", "three-windows"} {
-		if f, _ := confirmed.Find(model, domain.OneMonth); f.Grade() != evidence.Weak {
-			t.Errorf("%s was planted, and graded %s", model, f.Grade())
+		if f.Grade() != evidence.Weak {
+			t.Errorf("%s at %d months was planted, and graded %s", f.Model, f.Months, f.Grade())
 		}
 	}
 	if len(confirmed.Ranges) != 6 || len(confirmed.Fits) != 6 { // two models and the baseline at two horizons
@@ -136,10 +99,31 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 	if best.Score >= average.Score || math.Abs(best.Coverage-0.8) > 0.05 {
 		t.Errorf("ranges %+v are no better than %+v", best, average)
 	}
-	if f, _ := r.Find("value", domain.OneMonth); f.Holdout != nil {
+	if r.HoldoutRun() {
 		t.Error("confirming changed the development report")
 	}
 	if _, err := evidence.Confirm(ctx, data, confirmed); err == nil {
 		t.Error("the holdout could be run twice")
+	}
+}
+
+// It must claim nothing where there is nothing to find, and leave the holdout alone.
+func TestStudyClaimsNothingOnNoise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("takes long; CI runs it in a job of its own")
+	}
+	ctx, data := context.Background(), world(t, 0)
+	r, err := evidence.Develop(ctx, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := evidence.Confirm(ctx, data, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range confirmed.Findings {
+		if f.Holdout != nil || f.Grade() != evidence.NotSupported {
+			t.Errorf("%s at %d months: grade %s, p = %v, on noise", f.Model, f.Months, f.Grade(), f.Development.HolmPValue)
+		}
 	}
 }

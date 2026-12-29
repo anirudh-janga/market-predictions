@@ -28,10 +28,7 @@ func lines() []line {
 	}
 	return []line{
 		usd(series.Equity, false, "StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
-		usd(series.Assets, false, "Assets"),
 		usd(series.NetIncome, true, "NetIncomeLoss", "ProfitLoss"),
-		usd(series.Interest, true, "InterestExpense", "InterestExpenseNonoperating"),
-		usd(series.Operating, true, "OperatingIncomeLoss"),
 	}
 }
 
