@@ -26,7 +26,6 @@ type Finding struct {
 	Months      int         `json:"horizon_months"`
 	Development Development `json:"development"`
 	Holdout     *Holdout    `json:"holdout,omitempty"`
-	Economics   *Economics  `json:"economics,omitempty"`
 }
 
 // Development holds results on outcomes that ended by the development cut-off.
@@ -38,7 +37,7 @@ type Development struct {
 	HolmPValue         float64  `json:"holm_p_value"`
 	IntervalFactor     float64  `json:"interval_factor"`
 	BeatRate           float64  `json:"beat_rate"`
-	OverfitProbability *float64 `json:"overfit_probability,omitempty"`
+	OverfitProbability *float64 `json:"overfit_probability,omitempty"` // of models with settings to choose; none is left
 }
 
 // Holdout holds results on forecasts made after the development cut-off.
@@ -50,16 +49,6 @@ type Holdout struct {
 	Coverage       float64 `json:"coverage_of_80pc_interval"`
 	Brier          float64 `json:"brier"`
 	BrierReference float64 `json:"brier_reference"`
-}
-
-// Economics is what holding the favoured deciles would have earned beyond the market in
-// the holdout, after assumed costs.
-type Economics struct {
-	Months         int     `json:"months"`
-	AnnualCost     float64 `json:"annual_cost"`
-	AnnualExcess   float64 `json:"annual_net_excess"`
-	SharpeRatio    float64 `json:"annual_sharpe_ratio"`
-	DeflatedSharpe float64 `json:"deflated_sharpe"`
 }
 
 // Nonlinear is the surrogate-data test for structure beyond linear correlation, run on
