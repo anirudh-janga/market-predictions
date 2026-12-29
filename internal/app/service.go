@@ -11,6 +11,9 @@ import (
 // Notice comes before every result.
 const Notice = "An experiment, for fun. Not financial advice; do not use it for financial benefit."
 
+// ShortNotice stands for Notice once the user has read and folded it.
+const ShortNotice = "Not financial advice"
+
 // Store keeps everything the service knows. Each group of use cases asks for its own part.
 type Store interface {
 	companyStore

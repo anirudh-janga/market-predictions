@@ -153,6 +153,7 @@ You do everything in the interface. There are no other commands to type.
 | `i` | Import a file of prices for the selected stock |
 | `x` | Remove the selected stock; its past forecasts are kept |
 | `/` | Show only what contains what you type; esc ends it |
+| `n` | Fold or unfold the notice at the top |
 | `?` | List all keys |
 | `q` | Quit |
 

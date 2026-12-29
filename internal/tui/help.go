@@ -15,7 +15,7 @@ type shortcut struct{ key, does string }
 var every = [][]shortcut{
 	{{"↑↓", "move"}, {"enter", "open or close"}, {"esc", "close"}, {"tab", "next tab"}, {"1-5", "go to a tab"}, {"q", "quit"}},
 	{{"/", "filter this tab"}, {"a", "add by ticker"}, {"R", "analyse all"}, {"t", "token for prices"}, {"?", "fewer keys"}},
-	{{"g", "start or stop agent"}, {"r", "analyse again"}, {"i", "import prices"}, {"x", "remove"}},
+	{{"g", "start or stop agent"}, {"r", "analyse again"}, {"i", "import prices"}, {"x", "remove"}, {"n", "fold notice"}},
 }
 
 // help shows the keys that matter for what is selected, or all of them.

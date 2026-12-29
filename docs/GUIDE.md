@@ -93,6 +93,7 @@ the keys for what is selected; `?` lists all of them.
 | `i` | Import a file of prices for the selected stock, and analyse it |
 | `x` | Remove the selected stock. Its data, notes and past forecasts are kept, and adding it again brings them back |
 | `/` | Show only the items of this tab that contain what you type. Enter keeps the filter, and esc ends it. Each tab has its own |
+| `n` | Fold the notice at the top to one line, or unfold it. It is unfolded each time the program starts |
 | `?` | List all keys, or only those for what is selected |
 | `q` | Quit |
 
