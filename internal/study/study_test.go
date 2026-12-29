@@ -10,7 +10,6 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/model"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
@@ -69,26 +68,16 @@ func world(t *testing.T, changed int) fake {
 	for _, asset := range series.DailyAssets() {
 		f.add(t, series.DailyVariance(asset), draw(1e-4, 1e-4))
 	}
-	for d := 1; d <= 10; d++ {
-		f.add(t, series.Decile(premium.Value, d), draw(0.01, 0.1))
-	}
 	return f
 }
 
-func studies(t *testing.T, src study.Source) map[string]study.Study {
+func movement(t *testing.T, src study.Source) study.Study {
 	t.Helper()
-	ctx, out := context.Background(), map[string]study.Study{}
-	add := func(name string, s study.Study, err error) {
-		if err != nil {
-			t.Fatal(err)
-		}
-		out[name] = s
+	s, err := study.Movement(context.Background(), src, domain.OneQuarter)
+	if err != nil {
+		t.Fatal(err)
 	}
-	cross, err := study.CrossSection(ctx, src, premium.Value, domain.OneQuarter)
-	add("cross-section", cross, err)
-	movement, err := study.Movement(ctx, src, domain.OneQuarter)
-	add("movement", movement, err)
-	return out
+	return s
 }
 
 // Whatever is published after a month must not change what the study knew in that month,
@@ -96,21 +85,16 @@ func studies(t *testing.T, src study.Source) map[string]study.Study {
 func TestLaterDataNeverChangesEarlierKnowledge(t *testing.T) {
 	const changed = 300
 	now := start.Add(changed)
-	original, altered := studies(t, world(t, months)), studies(t, world(t, changed))
-	for name, s := range original {
-		a, b := caseText(t, s, now), caseText(t, altered[name], now)
-		if a != b {
-			t.Errorf("%s: features changed\n%s\n%s", name, a, b)
-		}
-		if caseText(t, s, now.Add(12)) == caseText(t, altered[name], now.Add(12)) && name != "cross-section" {
-			t.Errorf("%s: later features did not change, so this test proves nothing", name)
-		}
-		if x, y := settled(t, s, now), settled(t, altered[name], now); x != y {
-			t.Errorf("%s: outcomes settled by then changed from %v to %v", name, x, y)
-		}
-		if x, y := settled(t, s, now.Add(24)), settled(t, altered[name], now.Add(24)); x == y {
-			t.Errorf("%s: later outcomes did not change, so this test proves nothing", name)
-		}
+	original, altered := movement(t, world(t, months)), movement(t, world(t, changed))
+	if a, b := caseText(t, original, now), caseText(t, altered, now); a != b {
+		t.Errorf("features changed\n%s\n%s", a, b)
+	}
+	if x, y := settled(t, original, now), settled(t, altered, now); x != y {
+		t.Errorf("outcomes settled by then changed from %v to %v", x, y)
+	}
+	later, much := now.Add(12), now.Add(24)
+	if caseText(t, original, later) == caseText(t, altered, later) || settled(t, original, much) == settled(t, altered, much) {
+		t.Error("later features or outcomes did not change, so this test proves nothing")
 	}
 }
 
@@ -130,7 +114,7 @@ func settled(t *testing.T, s study.Study, m domain.Month) float64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := model.Mean{}.Fit(h.KnownBy(m))
+	p, err := model.NewRegression("mean").Fit(h.KnownBy(m))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,18 +146,4 @@ func TestPastMarketByHand(t *testing.T) {
 	}
 	near(t, "first past month", past[0], 12*math.Log(1.01))
 	near(t, "second past month", past[1], 12*math.Log(1.0101))
-}
-
-func TestCrossSectionMeasuresExcessOverTheMarket(t *testing.T) {
-	f := fake{}
-	f.add(t, series.MarketExcess, func(int) float64 { return 0.004 })
-	f.add(t, series.Bills, func(int) float64 { return 0.001 })
-	for d := 1; d <= 10; d++ {
-		f.add(t, series.Decile(premium.Value, d), func(int) float64 { return 0.01 })
-	}
-	s, err := study.CrossSection(context.Background(), f, premium.Value, domain.OneQuarter)
-	if err != nil {
-		t.Fatal(err)
-	}
-	near(t, "excess return", settled(t, s, start.Add(300)), 12*(math.Log(1.01)-math.Log(1.005)))
 }

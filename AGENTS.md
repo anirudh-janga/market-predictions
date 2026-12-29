@@ -25,7 +25,6 @@ trust.
 | `cmd/study` | Developer tool that runs the registered studies |
 | `internal/domain` | Validated value types. Imports nothing from this module |
 | `internal/timeline` | Series that can only be read as of a date |
-| `internal/premium` | The table of premiums under study, as registered |
 | `internal/series` | Names of the stored series. Sources write under them, others read by them |
 | `internal/source/...` | One package per data publisher |
 | `internal/catalogue` | List of well-known companies to choose from, shipped with the program |
@@ -73,7 +72,7 @@ in the same pull request.
 
 - Choose the data structure before writing the logic. Prefer the one that leaves the fewest
   cases to handle.
-- Describe a fixed set of things, such as calculations or premiums, in **one table**: a slice
+- Describe a fixed set of things, such as calculations, in **one table**: a slice
   of structs in which a row holds everything known about one of them. Adding one means adding
   a row. No `switch` on its name elsewhere, and no second list to keep in step.
 - Give names and ids a type of their own. A bare `string` must not decide behaviour.
@@ -104,8 +103,8 @@ Use the pattern that is already here before bringing in another.
 | Need | Pattern | Example |
 |---|---|---|
 | Reach something outside the program | Adapter behind the consumer's interface | `quotes.Tiingo` behind `app.Exchange` |
-| Swap one method for another | Strategy | `model.Model`, `backtest.Weigher` |
-| Add behaviour to any of those | A wrapper with the same interface | `model.Tuned` |
+| Swap one method for another | Strategy | `model.Model` |
+| Add behaviour to any of those | A wrapper with the same interface | None at present |
 | Choose from a fixed set | Table of rows | `Models` in `volatility` |
 | Limit what a caller can see | A read-only view | `timeline.Reader` |
 | Keep and find values | Repository that speaks `domain` | `store.Store` |

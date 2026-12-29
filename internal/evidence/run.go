@@ -15,10 +15,7 @@ import (
 // seed makes the resampling reproducible.
 const seed = 20261222
 
-const (
-	firstForecastMonths = 120
-	overfitBlocks       = 10
-)
+const firstForecastMonths = 120
 
 func developmentEnd() domain.Month { return domain.MonthOf(2006, time.December) }
 
@@ -32,11 +29,7 @@ func intervalLevel() domain.Probability {
 // It never computes a score for a later outcome.
 func Develop(ctx context.Context, src study.Source) (Report, error) {
 	var out Report
-	all, err := trials()
-	if err != nil {
-		return Report{}, err
-	}
-	for _, t := range all {
+	for _, t := range trials() {
 		for _, h := range domain.Horizons() {
 			findings, err := t.develop(ctx, src, h)
 			if err != nil {
@@ -70,17 +63,6 @@ func (t trial) develop(ctx context.Context, src study.Source, h domain.Horizon) 
 			IntervalFactor: track.IntervalFactor(intervalLevel()), BeatRate: track.BeatRate(),
 		}}
 	}
-	for i, m := range t.models {
-		tuned, ok := m.(interface{ Candidates() []model.Model })
-		if !ok {
-			continue // it has no settings among which one could look good by luck
-		}
-		p, err := t.overfitProbability(ctx, history, tuned.Candidates())
-		if err != nil {
-			return nil, err
-		}
-		out[i].Development.OverfitProbability = &p
-	}
 	return out, nil
 }
 
@@ -103,19 +85,6 @@ func (t trial) tracks(ctx context.Context, h model.History, endedBy domain.Month
 		out = append(out, track)
 	}
 	return out, nil
-}
-
-// overfitProbability compares the settings of a tuned model on development data.
-func (t trial) overfitProbability(ctx context.Context, h model.History, settings []model.Model) (float64, error) {
-	var errors [][]float64
-	for _, c := range settings {
-		track, err := backtest.Walk(ctx, h, c, t.baseline, firstForecastMonths, developmentEnd())
-		if err != nil {
-			return 0, err
-		}
-		errors = append(errors, track.MonthlyErrors())
-	}
-	return stats.OverfitProbability(errors, overfitBlocks)
 }
 
 // correctForMultiplicity applies Holm's correction within each study.

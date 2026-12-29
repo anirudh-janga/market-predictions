@@ -148,25 +148,6 @@ func (t Training) Includes(asset string) bool {
 // Months returns the number of different months in which the forecasts were made.
 func (t Training) Months() int { return len(origins(t.examples)) }
 
-// holdBack splits off the last third of the months for scoring settings. The first part
-// keeps only outcomes that were known when the scored forecasts began. An asset that
-// entered later is not scored, because nothing could have been learned about it.
-func (t Training) holdBack() (fit, score Training) {
-	months := origins(t.examples)
-	if len(months) < 3 {
-		return Training{}, Training{}
-	}
-	start := months[len(months)-len(months)/3]
-	last := months[len(months)-1]
-	fit = History(t).KnownBy(start)
-	for _, e := range between(t.examples, start, last.Add(1)) {
-		if fit.Includes(e.asset) {
-			score.examples = append(score.examples, e)
-		}
-	}
-	return fit, score
-}
-
 func origins(examples []Example) []domain.Month {
 	var out []domain.Month
 	for _, e := range examples {

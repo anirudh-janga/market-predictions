@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
 
@@ -40,17 +39,6 @@ func DailyVariance(asset string) timeline.Name {
 // DailyGrowth names the total log return of an asset in each month.
 func DailyGrowth(asset string) timeline.Name {
 	return timeline.Name("us/daily-growth/" + asset)
-}
-
-// Decile names the monthly return of decile d of a sort, from 1 (lowest) to 10 (highest).
-func Decile(p premium.Premium, d int) timeline.Name {
-	return timeline.Name(fmt.Sprintf("us/%s/decile-%d", p, d))
-}
-
-// Breakpoint names the value below which the given percentage of NYSE companies fall.
-// Percentages run from 5 to 95 in steps of 5.
-func Breakpoint(p premium.Premium, percent int) timeline.Name {
-	return timeline.Name(fmt.Sprintf("us/%s/breakpoint-%d", p, percent))
 }
 
 // Factor names the monthly return of a US factor: mkt-rf, smb, hml or rf.

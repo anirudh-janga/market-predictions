@@ -5,8 +5,27 @@ import (
 	"fmt"
 
 	"github.com/anirudh-janga/market-predictions/internal/domain"
+	"github.com/anirudh-janga/market-predictions/internal/series"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
+
+// MarketSeries names the series that MarketReturns reads.
+func MarketSeries() []timeline.Name {
+	return []timeline.Name{series.MarketExcess, series.Bills}
+}
+
+// MarketReturns returns the simple monthly returns of the US market, bills included.
+func MarketReturns(r timeline.Reader, last domain.Month, months int) ([]float64, bool) {
+	excess, okExcess := r.Window(series.MarketExcess, last, months)
+	bills, okBills := r.Window(series.Bills, last, months)
+	if !okExcess || !okBills {
+		return nil, false
+	}
+	for i := range excess {
+		excess[i] += bills[i]
+	}
+	return excess, true
+}
 
 // PastMarket returns the average annual log return of US stocks over every period of a
 // length that had ended by the last month, oldest first.

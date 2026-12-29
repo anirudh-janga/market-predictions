@@ -73,7 +73,7 @@ func (f Finding) Grade() Grade {
 		return NotSupported // whatever the holdout would show
 	case f.Holdout == nil:
 		return Untested
-	case f.Holdout.RSquared <= 0, f.losesAfterCosts():
+	case f.Holdout.RSquared <= 0:
 		return NotSupported
 	default:
 		return Weak // the most that can be earned until there are 60 months of data after 2026-12
@@ -85,7 +85,3 @@ func (f Finding) Grade() Grade {
 func (f Finding) promising() bool {
 	return f.Development.RSquared > 0 && f.Development.HolmPValue < developmentP
 }
-
-// losesAfterCosts reports whether holding what the model favours would have earned less than
-// the market since 2007.
-func (f Finding) losesAfterCosts() bool { return f.Economics != nil && f.Economics.AnnualExcess <= 0 }

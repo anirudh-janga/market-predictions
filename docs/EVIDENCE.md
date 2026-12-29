@@ -215,13 +215,14 @@ the 0.90 required.
     go run ./cmd/study -results /tmp/results.json develop
     go run ./cmd/study -results /tmp/results.json confirm   # repeats what is published; never tune on it
 
-This runs the models whose code is still here: those of volatility and of the premiums. The others
+This runs the models whose code is still here: those of volatility. The others
 failed and were removed on 2026-12-29. To run them again, check out the last commit that had them:
 
 | Models | Commit |
 |---|---|
 | entropy, hurst, garch | f11f50a |
 | cape, regime, neighbours, equal-weight, hedge, minimax-regret, crowding; the tests of nonlinear structure and of premiums abroad | 080b064 |
+| value, profitability, investment, momentum, low-volatility, low-beta; the tests of costs and of overfitting | 187f530 |
 
 They still count towards multiple testing: a new study of the same question must correct for them.
 
