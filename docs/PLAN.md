@@ -256,6 +256,7 @@ analysis is what the user starts.
 | 60 | Tests at the new horizons | Every result published, failures included; the holdout is run once |
 | 61 | Range from recent movements | A company's range uses the volatility model that passed, or the average if none did |
 | 62 | Score of past forecasts | Each forecast records its method and version; the record compares versions and the plain average on the same prices |
+| 63 | One outlook, three months ahead | A stock shows the prediction for a quarter alone; the one for a month is saved and scored |
 
 ## Not planned
 

@@ -58,6 +58,6 @@ correction of the numbers. Do not advise buying, selling or holding.
 
 Start with: "An experiment, for fun. Not financial advice."
 
-Then, in a few lines: what was fetched and from where, what is still missing, each horizon as a
+Then, in a few lines: what was fetched and from where, what is still missing, the outlook for 3 months as a
 range with its probability, your opinion marked as untested, and the `caveats`. Say that no
 model has shown skill unless `show_evidence` says otherwise.
