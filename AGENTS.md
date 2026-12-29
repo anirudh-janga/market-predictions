@@ -168,4 +168,5 @@ Use the pattern that is already here before bringing in another.
 
 - Store no personal data. Never put a contact address in code, commits or fixtures.
 - The "experiment, not financial advice" notice comes first in the README and every UI.
-- No day-trading, options or call-trading features.
+- No day-trading or options-trading features. Options prices are used only to judge how much a
+  share may move.

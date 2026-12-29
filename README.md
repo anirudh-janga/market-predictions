@@ -8,7 +8,7 @@ A terminal app, with an MCP server for AI agents, that asks one question about a
 company: *is it likely to be worth more over the next three months, and
 how much should anyone believe that answer?*
 
-It does not day trade or cover options.
+It does not help with day trading or trading options.
 
 **What we found:** none of the models tested here, including those from chaos theory
 and game theory, could be shown to predict which way a price goes. Recent movements do predict how
