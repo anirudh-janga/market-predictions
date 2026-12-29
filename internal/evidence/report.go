@@ -16,6 +16,8 @@ type Report struct {
 	DataThrough string     `json:"data_through"` // last month of the US data
 	Findings    []Finding  `json:"findings"`
 	Nonlinear   *Nonlinear `json:"nonlinear_structure,omitempty"` // nil until tested
+	Ranges      []Range    `json:"ranges,omitempty"`
+	Fits        []Fit      `json:"fits,omitempty"`
 }
 
 // Finding is the evidence for one model at one horizon.

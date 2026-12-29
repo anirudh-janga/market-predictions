@@ -18,6 +18,8 @@ description: Explain how well marketpred's models did when tested on history, in
     average return so far;
   - company-picking models (value, profitability, investment, momentum and their
     combinations): the market's own return;
+  - volatility models (ewma, three-windows): the average movement over five years. They say how
+    much a price moves, never which way;
   - anything else: say "its baseline" and look it up in `docs/PREREGISTRATION.md`.
 - **to 2006 / since**: models were developed on the first period, then tested once on the
   second. A model that failed the first was not always tested on the second. A model that did well

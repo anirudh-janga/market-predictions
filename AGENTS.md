@@ -30,6 +30,7 @@ trust.
 | `internal/source/...` | One package per data publisher |
 | `internal/catalogue` | List of well-known companies to choose from, shipped with the program |
 | `internal/store` | SQLite. No other package sees SQL |
+| `internal/volatility` | Describes how much a price moved, as the volatility models need it |
 | `internal/stats`, `internal/chaos` | Pure mathematics, no I/O |
 | `internal/model`, `internal/backtest`, `internal/evidence` | Forecasting and proof |
 | `internal/forecast` | Applies the studied premiums to a company, as far as evidence supports them |

@@ -77,7 +77,11 @@ func (t trial) develop(ctx context.Context, src study.Source, h domain.Horizon) 
 		}}
 	}
 	for i, m := range t.models {
-		p, err := t.overfitProbability(ctx, history, m)
+		tuned, ok := m.(interface{ Candidates() []model.Model })
+		if !ok {
+			continue // it has no settings among which one could look good by luck
+		}
+		p, err := t.overfitProbability(ctx, history, tuned.Candidates())
 		if err != nil {
 			return nil, err
 		}
@@ -124,13 +128,9 @@ func (t trial) tracks(ctx context.Context, h model.History, endedBy domain.Month
 }
 
 // overfitProbability compares the settings of a tuned model on development data.
-func (t trial) overfitProbability(ctx context.Context, h model.History, m model.Model) (float64, error) {
-	tuned, ok := m.(interface{ Candidates() []model.Model })
-	if !ok {
-		return 0, fmt.Errorf("%s has no settings to compare", m.Name())
-	}
+func (t trial) overfitProbability(ctx context.Context, h model.History, settings []model.Model) (float64, error) {
 	var errors [][]float64
-	for _, c := range tuned.Candidates() {
+	for _, c := range settings {
 		track, err := backtest.Walk(ctx, h, c, t.baseline, firstForecastMonths, developmentEnd())
 		if err != nil {
 			return 0, err

@@ -1,5 +1,5 @@
 {
-  "data_through": "2006-12",
+  "data_through": "2026-10",
   "findings": [
     {
       "study": "market",
@@ -356,6 +356,98 @@
       }
     },
     {
+      "study": "volatility",
+      "model": "ewma",
+      "horizon_months": 1,
+      "development": {
+        "months": 786,
+        "separate_outcomes": 786,
+        "out_of_sample_r2": 0.3865224439409858,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.8528161096904758,
+        "beat_rate": 0.5489215211661557
+      },
+      "holdout": {
+        "months": 237,
+        "separate_outcomes": 237,
+        "out_of_sample_r2": 0.4700524429011541,
+        "p_value": 0.0038,
+        "coverage_of_80pc_interval": 0.7652320675105485,
+        "brier": 0.1649847379349896,
+        "brier_reference": 0.25595199466314744
+      }
+    },
+    {
+      "study": "volatility",
+      "model": "three-windows",
+      "horizon_months": 1,
+      "development": {
+        "months": 786,
+        "separate_outcomes": 786,
+        "out_of_sample_r2": 0.3950199108779374,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.857604228840779,
+        "beat_rate": 0.5489215211661557
+      },
+      "holdout": {
+        "months": 237,
+        "separate_outcomes": 237,
+        "out_of_sample_r2": 0.4758421542466438,
+        "p_value": 0.0036,
+        "coverage_of_80pc_interval": 0.7587341772151899,
+        "brier": 0.1662598587720222,
+        "brier_reference": 0.25595199466314744
+      }
+    },
+    {
+      "study": "volatility",
+      "model": "ewma",
+      "horizon_months": 3,
+      "development": {
+        "months": 782,
+        "separate_outcomes": 260,
+        "out_of_sample_r2": 0.401328212445178,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.8445181552599095,
+        "beat_rate": 0.5542996214169822
+      },
+      "holdout": {
+        "months": 235,
+        "separate_outcomes": 78,
+        "out_of_sample_r2": 0.4171438365563839,
+        "p_value": 0.0112,
+        "coverage_of_80pc_interval": 0.7422127659574468,
+        "brier": 0.17671426405679322,
+        "brier_reference": 0.257578935750665
+      }
+    },
+    {
+      "study": "volatility",
+      "model": "three-windows",
+      "horizon_months": 3,
+      "development": {
+        "months": 782,
+        "separate_outcomes": 260,
+        "out_of_sample_r2": 0.4090599848384887,
+        "p_value": 0.0002,
+        "holm_p_value": 0.0008,
+        "interval_factor": 0.8552122242786181,
+        "beat_rate": 0.5542996214169822
+      },
+      "holdout": {
+        "months": 235,
+        "separate_outcomes": 78,
+        "out_of_sample_r2": 0.41360497047692746,
+        "p_value": 0.0122,
+        "coverage_of_80pc_interval": 0.7326808510638297,
+        "brier": 0.1833227628011953,
+        "brier_reference": 0.257578935750665
+      }
+    },
+    {
       "study": "crowding",
       "model": "crowding",
       "horizon_months": 1,
@@ -396,5 +488,135 @@
       0.38862106335276503,
       0.41143932665919575
     ]
-  }
+  },
+  "ranges": [
+    {
+      "model": "five-year-average",
+      "horizon_months": 1,
+      "outcomes": 11850,
+      "coverage_of_80pc_range": 0.7841350210970464,
+      "mean_interval_score": 0.2480436882824138
+    },
+    {
+      "model": "ewma",
+      "horizon_months": 1,
+      "outcomes": 11850,
+      "coverage_of_80pc_range": 0.7934177215189874,
+      "mean_interval_score": 0.23361233363859907
+    },
+    {
+      "model": "three-windows",
+      "horizon_months": 1,
+      "outcomes": 11850,
+      "coverage_of_80pc_range": 0.7924894514767933,
+      "mean_interval_score": 0.23294567243786704
+    },
+    {
+      "model": "five-year-average",
+      "horizon_months": 3,
+      "outcomes": 11750,
+      "coverage_of_80pc_range": 0.8182127659574469,
+      "mean_interval_score": 0.43377536185234544
+    },
+    {
+      "model": "ewma",
+      "horizon_months": 3,
+      "outcomes": 11750,
+      "coverage_of_80pc_range": 0.8273191489361702,
+      "mean_interval_score": 0.41247048930200525
+    },
+    {
+      "model": "three-windows",
+      "horizon_months": 3,
+      "outcomes": 11750,
+      "coverage_of_80pc_range": 0.8286808510638298,
+      "mean_interval_score": 0.4119518278322231
+    }
+  ],
+  "fits": [
+    {
+      "model": "five-year-average",
+      "horizon_months": 1,
+      "weights": {
+        "constant": -0.1743312865743609,
+        "terms": null
+      }
+    },
+    {
+      "model": "ewma",
+      "horizon_months": 1,
+      "weights": {
+        "constant": -0.0823875946057694,
+        "terms": [
+          {
+            "feature": "weighted-average",
+            "weight": 0.7925930908489952
+          }
+        ]
+      }
+    },
+    {
+      "model": "three-windows",
+      "horizon_months": 1,
+      "weights": {
+        "constant": -0.0638830050335549,
+        "terms": [
+          {
+            "feature": "one-month",
+            "weight": 0.328175590401969
+          },
+          {
+            "feature": "three-months",
+            "weight": 0.29062613985853497
+          },
+          {
+            "feature": "twelve-months",
+            "weight": 0.2230191143771264
+          }
+        ]
+      }
+    },
+    {
+      "model": "five-year-average",
+      "horizon_months": 3,
+      "weights": {
+        "constant": -0.12699957709101223,
+        "terms": null
+      }
+    },
+    {
+      "model": "ewma",
+      "horizon_months": 3,
+      "weights": {
+        "constant": -0.04315482790263276,
+        "terms": [
+          {
+            "feature": "weighted-average",
+            "weight": 0.7218181682591458
+          }
+        ]
+      }
+    },
+    {
+      "model": "three-windows",
+      "horizon_months": 3,
+      "weights": {
+        "constant": -0.02820578935079045,
+        "terms": [
+          {
+            "feature": "one-month",
+            "weight": 0.2659044254271428
+          },
+          {
+            "feature": "three-months",
+            "weight": 0.25889629933108405
+          },
+          {
+            "feature": "twelve-months",
+            "weight": 0.26349911071976684
+          }
+        ]
+      }
+    }
+  ]
 }

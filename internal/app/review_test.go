@@ -58,14 +58,14 @@ func TestCompareNamesFailures(t *testing.T) {
 	}
 }
 
-func TestEvidenceCountsFailures(t *testing.T) {
+func TestEvidenceSaysWhatPassedAndWhatFailed(t *testing.T) {
 	t.Parallel()
 	published, err := evidence.Published()
 	if err != nil {
 		t.Fatal(err)
 	}
 	e := service(t, open(t), published, exchange{}, newClock()).Evidence()
-	if e.Tested != 26 || e.Supported != 0 || len(e.Findings) != 26 {
+	if e.Tested != 30 || e.Supported != 4 || len(e.Findings) != 30 || !strings.Contains(e.Summary, "not which way") {
 		t.Errorf("tested %d, supported %d, summary %q", e.Tested, e.Supported, e.Summary)
 	}
 }

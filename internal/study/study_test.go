@@ -70,6 +70,9 @@ func world(t *testing.T, changed int) fake {
 	for _, factor := range []string{"mkt-rf", "rf", "hml", "rmw", "cma", "wml"} {
 		f.add(t, series.Factor("us", factor), 0, draw(0, 0.005, 0.05))
 	}
+	for _, asset := range series.DailyAssets() {
+		f.add(t, series.DailyVariance(asset), 0, draw(0, 1e-4, 1e-4))
+	}
 	for d := 1; d <= 10; d++ {
 		f.add(t, series.Decile(premium.Value, d), 0, draw(0, 0.01, 0.1))
 	}
@@ -91,6 +94,8 @@ func studies(t *testing.T, src study.Source) map[string]study.Study {
 	add("cross-section", cross, err)
 	crowding, err := study.Crowding(ctx, src, domain.OneQuarter)
 	add("crowding", crowding, err)
+	movement, err := study.Movement(ctx, src, domain.OneQuarter)
+	add("movement", movement, err)
 	return out
 }
 

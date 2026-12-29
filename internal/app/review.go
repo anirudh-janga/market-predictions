@@ -116,8 +116,11 @@ func (s forecasts) Evidence() Evidence {
 		out.Findings = append(out.Findings, Finding{f, horizonOf(f), g.Letter(), g.String()})
 	}
 	out.Summary = fmt.Sprintf("%d of %d tests support a model.", out.Supported, out.Tested)
-	if out.Supported == 0 {
+	if !slices.ContainsFunc(s.evidence.Findings, predictsReturns) {
 		out.Summary += " No model here has been shown to predict returns up to a quarter ahead."
+	}
+	if slices.ContainsFunc(s.evidence.Findings, predictsMovement) {
+		out.Summary += " Recent movements have been shown to predict how much a price moves, not which way."
 	}
 	if n := s.evidence.Nonlinear; n != nil {
 		out.Structure = fmt.Sprintf("none found beyond linear correlation (p = %.3f)", n.PValue)
@@ -126,6 +129,14 @@ func (s forecasts) Evidence() Evidence {
 		}
 	}
 	return out
+}
+
+func predictsReturns(f evidence.Finding) bool {
+	return f.Study != evidence.StudyVolatility && f.Grade().Weight() > 0
+}
+
+func predictsMovement(f evidence.Finding) bool {
+	return f.Study == evidence.StudyVolatility && f.Grade().Weight() > 0
 }
 
 // horizonOf puts the length of a test into words.

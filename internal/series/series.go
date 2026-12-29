@@ -25,6 +25,31 @@ const (
 	CPI        timeline.Name = "shiller/cpi"
 )
 
+// DailyMarket is the US market among the DailyAssets.
+const DailyMarket = "market"
+
+// DailyAssets lists the market and the industries whose daily returns are summed up by month.
+func DailyAssets() []string {
+	return []string{
+		DailyMarket,
+		"agric", "food", "soda", "beer", "smoke", "toys", "fun", "books", "hshld", "clths",
+		"hlth", "medeq", "drugs", "chems", "rubbr", "txtls", "bldmt", "cnstr", "steel", "fabpr",
+		"mach", "elceq", "autos", "aero", "ships", "guns", "gold", "mines", "coal", "oil",
+		"util", "telcm", "persv", "bussv", "hardw", "softw", "chips", "labeq", "paper", "boxes",
+		"trans", "whlsl", "rtail", "meals", "banks", "insur", "rlest", "fin", "other",
+	}
+}
+
+// DailyVariance names the mean squared daily log return of an asset in each month.
+func DailyVariance(asset string) timeline.Name {
+	return timeline.Name("us/daily-variance/" + asset)
+}
+
+// DailyGrowth names the total log return of an asset in each month.
+func DailyGrowth(asset string) timeline.Name {
+	return timeline.Name("us/daily-growth/" + asset)
+}
+
 // Regions lists the markets outside the US with factor data.
 func Regions() []string { return []string{"europe", "japan", "asia-pacific", "emerging"} }
 
