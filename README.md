@@ -87,7 +87,8 @@ follows the market, called its *beta*, and how much it moves for reasons of its 
   opinion on the company.
 - **The width has some evidence behind it.** We replayed every month since 2007 for the market and the
   49 industries, using only what was known at the time. The 80% ranges held 83% of the time, and
-  scored about 5% better than ranges from a plain five-year average. [The evidence](docs/EVIDENCE.md#volatility) has the details.
+  scored about 5% better than ranges from a plain five-year average.
+  [The evidence](docs/EVIDENCE.md#volatility) has the details.
 - **For single companies it is not proven.** They move more than whole industries. The app saves
   every prediction and checks it later, under **Past forecasts**.
 - **It underestimates crashes.** Extreme moves happen more often than a bell curve says.
@@ -99,7 +100,7 @@ follows the market, called its *beta*, and how much it moves for reasons of its 
 | Idea | Where to start | Research |
 |---|---|---|
 | Calm and wild spells last | [Volatility clustering](https://en.wikipedia.org/wiki/Volatility_clustering) | [Corsi, 2009](https://econpapers.repec.org/RePEc:oup:jfinec:v:7:y:2009:i:2:p:174-196): forecasting movement from several lengths of time, the idea behind step 2 |
-| Direction is hard to predict | [What we tested](docs/EVIDENCE.md#returns) | [Goyal and Welch, 2004](https://ideas.repec.org/p/nbr/nberwo/10483.html): well-known signals did not beat the plain average |
+| Direction is hard to predict | [What we tested](docs/EVIDENCE.md#returns) | [Goyal and Welch, 2004](https://ideas.repec.org/p/nbr/nberwo/10483.html): for the market as a whole, well-known signals did not beat the plain average |
 | A few big winners lift the average | | [Bessembinder, 2018](https://econpapers.repec.org/RePEc:eee:jfinec:v:129:y:2018:i:3:p:440-457): the best 4% of US companies account for the whole gain of the US market since 1926, and the rest together only matched safe government bills |
 | Fitting a formula to data | [Least squares](https://www.mathsisfun.com/data/least-squares-regression.html) | |
 | The bell curve | [Normal distribution](https://www.mathsisfun.com/data/standard-normal-distribution.html) | [Fat tails](https://en.wikipedia.org/wiki/Fat-tailed_distribution): why it misses crashes |
