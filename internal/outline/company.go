@@ -34,7 +34,7 @@ func (s State) stock(c app.Company) item {
 		out.status = tree.Ready
 		out.notes = []string{
 			fmt.Sprintf("$%.2f · %s · %s", a.Price, lean, present.Dollars(a.MarketValue)),
-			fmt.Sprintf("%s · %s to %s a year · %s chance of a gain", years(o.Years), present.Percent(o.Low), present.Percent(o.High), present.Chance(o.Gains)),
+			fmt.Sprintf("%s · %s to %s · %s chance of a gain", o.Horizon, present.Percent(o.Low), present.Percent(o.High), present.Chance(o.Gains)),
 		}
 		out.detail = slices.Concat(s.toDo(), prediction(a))
 		out.children = []item{reasons(a), fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a)}
@@ -86,11 +86,11 @@ func prediction(a app.Analysis) []string {
 		"", fmt.Sprintf(columns, "after", "likely range", "middle", "chance of gain", "beats market"),
 	}
 	for _, o := range a.Outlooks {
-		out = append(out, fmt.Sprintf(columns, years(o.Years), present.Percent(o.Low)+" to "+present.Percent(o.High),
+		out = append(out, fmt.Sprintf(columns, o.Horizon, present.Percent(o.Low)+" to "+present.Percent(o.High),
 			present.Percent(o.Return), present.Chance(o.Gains), present.Chance(o.BeatsMarket)))
 	}
 	return append(out,
-		"Yearly returns after inflation, with dividends. The likely range is meant to hold "+present.Chance(a.Outlooks[0].Level)+" of the time.", "",
+		"Returns over the whole time, with dividends and before inflation. The likely range is meant to hold "+present.Chance(a.Outlooks[0].Level)+" of the time.", "",
 		"bearish "+present.Meter(a.Lean.Supported, 15)+" bullish", a.Lean.Summary,
 		"Record · "+a.Record, "Price of "+a.PriceDay)
 }
@@ -107,12 +107,12 @@ func reasons(a app.Analysis) item {
 			grades = grades[:1]
 		} else {
 			for i, g := range r.Grades {
-				grades[i] = years(g.Years) + " " + g.Text
+				grades[i] = g.Horizon + " " + g.Text
 			}
 		}
 		out.children = append(out.children, item{
 			id: r.Model, title: r.Model + " · " + r.Side + " · evidence: " + strings.Join(grades, ", "), status: status,
-			detail: []string{r.Finding, fmt.Sprintf("Claims %s in the first year beyond the market", present.Percent(r.Effect))},
+			detail: []string{r.Finding, fmt.Sprintf("Claims %s a year beyond the market", present.Percent(r.Effect))},
 		})
 	}
 	out.detail = []string{fmt.Sprintf("Counting unproven models alike: %+.2f, from -1 to +1", a.Lean.Suggested)}
@@ -194,11 +194,4 @@ func bullets(all []string) []string {
 		out[i] = "· " + text
 	}
 	return out
-}
-
-func years(n int) string {
-	if n == 1 {
-		return "1 year"
-	}
-	return fmt.Sprintf("%d years", n)
 }

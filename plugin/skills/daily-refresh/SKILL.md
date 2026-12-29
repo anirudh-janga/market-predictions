@@ -24,8 +24,8 @@ Start with: "An experiment, for fun. Not financial advice."
 Then, in a few lines:
 - what was updated and what failed, with each company in `failed` and its reason;
 - forecasts judged since last time, inside or outside their range, and any due without a price;
-- each company's five-year range. Do not call a change from yesterday meaningful: these are
-  forecasts over years, and most daily changes are noise.
+- each company's range for the quarter. Do not call a change from yesterday meaningful: most
+  daily changes are noise.
 
 If `ordered_by` says no model has shown skill, say that the order is not a ranking of
 prospects.

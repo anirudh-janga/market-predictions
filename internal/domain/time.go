@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -104,35 +105,49 @@ func (m Month) End() Date {
 // String formats m as YYYY-MM.
 func (m Month) String() string { return fmt.Sprintf("%04d-%02d", m.Year(), int(m.Calendar())) }
 
-// Horizon is how far ahead a forecast looks. Only the long horizons this app studies
-// exist; the zero Horizon is one year.
-type Horizon struct{ extra int }
+// Horizon is how far ahead a forecast looks. The zero Horizon is one month.
+type Horizon struct{ extra int } // months beyond the first
 
-// The supported horizons.
+// The horizons forecast today.
 var (
-	OneYear    = Horizon{}
-	ThreeYears = Horizon{extra: 2}
-	FiveYears  = Horizon{extra: 4}
+	OneMonth   = Horizon{}
+	OneQuarter = Horizon{extra: 2}
 )
 
-// Horizons lists every supported horizon, shortest first.
-func Horizons() []Horizon { return []Horizon{OneYear, ThreeYears, FiveYears} }
+// Horizons lists every horizon forecast today, shortest first.
+func Horizons() []Horizon { return []Horizon{OneMonth, OneQuarter} }
 
-// ParseHorizon returns the horizon of the given number of years.
-func ParseHorizon(years int) (Horizon, error) {
-	for _, h := range Horizons() {
-		if h.Years() == years {
+// retired lists horizons that are only found in forecasts kept from before.
+func retired() []Horizon { return []Horizon{{extra: 11}, {extra: 35}, {extra: 59}} }
+
+// ParseHorizon returns the horizon of the given number of months, if forecasts of that
+// length are or were made.
+func ParseHorizon(months int) (Horizon, error) {
+	for _, h := range append(Horizons(), retired()...) {
+		if h.Months() == months {
 			return h, nil
 		}
 	}
-	return Horizon{}, fmt.Errorf("horizon must be 1, 3 or 5 years, not %d", years)
+	return Horizon{}, fmt.Errorf("no forecast looks %d months ahead", months)
 }
 
-// Years returns the length in years.
-func (h Horizon) Years() int { return h.extra + 1 }
-
 // Months returns the length in months.
-func (h Horizon) Months() int { return h.Years() * 12 }
+func (h Horizon) Months() int { return h.extra + 1 }
 
-// String formats h as, for example, "3y".
-func (h Horizon) String() string { return fmt.Sprintf("%dy", h.Years()) }
+// Years returns the length in years.
+func (h Horizon) Years() float64 { return float64(h.Months()) / 12 }
+
+// Total turns a yearly return into the return over the whole horizon.
+func (h Horizon) Total(yearly float64) float64 { return math.Pow(1+yearly, h.Years()) - 1 }
+
+// String returns the length in words, such as "3 months".
+func (h Horizon) String() string {
+	n, unit := h.Months(), "month"
+	if n%12 == 0 {
+		n, unit = n/12, "year"
+	}
+	if n != 1 {
+		unit += "s"
+	}
+	return fmt.Sprintf("%d %s", n, unit)
+}

@@ -13,12 +13,12 @@ func TestPublishedResultsMatchTheDocumentation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Findings) != 48 {
-		t.Errorf("%d findings, want 48", len(r.Findings))
+	if len(r.Findings) != 26 {
+		t.Errorf("%d findings, want 26", len(r.Findings))
 	}
 	for _, f := range r.Findings {
 		if f.Grade() != evidence.NotSupported {
-			t.Errorf("%s at %d years is graded %s; docs/EVIDENCE.md says none is supported", f.Model, f.Years, f.Grade())
+			t.Errorf("%s at %d months is graded %s; docs/EVIDENCE.md says none is supported", f.Model, f.Months, f.Grade())
 		}
 	}
 }

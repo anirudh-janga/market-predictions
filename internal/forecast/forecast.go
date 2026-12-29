@@ -16,7 +16,7 @@ import (
 
 // Version names the models behind a forecast. Raise it whenever a change would alter a
 // forecast, so that the record can tell them apart.
-const Version = "1"
+const Version = "2"
 
 // rangeLevel is the probability with which a forecast's range is meant to hold.
 const rangeLevel = 0.8
@@ -47,15 +47,11 @@ func Learn(ctx context.Context, src study.Source, found evidence.Report, day dom
 }
 
 func (f Forecaster) learn(ctx context.Context, src study.Source, h domain.Horizon, last domain.Month) error {
-	market, err := study.Market(ctx, src, h)
+	past, err := study.PastMarket(ctx, src, h, last)
 	if err != nil {
 		return err
 	}
-	history, err := market.History()
-	if err != nil {
-		return err
-	}
-	if f.markets[h], err = company.NewMarket(h, history.KnownBy(last).Outcomes()); err != nil {
+	if f.markets[h], err = company.NewMarket(h, past); err != nil {
 		return err
 	}
 	for _, p := range premium.ForCompanies() {
@@ -100,14 +96,14 @@ func (f Forecaster) Outlook(ranks []company.Rank, r company.Risk, h domain.Horiz
 	return company.Forecast(f.markets[h], r, views)
 }
 
-// Claimed returns the yearly return beyond the market that a rank would mean in the first
-// year if the claim held, whatever the evidence says.
+// Claimed returns the yearly return beyond the market that a rank would mean over a
+// quarter if the claim held, whatever the evidence says.
 func (f Forecaster) Claimed(r company.Rank) float64 {
-	return f.view(r, evidence.Untested, domain.OneYear).Effect()
+	return f.view(r, evidence.Untested, domain.OneQuarter).Effect()
 }
 
 func (f Forecaster) view(r company.Rank, g evidence.Grade, h domain.Horizon) company.View {
-	return company.NewView(r, f.effects[claim{r.Premium(), h}], g, h)
+	return company.NewView(r, f.effects[claim{r.Premium(), h}], g)
 }
 
 // Record puts an outlook in the form that is kept for review.

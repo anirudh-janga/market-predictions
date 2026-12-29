@@ -14,7 +14,6 @@ const (
 	StudyMarket       = "market"
 	StudyCrossSection = "cross-section"
 	StudyCrowding     = "crowding"
-	StudyRisk         = "risk"
 )
 
 // trial is one data set at one horizon, with the models to test on it.
@@ -55,18 +54,8 @@ func trials() ([]trial, error) {
 	if err != nil {
 		return nil, err
 	}
-	past := model.NewLine(study.LogVolatility36)
-	entropy, err := model.TunedTilt(model.NewCentredTilt("entropy", past, study.Entropy, model.Either))
-	if err != nil {
-		return nil, err
-	}
-	hurst, err := model.TunedTilt(model.NewCentredTilt("hurst", past, study.Hurst, model.Either))
-	if err != nil {
-		return nil, err
-	}
 	return append(out,
 		trial{study: StudyCrowding, build: study.Crowding, baseline: model.Mean{}, models: []model.Model{crowding}},
-		trial{study: StudyRisk, build: study.Risk, baseline: past, models: []model.Model{entropy, hurst}},
 	), nil
 }
 

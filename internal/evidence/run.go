@@ -71,7 +71,7 @@ func (t trial) develop(ctx context.Context, src study.Source, h domain.Horizon) 
 		if err != nil {
 			return nil, err
 		}
-		out[i] = Finding{Study: t.study, Model: track.Name(), Years: h.Years(), Development: Development{
+		out[i] = Finding{Study: t.study, Model: track.Name(), Months: h.Months(), Development: Development{
 			Months: skill.Months(), Blocks: skill.Blocks(), RSquared: skill.RSquared(), PValue: skill.PValue(),
 			IntervalFactor: track.IntervalFactor(intervalLevel()), BeatRate: track.BeatRate(),
 		}}

@@ -95,15 +95,15 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 3 * (6 + 6 + 1 + 2); len(r.Findings) != want {
-		t.Errorf("%d findings, want %d: 15 models at 3 horizons", len(r.Findings), want)
+	if want := 2 * (6 + 6 + 1); len(r.Findings) != want {
+		t.Errorf("%d findings, want %d: 13 models at 2 horizons", len(r.Findings), want)
 	}
 	for _, f := range r.Findings {
 		if f.Holdout != nil || f.Grade() > evidence.NotSupported {
 			t.Errorf("%s has a holdout or a good grade after development alone", f.Model)
 		}
 		if found := f.Development.HolmPValue < 0.05; found != (f.Model == "value") {
-			t.Errorf("%s at %d years: effect found is %t, with p = %v", f.Model, f.Years, found, f.Development.HolmPValue)
+			t.Errorf("%s at %d months: effect found is %t, with p = %v", f.Model, f.Months, found, f.Development.HolmPValue)
 		}
 	}
 	if r.Nonlinear.Detected() {
@@ -115,14 +115,17 @@ func TestStudiesFindOnlyThePlantedEffect(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range confirmed.Findings {
+		if ran := f.Holdout != nil; ran != (f.Model == "value") {
+			t.Errorf("%s at %d months: holdout run is %t", f.Model, f.Months, ran)
+		}
 		if f.Model != "value" && f.Grade() != evidence.NotSupported {
-			t.Errorf("%s at %d years was graded %s; there is nothing to find", f.Model, f.Years, f.Grade())
+			t.Errorf("%s at %d months was graded %s; there is nothing to find", f.Model, f.Months, f.Grade())
 		}
 	}
-	if f, _ := confirmed.Find("value", domain.OneYear); f.Grade() < evidence.Moderate {
+	if f, _ := confirmed.Find("value", domain.OneMonth); f.Grade() != evidence.Weak {
 		t.Errorf("the planted value premium was graded %s", f.Grade())
 	}
-	if r.Findings[0].Holdout != nil {
+	if f, _ := r.Find("value", domain.OneMonth); f.Holdout != nil {
 		t.Error("confirming changed the development report")
 	}
 	if _, err := evidence.Confirm(ctx, data, confirmed); err == nil {

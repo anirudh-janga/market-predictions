@@ -147,8 +147,8 @@ func TestUnfollowKeepsPastForecasts(t *testing.T) {
 	if all, err := s.Companies(ctx); err != nil || len(all) != 0 {
 		t.Errorf("still following %v, %v", all, err)
 	}
-	if r, err := s.Review(ctx); err != nil || r.Waiting != 3 {
-		t.Errorf("%d forecasts are left, %v; want 3", r.Waiting, err)
+	if r, err := s.Review(ctx); err != nil || r.Waiting != 2 {
+		t.Errorf("%d forecasts are left, %v; want 2", r.Waiting, err)
 	}
 	if err := s.Unfollow(ctx, "EXM"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("removing it again gave %v", err)

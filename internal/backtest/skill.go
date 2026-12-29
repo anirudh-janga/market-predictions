@@ -9,8 +9,12 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 )
 
-// resamples is fixed in docs/PREREGISTRATION.md.
-const resamples = 4999
+// Fixed in docs/PREREGISTRATION.md. Blocks are longer than any horizon, because calm and wild
+// periods last longer too.
+const (
+	resamples   = 4999
+	blockMonths = 12
+)
 
 // Skill says how much better than its baseline a model forecast.
 type Skill struct {
@@ -31,8 +35,8 @@ func (s Skill) RSquared() float64 { return s.rSquared }
 // PValue returns the chance of doing this well with no true advantage.
 func (s Skill) PValue() float64 { return s.pValue }
 
-// Skill compares the model with its baseline. The horizon sets the length of the blocks
-// that are resampled, because outcomes that overlap are not separate evidence.
+// Skill compares the model with its baseline. Months are resampled in
+// blocks, because neighbours are not separate evidence.
 func (t Track) Skill(h domain.Horizon, seed uint64) (Skill, error) {
 	own, base := t.monthlyErrors()
 	advantage := make([]float64, len(own))
@@ -48,7 +52,7 @@ func (t Track) Skill(h domain.Horizon, seed uint64) (Skill, error) {
 	if slices.Equal(own, base) {
 		return skill, nil // a rejected effect leaves the model equal to its baseline
 	}
-	b, err := stats.NewBootstrap(h.Months(), resamples, seed)
+	b, err := stats.NewBootstrap(blockMonths, resamples, seed)
 	if err != nil {
 		return Skill{}, err
 	}

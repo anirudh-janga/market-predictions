@@ -87,11 +87,20 @@ func TestParseMonth(t *testing.T) {
 }
 
 func TestParseHorizon(t *testing.T) {
-	if h, err := domain.ParseHorizon(5); err != nil || h != domain.FiveYears || h.Months() != 60 {
+	if h, err := domain.ParseHorizon(3); err != nil || h != domain.OneQuarter || h.String() != "3 months" {
 		t.Errorf("got %v, %v", h, err)
 	}
+	if h, err := domain.ParseHorizon(60); err != nil || h.String() != "5 years" {
+		t.Errorf("a forecast kept from before cannot be read: %v, %v", h, err)
+	}
 	if _, err := domain.ParseHorizon(2); err == nil {
-		t.Error("two years was accepted")
+		t.Error("two months was accepted")
+	}
+}
+
+func TestTotalReturnOverAHorizon(t *testing.T) {
+	if got := domain.OneQuarter.Total(math.Pow(1.1, 4) - 1); math.Abs(got-0.1) > 1e-12 {
+		t.Errorf("four quarters of 10%% gave %v for one", got)
 	}
 }
 

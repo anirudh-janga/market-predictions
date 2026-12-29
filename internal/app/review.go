@@ -28,7 +28,7 @@ type Failure struct {
 }
 
 // Compare analyses the given companies, or all that are followed, and orders them by the
-// chance of a gain over five years. It keeps the forecasts for review.
+// chance of a gain over a quarter. It keeps the forecasts for review.
 func (s forecasts) Compare(ctx context.Context, tickers ...string) (Comparison, error) {
 	return s.compare(ctx, true, tickers)
 }
@@ -77,8 +77,8 @@ func (s forecasts) analyseNamed(ctx context.Context, name string, b background, 
 }
 
 func (s forecasts) basis() string {
-	const chance = "chance of a gain over five years"
-	supported := func(p premium.Premium) bool { return s.evidence.Supports(p, domain.FiveYears) }
+	const chance = "chance of a gain over a quarter"
+	supported := func(p premium.Premium) bool { return s.evidence.Supports(p, domain.OneQuarter) }
 	if !slices.ContainsFunc(premium.ForCompanies(), supported) {
 		return chance + "; no model has shown skill at picking companies, so this only ranks companies by how steady their shares have been"
 	}
@@ -99,6 +99,7 @@ type Evidence struct {
 // Finding is a study's result with its grade.
 type Finding struct {
 	evidence.Finding
+	Horizon   string `json:"horizon"`
 	Grade     string `json:"grade"`
 	GradeText string `json:"evidence"`
 }
@@ -112,11 +113,11 @@ func (s forecasts) Evidence() Evidence {
 		if g.Weight() > 0 {
 			out.Supported++
 		}
-		out.Findings = append(out.Findings, Finding{f, g.Letter(), g.String()})
+		out.Findings = append(out.Findings, Finding{f, horizonOf(f), g.Letter(), g.String()})
 	}
 	out.Summary = fmt.Sprintf("%d of %d tests support a model.", out.Supported, out.Tested)
 	if out.Supported == 0 {
-		out.Summary += " No model here has been shown to predict long-term returns or risk, including those from chaos theory and game theory."
+		out.Summary += " No model here has been shown to predict returns up to a quarter ahead."
 	}
 	if n := s.evidence.Nonlinear; n != nil {
 		out.Structure = fmt.Sprintf("none found beyond linear correlation (p = %.3f)", n.PValue)
@@ -125,6 +126,15 @@ func (s forecasts) Evidence() Evidence {
 		}
 	}
 	return out
+}
+
+// horizonOf puts the length of a test into words.
+func horizonOf(f evidence.Finding) string {
+	h, err := domain.ParseHorizon(f.Months)
+	if err != nil {
+		return fmt.Sprintf("%d months", f.Months)
+	}
+	return h.String()
 }
 
 // Review compares past forecasts with what happened.
@@ -145,7 +155,7 @@ type Result struct {
 	Due     string   `json:"due"`
 	Outlook Outlook  `json:"forecast"`
 	Status  string   `json:"status"`
-	Growth  *float64 `json:"price_growth,omitempty"` // yearly, once due
+	Growth  *float64 `json:"price_growth,omitempty"` // over the whole horizon, once due
 	Inside  *bool    `json:"inside_range,omitempty"`
 }
 
@@ -167,7 +177,7 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 	}
 	out := Review{
 		Notice: Notice,
-		Note:   "Judged on the share price alone. Forecasts include dividends and take off inflation, which often roughly cancel but need not. Forecasts due without a price are often of companies that failed: leaving them out would flatter the record.",
+		Note:   "Judged on the share price alone. Forecasts include dividends, which the price does not, so growth looks slightly low. Forecasts due without a price are often of companies that failed: leaving them out would flatter the record.",
 	}
 	prices := map[domain.Ticker][]domain.Quote{} // there can be thousands of forecasts for a company
 	for _, f := range forecasts {

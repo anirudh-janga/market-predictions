@@ -136,7 +136,7 @@ func (t tools) notes(ctx context.Context, _ *mcp.CallToolRequest, in subjectInpu
 
 type opinionInput struct {
 	Ticker string `json:"ticker" jsonschema:"ticker symbol of a followed company"`
-	Lean   string `json:"lean" jsonschema:"bearish, neutral or bullish, over the next one to five years"`
+	Lean   string `json:"lean" jsonschema:"bearish, neutral or bullish, over the next quarter"`
 	Text   string `json:"text" jsonschema:"the reasoning in plain words, at most 4000 characters"`
 }
 

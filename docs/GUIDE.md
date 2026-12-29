@@ -132,7 +132,7 @@ shown to predict.
 3. Open the tab **Past forecasts** to compare them with what happened.
 
 The first forecast of each day is kept and can never be changed. The first verdict comes a
-year after the first forecast. To have this done while the
+month after the first forecast. To have this done while the
 app is closed, ask an agent for a daily refresh.
 
 ## With an AI agent
@@ -195,7 +195,7 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 - **Lean** counts only models that the tests support. At present that is none, so it is
   neutral for every company. The lean of unproven models is shown apart.
 - **Range** holds the outcome with the probability shown, if the assumptions hold. Returns
-  include dividends and are after inflation.
+  are over the whole month or quarter, with dividends and before inflation.
 - **Grades** run from A, strong, to D, not supported. See [the evidence](EVIDENCE.md).
 - **Fair value** comes from models that were never tested here.
 - **Compare** orders by the chance of a gain. While no model is supported, that order only
@@ -207,11 +207,11 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
   shares may lack a share count, and then cannot be fully analysed.
 - The research covers US portfolios. The idea was to look at companies worldwide, but free
   accounts and prices of enough quality were found only for the US.
-- The tests were of portfolios. How much of an effect one company keeps is a judgement.
+- The tests were of portfolios. That one company keeps the whole effect for a quarter is a judgement.
 - After a split, figures per share can be wrong until the next filing.
 - Downloads from Tiingo were tested against a local copy, as no account was at hand during
   development. Forecasts were tried on real prices from a file.
-- Shiller's file ended in September 2023 when last checked, so what depends on it is old.
+- Shiller's file ended in September 2023 when last checked. No forecast depends on it.
 
 ## Settings
 

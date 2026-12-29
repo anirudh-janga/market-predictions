@@ -13,7 +13,6 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/company"
 	"github.com/anirudh-janga/market-predictions/internal/compute"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
-	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -44,10 +43,9 @@ type calculationStore interface {
 
 // calculations holds the use cases that run calculations and show their results.
 type calculations struct {
-	store    calculationStore
-	worker   Worker
-	evidence evidence.Report
-	clock    clock
+	store  calculationStore
+	worker Worker
+	clock  clock
 }
 
 // USMarket is the subject of calculations about the whole US market.
@@ -87,7 +85,7 @@ type Kind struct {
 type kind struct {
 	Kind
 	run   func(context.Context, Calculator, sample) ([]Line, map[string]any, error)
-	trust func(evidence.Report) string
+	trust string
 }
 
 func kinds() []kind {
@@ -95,19 +93,17 @@ func kinds() []kind {
 		{
 			Kind{"returns", "Average return", "Average yearly return so far, and whether it could be luck."},
 			averageReturn,
-			func(evidence.Report) string { return "describes the past; it is not a forecast" },
+			"describes the past; it is not a forecast",
 		},
 		{
-			Kind{"volatility", "Expected volatility", "Volatility over 1, 3 and 5 years from a model in which it changes."},
+			Kind{"volatility", "Expected volatility", "Volatility over one month and one quarter from a model in which it changes."},
 			expectedVolatility,
-			func(found evidence.Report) string {
-				return "as a forecast of US market risk: " + grades(found, "garch")
-			},
+			"failed as a forecast of US market risk over one to five years; not tested over a quarter",
 		},
 		{
-			Kind{"simulation", "Simulated paths", "Ten thousand price paths over 5 years, drawn from past shocks."},
+			Kind{"simulation", "Simulated paths", "Ten thousand price paths over a quarter, drawn from past shocks."},
 			simulatedPaths,
-			func(evidence.Report) string { return "untested; a picture of its assumptions, not a forecast" },
+			"untested; a picture of its assumptions, not a forecast",
 		},
 	}
 }
@@ -138,7 +134,7 @@ type sample struct {
 }
 
 // recipe is raised when a calculation changes without any change in its data or scripts.
-const recipe = 1
+const recipe = 2
 
 // Calculate runs a calculation on stored data and keeps the result. If nothing that goes
 // in has changed since, it returns the kept result at once.
@@ -234,21 +230,8 @@ func (s calculations) show(kept domain.Calculation, k kind) (Calculation, error)
 	if err := json.Unmarshal(kept.Result(), &out); err != nil {
 		return Calculation{}, fmt.Errorf("read the kept %s for %s: %w", kept.Kind(), kept.Subject(), err)
 	}
-	out.Notice, out.Evidence = Notice, k.trust(s.evidence)
+	out.Notice, out.Evidence = Notice, k.trust
 	return out, nil
-}
-
-// grades gives a model's grade at every horizon in words.
-func grades(found evidence.Report, model string) string {
-	var out []string
-	for _, h := range domain.Horizons() {
-		f, _ := found.Find(model, h)
-		out = append(out, f.Grade().String())
-	}
-	if len(slices.Compact(slices.Clone(out))) == 1 {
-		return out[0]
-	}
-	return strings.Join(out, "/") + " over 1/3/5 years"
 }
 
 func kindNames() []string {

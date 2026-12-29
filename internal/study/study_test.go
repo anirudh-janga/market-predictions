@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"slices"
 	"testing"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/model"
 	"github.com/anirudh-janga/market-predictions/internal/premium"
 	"github.com/anirudh-janga/market-predictions/internal/series"
-	"github.com/anirudh-janga/market-predictions/internal/stats"
 	"github.com/anirudh-janga/market-predictions/internal/study"
 	"github.com/anirudh-janga/market-predictions/internal/timeline"
 )
@@ -68,7 +66,6 @@ func world(t *testing.T, changed int) fake {
 	}
 	f.add(t, series.StockPrice, 0, draw(0, 100, 20))
 	f.add(t, series.CPI, 1, draw(1, 10, 1))
-	f.add(t, series.Dividend, 6, draw(6, 4, 1))
 	f.add(t, series.Earnings, 6, draw(6, 8, 2))
 	for _, factor := range []string{"mkt-rf", "rf", "hml", "rmw", "cma", "wml"} {
 		f.add(t, series.Factor("us", factor), 0, draw(0, 0.005, 0.05))
@@ -88,23 +85,12 @@ func studies(t *testing.T, src study.Source) map[string]study.Study {
 		}
 		out[name] = s
 	}
-	market, err := study.Market(ctx, src, domain.OneYear)
+	market, err := study.Market(ctx, src, domain.OneQuarter)
 	add("market", market, err)
-	cross, err := study.CrossSection(ctx, src, premium.Value, domain.OneYear)
+	cross, err := study.CrossSection(ctx, src, premium.Value, domain.OneQuarter)
 	add("cross-section", cross, err)
-	crowding, err := study.Crowding(ctx, src, domain.OneYear)
+	crowding, err := study.Crowding(ctx, src, domain.OneQuarter)
 	add("crowding", crowding, err)
-	risk, err := study.Risk(ctx, src, domain.OneYear)
-	add("risk", risk, err)
-	average := func(_ context.Context, returns []float64, months []int) ([]float64, bool, error) {
-		return slices.Repeat([]float64{stats.StdDev(returns)}, len(months)), true, nil
-	}
-	volatility, err := study.ForecastVolatility(ctx, src, start.Add(months), average)
-	if err != nil {
-		t.Fatal(err)
-	}
-	with, err := study.RiskWith(ctx, src, domain.OneYear, volatility)
-	add("risk with volatility", with, err)
 	return out
 }
 
@@ -173,9 +159,10 @@ func TestMarketFiguresByHand(t *testing.T) {
 	f := fake{}
 	f.add(t, series.StockPrice, 0, func(i int) float64 { return 100 * math.Exp(0.01*float64(i)) })
 	f.add(t, series.CPI, 1, func(i int) float64 { return 10 * math.Exp(0.002*float64(i)) })
-	f.add(t, series.Dividend, 6, func(int) float64 { return 1e-9 })
+	f.add(t, series.MarketExcess, 0, func(i int) float64 { return 0.0001 * float64(i%2) })
+	f.add(t, series.Bills, 0, func(int) float64 { return 0.01 })
 	f.add(t, series.Earnings, 6, func(i int) float64 { return 5 * math.Exp(0.002*float64(i)) })
-	s, err := study.Market(context.Background(), f, domain.OneYear)
+	s, err := study.Market(context.Background(), f, domain.OneMonth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,8 +176,15 @@ func TestMarketFiguresByHand(t *testing.T) {
 		t.Fatal(err)
 	}
 	near(t, "log CAPE", x, math.Log(100*math.Exp(2)/(10*math.Exp(0.398))/0.5))
-	// The real return is 12 × (1% − 0.2%) a year.
-	near(t, "real return", settled(t, s, start.Add(300)), 0.096)
+	// Every month from 120 on is an example; half return 1% and half 1.01%.
+	if got := settled(t, s, start.Add(300)); math.Abs(got-12*math.Log(1.01005)) > 1e-5 {
+		t.Errorf("return = %v a year", got)
+	}
+	past, err := study.PastMarket(context.Background(), f, domain.OneMonth, start.Add(300))
+	if err != nil || len(past) != 301 {
+		t.Fatalf("%d past months, %v; want 301", len(past), err)
+	}
+	near(t, "first past month", past[0], 12*math.Log(1.01))
 }
 
 func TestCrossSectionMeasuresExcessOverTheMarket(t *testing.T) {
@@ -200,24 +194,9 @@ func TestCrossSectionMeasuresExcessOverTheMarket(t *testing.T) {
 	for d := 1; d <= 10; d++ {
 		f.add(t, series.Decile(premium.Value, d), 0, func(int) float64 { return 0.01 })
 	}
-	s, err := study.CrossSection(context.Background(), f, premium.Value, domain.ThreeYears)
+	s, err := study.CrossSection(context.Background(), f, premium.Value, domain.OneQuarter)
 	if err != nil {
 		t.Fatal(err)
 	}
 	near(t, "excess return", settled(t, s, start.Add(300)), 12*(math.Log(1.01)-math.Log(1.005)))
-}
-
-// Returns that alternate between +a and -b have a known spread, and one that differs from
-// the spread of their logs.
-func TestRiskIsTheSpreadOfSimpleReturns(t *testing.T) {
-	f := fake{}
-	f.add(t, series.MarketExcess, 0, func(i int) float64 { return 0.35*float64(i%2) - 0.3 + 0.001*math.Sin(float64(i)) })
-	f.add(t, series.Bills, 0, func(int) float64 { return 0 })
-	s, err := study.Risk(context.Background(), f, domain.OneYear)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := settled(t, s, start.Add(300)), math.Log(0.175*math.Sqrt(12.0/11)); math.Abs(got-want) > 0.01 {
-		t.Errorf("log risk = %v, want about %v", got, want)
-	}
 }

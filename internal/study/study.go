@@ -22,12 +22,9 @@ type Source interface {
 type Study struct {
 	first, last domain.Month // the months that have data
 	horizon     domain.Horizon
-	// The outcome of a forecast made at t runs from t+skip to t+skip+horizon, and is public
-	// lag months after that.
-	skip, lag int
-	cases     func(timeline.Reader, domain.Month) ([]model.Case, bool, error)
-	outcomes  func(r timeline.Reader, from domain.Month, months int) ([]float64, bool)
-	library   timeline.Library
+	cases       func(timeline.Reader, domain.Month) ([]model.Case, bool, error)
+	outcomes    func(r timeline.Reader, from domain.Month, months int) ([]float64, bool)
+	library     timeline.Library
 }
 
 // Horizon returns how far ahead the study forecasts.
@@ -52,12 +49,12 @@ func (s Study) examplesAt(t domain.Month) ([]model.Example, error) {
 	if err != nil || !ok {
 		return nil, err
 	}
-	end := t.Add(s.skip + s.horizon.Months())
-	span, err := model.NewSpan(t, end, end.Add(s.lag))
+	end := t.Add(s.horizon.Months())
+	span, err := model.NewSpan(t, end, end)
 	if err != nil {
 		return nil, err
 	}
-	outcomes, ok := s.outcomes(s.library.AsOf(span.Known().End()), t.Add(s.skip), s.horizon.Months())
+	outcomes, ok := s.outcomes(s.library.AsOf(span.Known().End()), t, s.horizon.Months())
 	if !ok {
 		return nil, nil
 	}
