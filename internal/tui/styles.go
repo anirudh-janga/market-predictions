@@ -11,7 +11,7 @@ import (
 type styles struct {
 	tree tree.Styles
 
-	notice, banner, brand, active, plain, quiet, dot, status, accent, alarm lipgloss.Style
+	notice, banner, active, plain, quiet, dot, status, accent, alarm lipgloss.Style
 }
 
 // newStyles returns the look for a dark or a light terminal.
@@ -35,7 +35,7 @@ func newStyles(dark bool) styles {
 		},
 		notice: warn.Bold(true),
 		banner: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(warn.GetForeground()).Padding(0, 1),
-		brand:  accent.Bold(true), active: accent.Bold(true).Underline(true),
-		plain: lipgloss.NewStyle(), quiet: muted, dot: subtle, status: muted.Italic(true), accent: accent, alarm: warn,
+		active: accent.Bold(true).Underline(true),
+		plain:  lipgloss.NewStyle(), quiet: muted, dot: subtle, status: muted.Italic(true), accent: accent, alarm: warn,
 	}
 }
