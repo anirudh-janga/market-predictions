@@ -16,7 +16,7 @@ jobs:
       - name: install uv
         run: pipx install uv==0.11.32
       - name: lock file is current
-        run: uv lock --check --script worker.py
+        run: uv lock --check --script worker.py && uv lock --check --script chronos_worker.py
       - name: format
         run: uvx ruff@0.16.9 format --check .
       - name: lint
@@ -24,4 +24,25 @@ jobs:
       - name: types
         run: uvx --with-requirements worker.py mypy@2.5.0 marketmath
       - name: test
-        run: uv run --no-project --with pytest==9.1.1 --with-requirements worker.py python -m pytest -q
+        run: uv run --no-project --with pytest==9.1.1 --with-requirements worker.py python -m pytest -q --ignore test_chronos3.py
+  pretrained:
+    # The packages of the published models are large, so they have a job of their own. The
+    # models themselves are not downloaded.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: internal/compute/worker
+    steps:
+      - uses: actions/checkout@v4
+      - name: install uv
+        run: pipx install uv==0.11.32
+      - name: install the locked packages
+        run: |
+          uv sync --locked --script chronos_worker.py
+          echo "PYTHON=$(uv python find --script chronos_worker.py)" >> "$GITHUB_ENV"
+      - name: types
+        run: uvx mypy@2.5.0 --python-executable "$PYTHON" pretrained
+      - name: test
+        run: |
+          uv pip install --python "$PYTHON" pytest==9.1.1
+          "$PYTHON" -m pytest -q test_chronos3.py

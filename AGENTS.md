@@ -43,6 +43,7 @@ trust.
 | `internal/outline` | Arranges all results as nested items for the terminal interface |
 | `internal/compute` | Go client of the Python worker |
 | `internal/compute/worker` | Python: numerical calculations on the data in the request, no I/O |
+| `internal/compute/worker/pretrained` | Python: forecasts by a published model, in a process of their own. Downloads the model once and does no other I/O |
 | `internal/secret` | Keeps the user's token in a file that only they can read |
 | `internal/unpack` | Writes files that ship inside the program to disk |
 | `internal/uv` | Finds the program uv, or downloads it, to set up Python |
@@ -140,7 +141,8 @@ Use the pattern that is already here before bringing in another.
   `.github/workflows/python.yml`. Go tests start the real worker, so they need `uv`.
 - Each calculation is a function from one frozen dataclass to another, registered with
   `@operation`, with a Go method that has the same fields.
-- No files, network, clock or hidden randomness. Seeds are part of the input.
+- No files, network, clock or hidden randomness. Seeds are part of the input. The one exception is
+  the download of a published model, at a fixed revision.
 - Refuse bad input with `InputError`, in words a user understands.
 
 ## Tests
