@@ -294,7 +294,10 @@ func (s forecasts) background(ctx context.Context) (background, error) {
 		}
 		b.shared = append(b.shared, kept)
 	}
-	var err error
-	b.forecaster, err = forecast.Learn(ctx, s.store, s.evidence, s.expert.Tested, b.day)
+	record, err := s.record(ctx)
+	if err != nil {
+		return background{}, err
+	}
+	b.forecaster, err = forecast.Learn(ctx, s.store, s.evidence, s.expert.Tested, record, b.day)
 	return b, err
 }

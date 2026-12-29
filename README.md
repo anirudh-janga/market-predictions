@@ -63,13 +63,13 @@ market and 49 industries, by the method that draws the best line through dots on
 that has been jumpy lately gets a wider range.
 
 A second opinion comes from [Chronos-3](https://huggingface.co/amazon/chronos-3-small), a free
-neural network by Amazon that learned from many kinds of data how numbers tend to go on. It sees only
-how much the share moved in each past month. The app takes a weighted average: the formula counts 60%
-and Chronos-3 40%. Two opinions that make different mistakes are, on average, a little better than one.
+neural network by Amazon that learned from many kinds of data how numbers tend to go on. It sees
+only how much the share moved in each past month. The app takes a weighted average: the formula
+starts at 60% and Chronos-3 at 40%. When predictions come due, the one that was closer gains weight,
+slowly. Two opinions that make different mistakes are, on average, a little better than one.
 Chronos-3 runs on your own computer. Until it is downloaded, the formula counts for everything.
 
-With less than two years of daily prices, the app
-uses the share's average movement instead.
+With less than two years of daily prices, the app uses the share's average movement instead.
 
 **3. What are the chances?** The app draws a bell curve around the middle: results near it are
 likely, and results far from it are rare. The range covers the central 80% of the curve, so the

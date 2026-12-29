@@ -103,3 +103,33 @@ func failing(blends []evidence.Blend) []evidence.Blend {
 	}
 	return out
 }
+
+// Chronos-3 expected three times the usual movement, which did not come, so it must lose weight.
+func TestAMissCostsWeight(t *testing.T) {
+	t.Parallel()
+	found, err := evidence.Published()
+	if err != nil {
+		t.Fatal(err)
+	}
+	blends, err := evidence.PublishedBlend()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, now := openWithResearch(t), newClock()
+	s := app.NewService(db, registry{}, dailyExchange{}, app.Worker{Calculator: worker(), Version: "1"},
+		app.Expert{Summer: wild{}, Tested: blends}, nil, found, func() time.Time { return now.now })
+	if _, err := s.Follow(context.Background(), "EXM", "42"); err != nil {
+		t.Fatal(err)
+	}
+	weight := func() float64 {
+		if _, err := s.Refresh(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		return analyse(t, s).Outlooks[0].Methods[1].Weight
+	}
+	first := weight()
+	now.now = now.now.AddDate(0, 0, 40)
+	if later := weight(); first != 0.4 || later >= first || later < 0.35 {
+		t.Errorf("the weight went from %v to %v, want slowly down from 0.4", first, later)
+	}
+}

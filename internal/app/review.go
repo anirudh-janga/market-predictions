@@ -10,6 +10,7 @@ import (
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 	"github.com/anirudh-janga/market-predictions/internal/verdict"
+	"github.com/anirudh-janga/market-predictions/internal/volatility"
 )
 
 // Comparison sets followed companies side by side.
@@ -201,15 +202,13 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 		Note:   "Judged on the share price alone. Forecasts include dividends, which the price does not, so growth looks slightly low. Forecasts due without a price are often of companies that failed: leaving them out would flatter the record.",
 	}
 	var tallies verdict.Tallies
-	prices := map[domain.Ticker][]domain.Quote{} // there can be thousands of forecasts for a company
+	prices := s.pricesOfDue()
 	for _, f := range forecasts {
-		t := f.Ticker()
-		if _, loaded := prices[t]; !loaded && !s.clock.today().Before(f.Due()) {
-			if prices[t], err = s.store.Quotes(ctx, t, s.clock.today()); err != nil && !errors.Is(err, domain.ErrNotFound) {
-				return Review{}, err
-			}
+		known, err := prices.of(ctx, f)
+		if err != nil {
+			return Review{}, err
 		}
-		v := verdict.On(f, prices[t], s.clock.today())
+		v := verdict.On(f, known, s.clock.today())
 		tallies.Add(f, v)
 		out.add(f, v)
 	}
@@ -217,6 +216,55 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 		out.Scores = append(out.Scores, score(t))
 	}
 	return out, nil
+}
+
+// record returns, for each horizon, how much prices moved after earlier forecasts, beside what
+// each method had expected.
+func (s forecasts) record(ctx context.Context) (map[domain.Horizon][]volatility.Settled, error) {
+	made, err := s.store.Forecasts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[domain.Horizon][]volatility.Settled{}
+	prices := s.pricesOfDue()
+	for _, f := range made {
+		known, err := prices.of(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		if one, ok := verdict.Settle(f, known, s.clock.today()); ok {
+			out[f.Horizon()] = append(out[f.Horizon()], one)
+		}
+	}
+	return out, nil
+}
+
+// duePrices loads the prices that settle forecasts. It keeps them, as there can be thousands of
+// forecasts for a company.
+type duePrices struct {
+	store forecastStore
+	today domain.Date
+	kept  map[domain.Ticker][]domain.Quote
+}
+
+func (s forecasts) pricesOfDue() duePrices {
+	return duePrices{s.store, s.clock.today(), map[domain.Ticker][]domain.Quote{}}
+}
+
+// of returns the prices of the share known today, or none while the forecast is not due.
+func (p duePrices) of(ctx context.Context, f domain.Forecast) ([]domain.Quote, error) {
+	if p.today.Before(f.Due()) {
+		return nil, nil
+	}
+	if known, ok := p.kept[f.Ticker()]; ok {
+		return known, nil
+	}
+	known, err := p.store.Quotes(ctx, f.Ticker(), p.today)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return nil, err
+	}
+	p.kept[f.Ticker()] = known
+	return known, nil
 }
 
 func score(t verdict.Tally) Score {

@@ -25,11 +25,13 @@ type Forecaster struct {
 	markets map[domain.Horizon]company.Market
 	found   evidence.Report
 	blends  []evidence.Blend
+	record  map[domain.Horizon][]volatility.Settled
 }
 
-// Learn sums up the market's past returns as they were public on a day.
-func Learn(ctx context.Context, src study.Source, found evidence.Report, blends []evidence.Blend, day domain.Date) (Forecaster, error) {
-	f := Forecaster{map[domain.Horizon]company.Market{}, found, blends}
+// Learn sums up the market's past returns as they were public on a day. The record holds what
+// became of earlier forecasts, from which the weights of the methods follow.
+func Learn(ctx context.Context, src study.Source, found evidence.Report, blends []evidence.Blend, record map[domain.Horizon][]volatility.Settled, day domain.Date) (Forecaster, error) {
+	f := Forecaster{map[domain.Horizon]company.Market{}, found, blends, record}
 	for _, h := range domain.Horizons() {
 		if err := f.learn(ctx, src, h, day.LastFullMonth()); err != nil {
 			return Forecaster{}, fmt.Errorf("fit models: %w", err)
