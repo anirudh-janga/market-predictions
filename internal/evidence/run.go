@@ -54,16 +54,25 @@ func (t trial) develop(ctx context.Context, src study.Source, h domain.Horizon) 
 	}
 	out := make([]Finding, len(tracks))
 	for i, track := range tracks {
-		skill, err := track.Skill(h, seed)
+		d, err := development(track, h)
 		if err != nil {
 			return nil, err
 		}
-		out[i] = Finding{Study: t.study, Model: track.Name(), Months: h.Months(), Development: Development{
-			Months: skill.Months(), Blocks: skill.Blocks(), RSquared: skill.RSquared(), PValue: skill.PValue(),
-			IntervalFactor: track.IntervalFactor(intervalLevel()), BeatRate: track.BeatRate(),
-		}}
+		out[i] = Finding{Study: t.study, Model: track.Name(), Months: h.Months(), Development: d}
 	}
 	return out, nil
+}
+
+// development sums up a record that ends by the cut-off.
+func development(track backtest.Track, h domain.Horizon) (Development, error) {
+	skill, err := track.Skill(h, seed)
+	if err != nil {
+		return Development{}, err
+	}
+	return Development{
+		Months: skill.Months(), Blocks: skill.Blocks(), RSquared: skill.RSquared(), PValue: skill.PValue(),
+		IntervalFactor: track.IntervalFactor(intervalLevel()), BeatRate: track.BeatRate(),
+	}, nil
 }
 
 func (t trial) history(ctx context.Context, src study.Source, h domain.Horizon) (model.History, error) {
