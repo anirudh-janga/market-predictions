@@ -28,12 +28,10 @@ func (s State) stock(c app.Company) item {
 	problem := s.Problems[c.Ticker]
 	switch {
 	case known:
-		o := a.Outlooks[len(a.Outlooks)-1]
 		out.status = tree.Ready
 		out.notes = []string{
+			view(s.Opinions[c.Ticker]),
 			fmt.Sprintf("$%.2f · %s", a.Price, present.Dollars(a.MarketValue)),
-			o.Horizon + " · " + chances(o),
-			bigMoves(o),
 		}
 		out.detail = slices.Concat(s.toDo(), prediction(a))
 		out.children = []item{fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a)}
@@ -43,9 +41,6 @@ func (s State) stock(c app.Company) item {
 		}
 		out.detail = slices.Concat(s.toDo(), missing(problem))
 		out.children = []item{s.research(c.Ticker), s.sources(c)}
-	}
-	if all := s.Opinions[c.Ticker]; len(all) > 0 {
-		out.notes = append(out.notes, "agent · "+all[0].Lean+" · untested")
 	}
 	switch agent := s.Agents[c.Ticker]; {
 	case agent.Doing != "":
@@ -79,12 +74,26 @@ func missing(problem string) []string {
 	return []string{problem, "", "r tries again · i imports prices from a file"}
 }
 
-// prediction explains the chances that stand above it, which are those of the outlook furthest
-// ahead, the one people ask for. Shorter ones are kept to learn sooner how the methods do.
+// view says in one word what the latest agent thinks of a stock. The word never follows from the
+// chances, because no method here predicts which way a price goes.
+func view(newestFirst []app.Opinion) string {
+	switch {
+	case len(newestFirst) == 0:
+		return "neutral · no agent has looked yet, g starts one"
+	case !newestFirst[0].Current:
+		return "neutral · the agent's view of " + newestFirst[0].Made + " is out of date, g asks again"
+	default:
+		return newestFirst[0].Lean + " · an agent's view of " + newestFirst[0].Made + ", untested"
+	}
+}
+
+// prediction shows the outlook furthest ahead, the one people ask for. Shorter ones are kept to
+// learn sooner how the methods do.
 func prediction(a app.Analysis) []string {
 	o := a.Outlooks[len(a.Outlooks)-1]
 	return []string{
-		"", "Chance to beat the market · " + present.Chance(o.BeatsMarket), "",
+		"", o.Horizon + " · " + chances(o), bigMoves(o),
+		"Chance to beat the market · " + present.Chance(o.BeatsMarket), "",
 		"All chances are for the " + o.Horizon + " from now, with dividends and before inflation.",
 		"The chances come from " + o.Width + ".", "",
 		a.Direction, "Record · " + a.Record, "Price of " + a.PriceDay,

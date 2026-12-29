@@ -30,7 +30,7 @@ func state() outline.State {
 		}}},
 		Failures: map[string][]string{"EXM": {"simulation: too few prices"}},
 		Notes:    map[string][]app.Note{app.USMarket: {{Text: "Rates rose.\nAgain.", Source: "https://example.com", Made: "2026-06-30"}}},
-		Opinions: map[string][]app.Opinion{"EXM": {{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}, {Lean: "bullish"}}},
+		Opinions: map[string][]app.Opinion{"EXM": {{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising.", Current: true}, {Lean: "bullish"}}},
 		Evidence: app.Evidence{Tested: 2, Findings: []app.Finding{
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 1}, Horizon: "1 month", Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 3}, Horizon: "3 months", Grade: "D", GradeText: "not supported"},
@@ -72,7 +72,7 @@ func TestViews(t *testing.T) {
 	}
 	for view, wanted := range map[string][]string{
 		outline.Stocks: {
-			"● EXM · Example Corp", "$12.50 · $2.5 billion", "3 months · 55% chance of a gain · 45% of a loss", "25% to gain over 10% · 15% to lose over 10%", "agent · bearish · untested",
+			"● EXM · Example Corp", "bearish · an agent's view of 2026-06-30, untested", "$12.50 · $2.5 billion",
 			"✗ BAD · Bad Corp", "no prediction · enter shows why", "◐ NEW · New Corp", "being analysed",
 		},
 		outline.Evidence: {"US market", "Summary · 0 of 2 tests support a model", "✗ garch · risk"},
@@ -132,6 +132,25 @@ func TestTheRangeIsNotShown(t *testing.T) {
 	for _, path := range []string{"stocks/EXM", "past/EXM/2024-01-01 1 month"} {
 		if got := inside(state(), path); strings.Contains(got, "-10.0%") || strings.Contains(strings.ToLower(got), "range") {
 			t.Errorf("%s shows the range:\n%s", path, got)
+		}
+	}
+}
+
+func TestAStockShowsOneWord(t *testing.T) {
+	old := app.Opinion{Lean: "bullish", Made: "2026-01-02"}
+	for name, c := range map[string]struct {
+		opinions []app.Opinion
+		want     string
+	}{
+		"no agent yet":  {nil, "neutral · no agent has looked yet"},
+		"out of date":   {[]app.Opinion{old}, "neutral · the agent's view of 2026-01-02 is out of date"},
+		"newest counts": {[]app.Opinion{{Lean: "bearish", Made: "2026-06-30", Current: true}, old}, "bearish · an agent's view of 2026-06-30, untested"},
+	} {
+		s := state()
+		s.Opinions = map[string][]app.Opinion{"EXM": c.opinions}
+		got := screen(outline.Build(s), outline.Stocks)
+		if !strings.Contains(got, c.want) || strings.Contains(got, "chance of") {
+			t.Errorf("%s: want %q and no chances in\n%s", name, c.want, got)
 		}
 	}
 }

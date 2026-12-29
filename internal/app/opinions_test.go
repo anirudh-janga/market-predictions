@@ -11,7 +11,8 @@ import (
 
 func TestOpinions(t *testing.T) {
 	t.Parallel()
-	ctx, s := context.Background(), service(t, open(t), evidence.Report{}, exchange{}, newClock())
+	ctx, clock := context.Background(), newClock()
+	s := service(t, open(t), evidence.Report{}, exchange{}, clock)
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
 	}
@@ -28,12 +29,16 @@ func TestOpinions(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := s.Opinions(ctx, "EXM")
-	first := app.Opinion{Ticker: "EXM", Made: "2026-06-30", Author: "claude-code", Lean: "bearish", Text: "Debt  rises.\nSales fall."}
+	first := app.Opinion{Ticker: "EXM", Made: "2026-06-30", Author: "claude-code", Lean: "bearish", Text: "Debt  rises.\nSales fall.", Current: true}
 	if err != nil || len(got) != 2 || got[0].Lean != "neutral" || got[1] != first {
 		t.Errorf("got %+v, %v; want the newest first and then %+v", got, err, first)
 	}
 	if after, err := s.Changes(ctx); err != nil || after.Inputs != before.Inputs {
 		t.Errorf("an opinion changed what forecasts use: %v, %v", after, err)
+	}
+	clock.now = clock.now.AddDate(0, 3, 0)
+	if old, err := s.Opinions(ctx, "EXM"); err != nil || old[0].Current {
+		t.Errorf("after a quarter: %+v, %v; want an opinion that is out of date", old, err)
 	}
 	for name, bad := range map[string][4]string{
 		"not followed": {"OTHER", "neutral", "x", "a"},
