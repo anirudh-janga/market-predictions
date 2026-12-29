@@ -3,6 +3,7 @@ package verdict
 import (
 	"slices"
 
+	"github.com/anirudh-janga/market-predictions/internal/chance"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 )
 
@@ -19,7 +20,24 @@ type Tally struct {
 	judged              int
 	inside, plainInside int
 	score, plainScore   float64
+	kept                []Kept
 }
+
+// Kept compares how often something was said to happen with how often it did.
+type Kept struct {
+	event      chance.Event
+	said, came float64 // sums over the forecasts judged
+	judged     int
+}
+
+// Event returns what was said to happen.
+func (k Kept) Event() chance.Event { return k.event }
+
+// Said returns the mean chance given.
+func (k Kept) Said() float64 { return k.said / float64(k.judged) }
+
+// Came returns the share of forecasts after which it happened.
+func (k Kept) Came() float64 { return k.came / float64(k.judged) }
 
 // Judged returns the number of forecasts judged.
 func (t Tally) Judged() int { return t.judged }
@@ -35,6 +53,17 @@ func (t Tally) Score() (own, plain float64) {
 	return t.score / float64(t.judged), t.plainScore / float64(t.judged)
 }
 
+// Chances returns how the chance of each event held up.
+func (t Tally) Chances() []Kept { return slices.Clone(t.kept) }
+
+func newTally(g Group) Tally {
+	t := Tally{Group: g}
+	for _, e := range chance.Events() {
+		t.kept = append(t.kept, Kept{event: e})
+	}
+	return t
+}
+
 // Tallies is the record of every group, in the order in which their first forecast came.
 type Tallies struct{ groups []Tally }
 
@@ -48,10 +77,13 @@ func (t *Tallies) Add(f domain.Forecast, v Verdict) {
 	i := slices.IndexFunc(t.groups, func(t Tally) bool { return t.Group == g })
 	if i < 0 {
 		i = len(t.groups)
-		t.groups = append(t.groups, Tally{Group: g})
+		t.groups = append(t.groups, newTally(g))
 	}
 	one := &t.groups[i]
 	one.judged++
+	for i := range one.kept {
+		one.kept[i].add(f, growth)
+	}
 	one.score += intervalScore(f.Range(), f.Horizon(), growth)
 	one.plainScore += intervalScore(f.Plain(), f.Horizon(), growth)
 	if within(f.Range(), f.Horizon(), growth) {
@@ -59,6 +91,14 @@ func (t *Tallies) Add(f domain.Forecast, v Verdict) {
 	}
 	if within(f.Plain(), f.Horizon(), growth) {
 		one.plainInside++
+	}
+}
+
+func (k *Kept) add(f domain.Forecast, growth float64) {
+	k.judged++
+	k.said += k.event.In(f)
+	if k.event.Came(growth) {
+		k.came++
 	}
 }
 

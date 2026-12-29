@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/anirudh-janga/market-predictions/internal/chance"
 	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/verdict"
 )
@@ -97,7 +98,7 @@ func TestMethodsAreScoredBesideThePlainAverage(t *testing.T) {
 		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, year(t), average(t, half), 0.05,
 		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
 	var tallies verdict.Tallies
-	for _, usd := range []float64{110, 125} { // within both ranges, then only within the plain one
+	for _, usd := range []float64{109, 125} { // within both ranges, then only within the plain one
 		later := quote(t, "2021-06-30", usd)
 		tallies.Add(f, verdict.On(f, []domain.Quote{made, later}, later.Day()))
 	}
@@ -112,5 +113,11 @@ func TestMethodsAreScoredBesideThePlainAverage(t *testing.T) {
 	}
 	if own, plain := all[0].Inside(); own != 0.5 || plain != 1 {
 		t.Errorf("inside %v and %v, want a half and all", own, plain)
+	}
+	want := map[chance.Event]float64{chance.Gain: 1, chance.BigGain: 0.5, chance.BigLoss: 0} // 10% is not over 10%
+	for _, k := range all[0].Chances() {
+		if k.Came() != want[k.Event()] || math.Abs(k.Said()-k.Event().In(f)) > 1e-9 {
+			t.Errorf("%s: said %v, came %v, want %v and %v", k.Event(), k.Said(), k.Came(), k.Event().In(f), want[k.Event()])
+		}
 	}
 }

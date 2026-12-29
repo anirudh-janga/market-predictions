@@ -81,7 +81,7 @@ func (s State) past() item {
 		out.detail = []string{"No forecasts yet. The first analysis of a stock each day keeps one here, which is judged when it falls due."}
 		return out
 	}
-	summary := fmt.Sprintf("%d waiting · %d judged · %d inside their range · %d due without a price", r.Waiting, r.Judged, r.Inside, r.NoPrice)
+	summary := fmt.Sprintf("%d waiting · %d judged · %d of them gained · %d due without a price", r.Waiting, r.Judged, r.Gained, r.NoPrice)
 	out.children = []item{{id: "summary", title: summary, detail: []string{r.Note}}}
 	if len(r.Scores) > 0 {
 		out.children = append(out.children, scores(r.Scores))
@@ -110,20 +110,22 @@ func scores(all []app.Score) item {
 	for _, s := range all {
 		out.detail = append(out.detail,
 			fmt.Sprintf("%s · %s · version %s · %d judged", s.Horizon, s.Method, s.Version, s.Judged),
-			fmt.Sprintf("  in range %s · score %.1f", present.Chance(s.Inside), 100*s.Score),
-			fmt.Sprintf("  plain average, same forecasts · in range %s · score %.1f", present.Chance(s.PlainInside), 100*s.PlainScore))
+			fmt.Sprintf("  error %.1f · plain average on the same forecasts %.1f", 100*s.Score, 100*s.PlainScore))
+		for _, k := range s.Chances {
+			out.detail = append(out.detail, fmt.Sprintf("  %s · said %s · happened %s", k.Event, present.Chance(k.Said), present.Chance(k.Came)))
+		}
 	}
-	out.detail = append(out.detail, "", "Ranges are meant to hold 80% of the time. The score is lower for ranges that are narrower and right. Forecasts of neighbouring days share most of their outcome, so many of them can still be little evidence.")
+	out.detail = append(out.detail, "", "Good chances come true about as often as said. The error says how well a method judged the size of moves; lower is better. Forecasts of neighbouring days share most of their outcome, so many of them can still be little evidence.")
 	return out
 }
 
 func forecast(f app.Result, note string) item {
 	out := item{
 		title: fmt.Sprintf("%s · due %s", f.Outlook.Horizon, f.Due), status: tree.Empty, notes: []string{"made " + f.Made + " · " + f.Status},
-		detail: []string{"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High), "Made with · " + f.Method + ", version " + f.Version},
+		detail: []string{"Said · " + chances(f.Outlook), "Said · " + bigMoves(f.Outlook), "Made with · " + f.Method + ", version " + f.Version},
 	}
-	if f.Growth != nil && f.Inside != nil {
-		out.status = map[bool]tree.Status{true: tree.Ready, false: tree.Failed}[*f.Inside]
+	if f.Growth != nil {
+		out.status = tree.Ready // a single outcome proves no chance right or wrong
 		out.detail = append(out.detail, "Price growth · "+present.Percent(*f.Growth), "", note)
 	}
 	return out

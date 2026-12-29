@@ -103,7 +103,7 @@ func (s *service) Preview(_ context.Context, tickers ...string) (app.Comparison,
 		}
 		out.Companies = append(out.Companies, app.Analysis{
 			Company: app.Company{Ticker: t}, Price: 12.5, Direction: "No model can tell",
-			Outlooks: []app.Outlook{{Horizon: "3 months", Low: -0.1, High: 0.2}},
+			Outlooks: []app.Outlook{{Horizon: "3 months", Gains: 0.55}},
 		})
 	}
 	return out, nil
@@ -223,14 +223,14 @@ func (s *screen) shows(wanted ...string) {
 func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
 	s.shows("[1 My stocks · 2]  2 Catalog   3 Past forecasts   4 Evidence   5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
-		"3 months · -10.0% to +20.0%")
+		"3 months · 55% chance of a gain · 45% of a loss")
 }
 
 func TestAStockOpensInPlace(t *testing.T) {
 	const inside = "Fair value"
 	s := open(t)
 	s.press("/EXM", "enter", "enter")
-	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "Likely range · -10.0% to +20.0%", "No model can tell", inside)
+	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "55% chance of a gain", "No model can tell", inside)
 	s.press("down", "down", "down", "down") // the keys for the stock also work on what is inside it
 	s.shows("r analyse again", "x remove")
 	s.press("r")

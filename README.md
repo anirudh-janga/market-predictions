@@ -42,8 +42,9 @@ Code, OpenCode and Antigravity.
 You need no knowledge of finance or maths to read this.
 
 Nobody can say what a share will cost in three months. What can be estimated is how far its price
-might move, much as a weather forecast gives a range of temperatures. So the prediction is a
-range, such as "-10% to +16%", and a chance of a gain. The app works it out in three steps.
+might move, and from that how likely a gain or a loss is, much as a weather forecast gives a
+chance of rain. So the prediction is a few chances, such as "59% chance of a gain, 41% of a loss".
+The app works them out in three steps.
 
 **1. Where is the middle?** The app starts from what the whole US stock market has typically
 returned over three months since 1926, which is about 2.5%. It does not guess whether this company
@@ -53,14 +54,14 @@ will do better or worse: we tested thirteen ideas for telling that, and
 It then usually takes a little off, and more for a share that jumps around, because losses hurt more
 than equal gains help. $100 that falls 50% and then rises 50% ends at $75, not at $100.
 
-**2. How wide is the range?** This is the real forecast. Prices have calm spells and wild spells,
-and both tend to last: a share that jumped around last month will probably do so next month.
+**2. How far might the price move?** This is the real forecast. Prices have calm spells and wild
+spells, and both tend to last: a share that jumped around last month will probably do so next month.
 
 The app measures how much the share moved from day to day over the last month, three months
 and twelve months, and compares each with its average over up to five years. A formula turns the
 three results into the movement to expect. We fitted that formula to a century of prices of the US
 market and 49 industries, by the method that draws the best line through dots on a chart. A share
-that has been jumpy lately gets a wider range.
+that has been jumpy lately gets a wider spread of possible results.
 
 A second opinion comes from [Chronos-3](https://huggingface.co/amazon/chronos-3-small), a free
 neural network by Amazon that learned from many kinds of data how numbers tend to go on. It sees
@@ -72,19 +73,20 @@ Chronos-3 runs on your own computer. Until it is downloaded, the formula counts 
 With less than two years of daily prices, the app uses the share's average movement instead.
 
 **3. What are the chances?** The app draws a bell curve around the middle: results near it are
-likely, and results far from it are rare. The range covers the central 80% of the curve, so the
-real result should land inside it about 8 times out of 10, and outside it the other 2. The chance of
-a gain is the part of the curve above zero.
+likely, and results far from it are rare. The chance of a gain is the part of the curve above zero,
+and the chance of a loss is the rest. The app also shows how much of the curve lies above +10% and
+below -10%, which are the chances of a large gain and a large loss.
 
 Here are two invented shares:
 
-| | Range for three months | Chance of a gain |
-|---|---|---|
-| A calm share | -10% to +16% | 59% |
-| A jumpy share | -24% to +35% | 52% |
+| | Gain | Loss | Gain over 10% | Loss over 10% |
+|---|---|---|---|---|
+| A calm share | 59% | 41% | 23% | 10% |
+| A jumpy share | 52% | 48% | 36% | 30% |
 
-The calm share does not have a higher chance because it is a better company. Its price is only
-less likely to swing below zero.
+The calm share does not have a higher chance of a gain because it is a better company. Its price is
+only less likely to swing below zero. The chance of a gain is close to a coin toss for most shares.
+The last two columns say more: the jumpy share is three times as likely to lose over 10%.
 
 The app also shows the chance to beat the market. For that it estimates how closely the share
 follows the market, called its *beta*, and how much it moves for reasons of its own.
@@ -94,12 +96,13 @@ follows the market, called its *beta*, and how much it moves for reasons of its 
 - **It does not know which way the price will go.** The middle is an average of the past, not an
   opinion on the company.
 - **The width has some evidence behind it.** We replayed every month since 2007 for the market and the
-  49 industries, using only what was known at the time. The 80% ranges held 83% of the time, and
-  scored about 5% better than ranges from a plain five-year average. That was the formula alone.
-  Adding Chronos-3 made the error of the expected movement about 4% smaller, which is a small gain.
+  49 industries, using only what was known at the time. A range drawn to hold 80% of the results held
+  83% of them, and such ranges scored about 5% better than ones from a plain five-year average. That
+  was the formula alone. Adding Chronos-3 made the error of the expected movement about 4% smaller,
+  which is a small gain. The chances come from the same curve, but were not tested on their own.
   [The evidence](docs/EVIDENCE.md#volatility) has the details.
 - **For single companies it is not proven.** They move more than whole industries. The app saves
-  every prediction and checks it later, under **Past forecasts**.
+  every prediction and checks it later. **Past forecasts** shows how often each chance came true.
 - **It underestimates crashes.** Extreme moves happen more often than a bell curve says.
 - **It does not read the news.** It knows of no coming earnings report or lawsuit. What an AI agent
   finds is shown beside the prediction and does not change it.

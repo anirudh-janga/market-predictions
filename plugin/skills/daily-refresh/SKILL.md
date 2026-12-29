@@ -23,10 +23,11 @@ Start with: "An experiment, for fun. Not financial advice."
 
 Then, in a few lines:
 - what was updated and what failed, with each company in `failed` and its reason;
-- forecasts judged since last time, inside or outside their range, and any due without a price;
-- `scores`, if there are any: whether each method beat the plain average. Lower is better, and a few
+- forecasts judged since last time, with the chance of a gain that was given and what happened, and any due without a price;
+- `scores`, if there are any: whether the `chances` came true about as often as said, and whether each
+  method beat the plain average. A lower range score is better, and a few
   dozen forecasts of neighbouring days prove nothing;
-- each company's range for the quarter. Do not call a change from yesterday meaningful: most
+- each company's chances of a gain and of a loss for the quarter. Do not call a change from yesterday meaningful: most
   daily changes are noise.
 
 If `ordered_by` says no model has shown skill, say that the order is not a ranking of

@@ -197,11 +197,13 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 - **Direction** is not predicted: no model here has shown that it can tell which way a price goes.
 - **Outlook** is for three months from now. A prediction for one month is saved with it, and shows
   only under **Past forecasts**, to learn sooner how the methods do.
-- **Range** holds the outcome with the probability shown, if the assumptions hold. Returns
-  are over the whole month or quarter, with dividends and before inflation.
-  Its width follows how much the share moved lately, which the tests support. That needs two
-  years of daily prices; with fewer, or with monthly ones, it follows the average movement. The
-  middle of the range is the average return of the market, less an allowance for risk.
+- **Chances** of a gain and of a loss add up to 100%. The gain is over the whole quarter, with
+  dividends and before inflation. They sit near an even split for most shares, because nothing here
+  predicts direction. The chances to gain or lose over 10% differ more between shares: they
+  follow how much the share moved lately. That needs two years of daily prices; with fewer, or
+  with monthly ones, they follow the average movement.
+- **Past forecasts** shows how often each chance came true beside how often it was said to. With only
+  a few forecasts judged, large differences are normal.
 - **Grades** run from A, strong, to D, not supported. See [the evidence](EVIDENCE.md).
 - **Fair value** comes from models that were never tested here.
 - **Compare** orders by the chance of a gain. No model can pick companies, so that order only

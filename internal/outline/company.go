@@ -32,7 +32,8 @@ func (s State) stock(c app.Company) item {
 		out.status = tree.Ready
 		out.notes = []string{
 			fmt.Sprintf("$%.2f · %s", a.Price, present.Dollars(a.MarketValue)),
-			fmt.Sprintf("%s · %s to %s · %s chance of a gain", o.Horizon, present.Percent(o.Low), present.Percent(o.High), present.Chance(o.Gains)),
+			o.Horizon + " · " + chances(o),
+			bigMoves(o),
 		}
 		out.detail = slices.Concat(s.toDo(), prediction(a))
 		out.children = []item{fairValue(a), risk(a), s.calculations(c.Ticker), s.research(c.Ticker), s.sources(c), limits(a)}
@@ -78,20 +79,26 @@ func missing(problem string) []string {
 	return []string{problem, "", "r tries again · i imports prices from a file"}
 }
 
-// prediction shows the outlook furthest ahead, which is the one people ask for. Shorter ones are
-// kept to learn sooner how the methods do.
+// prediction explains the chances that stand above it, which are those of the outlook furthest
+// ahead, the one people ask for. Shorter ones are kept to learn sooner how the methods do.
 func prediction(a app.Analysis) []string {
 	o := a.Outlooks[len(a.Outlooks)-1]
 	return []string{
-		"", "Outlook for " + o.Horizon + " from now",
-		"Likely range · " + present.Percent(o.Low) + " to " + present.Percent(o.High) + ", meant to hold " + present.Chance(o.Level) + " of the time",
-		"Middle · " + present.Percent(o.Return),
-		"Chance of a gain · " + present.Chance(o.Gains),
-		"Chance to beat the market · " + present.Chance(o.BeatsMarket), "",
-		"Returns are over the whole time, with dividends and before inflation.",
-		"The width of the range comes from " + o.Width + ".", "",
+		"", "Chance to beat the market · " + present.Chance(o.BeatsMarket), "",
+		"All chances are for the " + o.Horizon + " from now, with dividends and before inflation.",
+		"The chances come from " + o.Width + ".", "",
 		a.Direction, "Record · " + a.Record, "Price of " + a.PriceDay,
 	}
+}
+
+// chances puts those of a gain and of a loss in one line.
+func chances(o app.Outlook) string {
+	return present.Chance(o.Gains) + " chance of a gain · " + present.Chance(1-o.Gains) + " of a loss"
+}
+
+// bigMoves puts the chances of large moves in one line.
+func bigMoves(o app.Outlook) string {
+	return present.Chance(o.BigGain) + " to gain over 10% · " + present.Chance(o.BigLoss) + " to lose over 10%"
 }
 
 func fairValue(a app.Analysis) item {

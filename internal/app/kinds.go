@@ -20,7 +20,7 @@ func averageReturn(ctx context.Context, c Calculator, s sample) ([]Line, map[str
 	lines := []Line{
 		{"Average", yearly(got.Mean) + " a year"},
 		{"Likely range", fmt.Sprintf("%s to %s a year (95%%)", yearly(got.Mean-1.96*got.StandardError), yearly(got.Mean+1.96*got.StandardError))},
-		{"Luck", fmt.Sprintf("p %s: the chance to do this well if the true average were zero", chance(got.PValue))},
+		{"Luck", fmt.Sprintf("p %s: the chance to do this well if the true average were zero", pValue(got.PValue))},
 	}
 	return withFigures(lines, got)
 }
@@ -48,7 +48,7 @@ func simulatedPaths(ctx context.Context, c Calculator, s sample) ([]Line, map[st
 
 func percent(x float64) string { return fmt.Sprintf("%.1f%%", 100*x) }
 
-func chance(p float64) string {
+func pValue(p float64) string {
 	if p < 0.001 {
 		return "< 0.001"
 	}
