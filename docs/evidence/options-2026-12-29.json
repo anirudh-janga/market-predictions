@@ -1,0 +1,15 @@
+{
+  "data_through": "",
+  "gap": 0,
+  "learned_weight": 0.5,
+  "development": {
+    "asset": "market",
+    "from": "1993-03",
+    "to": "2006-09",
+    "months": 163,
+    "r2_of_mix": 0.08536944428591375,
+    "p_value": 0.1906,
+    "r2_of_options_alone": -0.0195011244771659,
+    "r2_of_options_uncorrected": -1.1109030236757405
+  }
+}
