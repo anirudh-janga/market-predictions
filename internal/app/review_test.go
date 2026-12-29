@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -84,7 +85,7 @@ func TestPreviewKeepsNothing(t *testing.T) {
 		t.Errorf("a preview kept %d forecasts, %v", r.Waiting, err)
 	}
 	kept, err := s.Compare(ctx)
-	if err != nil || kept.Companies[0].Outlooks[0] != seen.Companies[0].Outlooks[0] {
+	if err != nil || !reflect.DeepEqual(kept.Companies[0].Outlooks[0], seen.Companies[0].Outlooks[0]) {
 		t.Errorf("the preview shows another forecast than the one kept: %v", err)
 	}
 	if r, err := s.Review(ctx); err != nil || r.Waiting != 2 {

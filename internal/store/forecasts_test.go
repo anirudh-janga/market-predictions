@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -34,7 +35,15 @@ func forecast(t *testing.T, middle float64) domain.Forecast {
 	if err != nil {
 		t.Fatal(err)
 	}
-	basis, err := domain.NewBasis("1", "three-windows", plain)
+	var estimates []domain.Estimate
+	for i, method := range []string{"chronos-3", "three-windows"} {
+		e, err := domain.NewEstimate(method, middle+0.1*float64(i+1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		estimates = append(estimates, e)
+	}
+	basis, err := domain.NewBasis("1", "three-windows", plain, estimates...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +72,7 @@ func TestForecastsAreFinal(t *testing.T) {
 		}
 	}
 	got, err := s.Forecasts(ctx)
-	if err != nil || len(got) != 1 || got[0] != first {
+	if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0], first) {
 		t.Errorf("got %+v, %v; want the first forecast", got, err)
 	}
 	// Even another program that writes to the file cannot alter the record.
@@ -72,7 +81,7 @@ func TestForecastsAreFinal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	for _, statement := range []string{"UPDATE forecast SET middle = 1", "DELETE FROM forecast"} {
+	for _, statement := range []string{"UPDATE forecast SET middle = 1", "DELETE FROM forecast", "UPDATE forecast_estimate SET volatility = 1", "DELETE FROM forecast_estimate"} {
 		if _, err := db.ExecContext(ctx, statement); err == nil {
 			t.Errorf("%s was allowed", statement)
 		}
@@ -81,7 +90,7 @@ func TestForecastsAreFinal(t *testing.T) {
 		priced, usd, 0.2, low, high, level, gains, beats, method, plain_low, plain_high FROM forecast`); err != nil {
 		t.Error(err)
 	}
-	if got, err := s.Forecasts(ctx); err != nil || len(got) != 1 || got[0] != first {
+	if got, err := s.Forecasts(ctx); err != nil || len(got) != 1 || !reflect.DeepEqual(got[0], first) {
 		t.Errorf("after REPLACE: got %+v, %v; want the first forecast", got, err)
 	}
 }

@@ -94,7 +94,7 @@ func newClock() *clock { return &clock{time.Date(2026, time.June, 30, 20, 0, 0, 
 
 func service(t *testing.T, db *store.Store, found evidence.Report, e exchange, c *clock) *app.Service {
 	t.Helper()
-	return app.NewService(db, registry{}, e, app.Worker{Calculator: worker(), Version: "1"}, nil, found, func() time.Time { return c.now })
+	return app.NewService(db, registry{}, e, app.Worker{Calculator: worker(), Version: "1"}, app.Expert{}, nil, found, func() time.Time { return c.now })
 }
 
 func TestFollowChecksTheNumber(t *testing.T) {
@@ -162,7 +162,7 @@ func TestRefreshingACompanyDownloadsResearchOnceADay(t *testing.T) {
 		downloads++
 		return nil, nil
 	})
-	s := app.NewService(open(t), registry{}, exchange{}, app.Worker{Calculator: worker(), Version: "1"}, []app.Dataset{research}, evidence.Report{}, func() time.Time { return c.now })
+	s := app.NewService(open(t), registry{}, exchange{}, app.Worker{Calculator: worker(), Version: "1"}, app.Expert{}, []app.Dataset{research}, evidence.Report{}, func() time.Time { return c.now })
 	if _, err := s.RefreshCompany(ctx, "EXM", nil); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("a company that is not followed gave %v", err)
 	}

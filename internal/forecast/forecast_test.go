@@ -52,7 +52,7 @@ func world(t *testing.T, months int) fake {
 
 func TestLearningIgnoresWhatWasNotYetPublic(t *testing.T) {
 	learn := func(months int, day domain.Date) forecast.Forecaster {
-		f, err := forecast.Learn(context.Background(), world(t, months), evidence.Report{}, day)
+		f, err := forecast.Learn(context.Background(), world(t, months), evidence.Report{}, nil, day)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +69,7 @@ func TestLearningIgnoresWhatWasNotYetPublic(t *testing.T) {
 }
 
 func TestLearningNeedsData(t *testing.T) {
-	if _, err := forecast.Learn(context.Background(), fake{}, evidence.Report{}, start.End()); err == nil {
+	if _, err := forecast.Learn(context.Background(), fake{}, evidence.Report{}, nil, start.End()); err == nil {
 		t.Error("learnt from nothing")
 	}
 }
