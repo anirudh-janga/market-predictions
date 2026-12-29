@@ -16,6 +16,7 @@ import (
 )
 
 //go:embed worker/worker.py worker/worker.py.lock worker/marketmath/*.py
+//go:embed worker/chronos_worker.py worker/chronos_worker.py.lock worker/pretrained/*.py
 var scripts embed.FS
 
 // Program is one that may have to be downloaded before it can run.
@@ -46,6 +47,25 @@ func Python(dir, interpreter string, uv Program) Command {
 		// Not bound to the context of one call, because the worker serves later ones too.
 		cmd := exec.Command(python, script)
 		cmd.Env = environment()
+		return cmd, nil
+	}
+}
+
+// PretrainedPython returns the command of the worker for published models, for which uv installs
+// the locked packages on first use. The models are downloaded into dir as well.
+func PretrainedPython(dir string, uv Program) Command {
+	return func(ctx context.Context) (*exec.Cmd, error) {
+		root, err := unpack.To(dir, "worker", scripts)
+		if err != nil {
+			return nil, fmt.Errorf("unpack the calculations: %w", err)
+		}
+		script := filepath.Join(root, "worker", "chronos_worker.py")
+		python, err := prepare(ctx, uv, script)
+		if err != nil {
+			return nil, err
+		}
+		cmd := exec.Command(python, script)
+		cmd.Env = append(environment(), "HF_HOME="+filepath.Join(dir, "models"))
 		return cmd, nil
 	}
 }
