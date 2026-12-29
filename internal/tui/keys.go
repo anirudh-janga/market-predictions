@@ -37,6 +37,9 @@ func (m Model) press(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case "?":
 		m.allKeys = !m.allKeys
 		return m, nil
+	case "n":
+		m.folded = !m.folded
+		return m, nil
 	case "g":
 		return m.research()
 	case "a":

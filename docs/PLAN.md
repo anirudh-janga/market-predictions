@@ -159,7 +159,9 @@ will call the worker for it.
 ### One-screen interface
 
 ```
-An experiment, for fun. Not financial advice; ...
+╭──────────────────────────────────────────────────────────────╮
+│ An experiment, for fun. Not financial advice; ... · n folds  │
+╰──────────────────────────────────────────────────────────────╯
 market · ● data updated today · ● worker ready
 1 My stocks 2 · 2 Catalog · 3 Past forecasts · 4 Evidence · 5 Data
 
@@ -283,6 +285,7 @@ analysis is what the user starts.
 | 79 | Tree in the look of career-os | A bar beside the selected item, guide lines, bold names, one accent; readable without colour and on light and dark terminals |
 | 80 | Header and key help in the look of career-os | The program and its health on one line; tabs with counts, the current one marked without colour; one line of keys for what is selected, and `?` for all |
 | 81 | Filter | `/` narrows the current tab with each letter typed, also to items inside closed ones; each tab keeps its own filter |
+| 82 | Notice as a banner | A box sets the notice apart; one key folds it to a line that still says "Not financial advice"; each start shows it in full |
 
 ## Not planned
 

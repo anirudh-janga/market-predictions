@@ -49,11 +49,26 @@ func block(text string, width, height int) string {
 const roomy = 18
 
 func (m Model) top() string {
-	lines := []string{m.wrap(m.styles.notice, app.Notice), m.header(), m.tabBar()}
+	lines := []string{m.notice(), m.header(), m.tabBar()}
 	if m.height >= roomy {
 		lines = append(lines, "")
 	}
 	return strings.Join(lines, "\n")
+}
+
+// notice draws the notice in a box, or in one line once the user has folded it. A small screen
+// has no room for the box.
+func (m Model) notice() string {
+	const narrow = 30
+	switch {
+	case m.folded:
+		return m.flow([]string{m.styles.notice.Render("▸ " + app.ShortNotice), m.styles.quiet.Render("n unfolds")})
+	case m.height < roomy || m.width < narrow:
+		return m.wrap(m.styles.notice, app.Notice)
+	default:
+		text := m.styles.notice.Render(app.Notice) + m.styles.quiet.Render(" · n folds")
+		return m.styles.banner.Width(m.width).Render(text)
+	}
 }
 
 // header names the program and says how its data and worker are.

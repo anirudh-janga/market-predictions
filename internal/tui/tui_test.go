@@ -223,10 +223,15 @@ func (s *screen) on(tab string) {
 	}
 }
 
+// unboxed returns the words on the screen without the box around the notice.
+func (s *screen) unboxed() string {
+	return strings.Join(strings.Fields(strings.NewReplacer("╭", "", "─", "", "╮", "", "│", "", "╰", "", "╯", "").Replace(s.text())), " ")
+}
+
 func (s *screen) shows(wanted ...string) {
 	s.t.Helper()
 	text := s.text()
-	if !strings.HasPrefix(strings.Join(strings.Fields(text), " "), app.Notice) {
+	if !strings.HasPrefix(s.unboxed(), app.Notice) {
 		s.t.Errorf("the screen does not begin with the notice:\n%s", text)
 	}
 	for _, want := range wanted {
@@ -683,6 +688,20 @@ func TestEveryKeyIsListed(t *testing.T) {
 	s.shows("? keys")
 }
 
+func TestTheNoticeFolds(t *testing.T) {
+	s := open(t)
+	s.shows("╭──", "n folds")
+	s.press("n")
+	first, _, _ := strings.Cut(s.text(), "\n")
+	if !strings.HasPrefix(first, "▸ Not financial advice · n unfolds") || strings.Contains(s.text(), "╭") {
+		t.Errorf("the folded notice shows\n%s", s.text())
+	}
+	s.press("n")
+	s.shows("╭──")
+	s.press("a", "n") // a letter here
+	s.shows("╭──")
+}
+
 func fills(s *screen) {
 	t := s.t
 	t.Helper()
@@ -697,7 +716,7 @@ func fills(s *screen) {
 				t.Errorf("%dx%d: %q is too wide", size.Width, size.Height, l)
 			}
 		}
-		if flat := strings.Join(strings.Fields(s.text()), " "); !strings.Contains(flat, app.Notice) || !strings.Contains(flat, "q quit") {
+		if flat := s.unboxed(); !strings.Contains(flat, app.Notice) || !strings.Contains(flat, "q quit") {
 			t.Errorf("%dx%d: the notice or the help is cut\n%s", size.Width, size.Height, s.text())
 		}
 	}
