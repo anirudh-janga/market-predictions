@@ -230,7 +230,7 @@ func TestAStockOpensInPlace(t *testing.T) {
 	const inside = "What the models say"
 	s := open(t)
 	s.press("/EXM", "enter", "enter")
-	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "3 months -10.0% to +20.0%", "bearish", inside)
+	s.shows("✗ BAD · Bad Corp", "▾ ● EXM · Example Corp", "Likely range · -10.0% to +20.0%", "bearish", inside)
 	s.press("down", "down", "down", "down") // the keys for the stock also work on what is inside it
 	s.shows("r analyse again", "x remove")
 	s.press("r")

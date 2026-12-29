@@ -80,20 +80,21 @@ func missing(problem string) []string {
 	return []string{problem, "", "r tries again · i imports prices from a file"}
 }
 
+// prediction shows the outlook furthest ahead, which is the one people ask for. Shorter ones are
+// kept to learn sooner how the methods do.
 func prediction(a app.Analysis) []string {
-	const columns = "%-8s %-17s %-7s %-15s %s"
-	out := []string{
-		"", fmt.Sprintf(columns, "after", "likely range", "middle", "chance of gain", "beats market"),
+	o := a.Outlooks[len(a.Outlooks)-1]
+	return []string{
+		"", "Outlook for " + o.Horizon + " from now",
+		"Likely range · " + present.Percent(o.Low) + " to " + present.Percent(o.High) + ", meant to hold " + present.Chance(o.Level) + " of the time",
+		"Middle · " + present.Percent(o.Return),
+		"Chance of a gain · " + present.Chance(o.Gains),
+		"Chance to beat the market · " + present.Chance(o.BeatsMarket), "",
+		"Returns are over the whole time, with dividends and before inflation.",
+		"The width of the range comes from " + o.Width + ".", "",
+		"bearish " + present.Meter(a.Lean.Supported, 15) + " bullish", a.Lean.Summary,
+		"Record · " + a.Record, "Price of " + a.PriceDay,
 	}
-	for _, o := range a.Outlooks {
-		out = append(out, fmt.Sprintf(columns, o.Horizon, present.Percent(o.Low)+" to "+present.Percent(o.High),
-			present.Percent(o.Return), present.Chance(o.Gains), present.Chance(o.BeatsMarket)))
-	}
-	return append(out,
-		"Returns over the whole time, with dividends and before inflation. The likely range is meant to hold "+present.Chance(a.Outlooks[0].Level)+" of the time.",
-		"Its width comes from "+a.Outlooks[0].Width, "",
-		"bearish "+present.Meter(a.Lean.Supported, 15)+" bullish", a.Lean.Summary,
-		"Record · "+a.Record, "Price of "+a.PriceDay)
 }
 
 func reasons(a app.Analysis) item {
