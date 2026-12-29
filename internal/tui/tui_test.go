@@ -109,7 +109,7 @@ func (s *service) Preview(_ context.Context, tickers ...string) (app.Comparison,
 	return out, nil
 }
 func (*service) Kinds() []app.Kind {
-	return []app.Kind{{Name: "returns", Title: "Average return"}, {Name: "chaos", Title: "Chaos and memory"}}
+	return []app.Kind{{Name: "returns", Title: "Average return"}, {Name: "simulation", Title: "Simulated paths"}}
 }
 func (s *service) CalculateAll(_ context.Context, subject string, _ ...string) (done []app.Calculation, failed []string) {
 	if s.failure != "" {

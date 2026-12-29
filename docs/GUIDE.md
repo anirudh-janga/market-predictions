@@ -121,8 +121,8 @@ Every analysis of a stock runs its calculations, and their results are inside it
 **Calculations**. **From agents** has what agents concluded and noted, with sources. `R` also runs them for the US
 market; those are under **Evidence**.
 
-The kinds are returns, volatility, chaos and simulation. They need ten,
-five and two years of prices for volatility, chaos and simulation. They describe risk and past behaviour; **no forecast uses them**, because none could be
+The kinds are returns, volatility and simulation. Volatility needs ten years of prices and
+simulation two. They describe risk and past behaviour; **no forecast uses them**, because none could be
 shown to predict.
 
 ## Every day

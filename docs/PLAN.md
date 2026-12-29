@@ -148,10 +148,11 @@ development data. The holdout is not run again for this. New models get a new da
 the registration before they are run, and count towards multiple testing.
 
 **Outcome.** Volatility models, simulations, chaos measures and return statistics run in Python.
-The volatility model failed its registered tests like the others, so no forecast uses it. The
+The volatility model failed its registered tests like the others, so no forecast uses it. Chaos
+measures, and statistics that nothing used, were removed from the worker on 2026-12-29. The
 forecasts themselves stay in Go. What they calculate is light: averages, ranges and two small
 regressions. Moving them would gain nothing in method, and every forecast would then need
-Python. Only the reversion regression was compared with its Python version, and it agrees; equal
+Python. Only the reversion regression was compared with its Python version, and it agreed; equal
 forecasts were not shown. If a Python model ever passes its tests, forecasts
 will call the worker for it.
 
@@ -249,6 +250,7 @@ analysis is what the user starts.
 | 54 | Details in the tree | Everything about a stock, and any other item, opens below it in the tree; long text can be scrolled; there is no separate page |
 | 55 | Prices from a documented service | The user pastes a free token once, in the interface; it is checked, kept in a file only they can read, and shown nowhere; prices are adjusted for splits only |
 | 56 | Python without a step by the user | Without uv, the program downloads a fixed version of it, checks its hash and uses that; the calculations then run |
+| 57 | No chaos measures on stocks | They are gone from the interface, the agents' tools and the worker, with the statistics that nothing used; forecasts are the same as before; the code behind the published evidence stays |
 
 ## Not planned
 
