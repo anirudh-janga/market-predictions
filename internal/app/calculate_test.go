@@ -11,6 +11,7 @@ import (
 
 	"github.com/anirudh-janga/market-predictions/internal/app"
 	"github.com/anirudh-janga/market-predictions/internal/compute"
+	"github.com/anirudh-janga/market-predictions/internal/domain"
 	"github.com/anirudh-janga/market-predictions/internal/evidence"
 )
 
@@ -35,18 +36,6 @@ func (c *calculator) MeanAboveZero(_ context.Context, in compute.MeanInput) (com
 	return compute.MeanTest{Mean: 0.01, StandardError: 0.002, PValue: 0.04}, c.saw(in.Values)
 }
 
-func (c *calculator) PermutationEntropy(_ context.Context, in compute.EntropyInput) (compute.Entropy, error) {
-	return compute.Entropy{Entropy: 0.98}, c.saw(in.Values)
-}
-
-func (c *calculator) LongMemory(context.Context, compute.MemoryInput) (compute.Memory, error) {
-	return compute.Memory{Exponent: 0.6}, c.err
-}
-
-func (c *calculator) Nonlinearity(context.Context, compute.NonlinearityInput) (compute.Nonlinearity, error) {
-	return compute.Nonlinearity{PValue: 0.2}, c.err
-}
-
 func (c *calculator) Volatility(_ context.Context, in compute.VolatilityInput) (compute.Volatility, error) {
 	return compute.Volatility{Expected: []float64{0.04, 0.05, 0.06}, Fitted: true, Persistence: 0.9}, c.saw(in.Returns)
 }
@@ -64,7 +53,15 @@ func calculating(t *testing.T) (*app.Service, *calculator, *clock) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := app.NewService(openWithResearch(t), registry{}, exchange{}, app.Worker{Calculator: fake, Version: "1"}, nil, published,
+	db := openWithResearch(t)
+	dropped, err := domain.NewCalculation("chaos", "EXM", "k", domain.DateOf(clock.now), []byte("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SaveCalculation(ctx, dropped); err != nil { // kept by an earlier version
+		t.Fatal(err)
+	}
+	s := app.NewService(db, registry{}, exchange{}, app.Worker{Calculator: fake, Version: "1"}, nil, published,
 		func() time.Time { return clock.now })
 	if _, err := s.Follow(ctx, "EXM", "42"); err != nil {
 		t.Fatal(err)
@@ -166,7 +163,7 @@ func TestCalculationsThatCannotRun(t *testing.T) {
 		}
 	}
 	fake.err = errors.New("no Python")
-	if _, err := s.Calculate(ctx, "chaos", "EXM"); !errors.Is(err, fake.err) {
+	if _, err := s.Calculate(ctx, "simulation", "EXM"); !errors.Is(err, fake.err) {
 		t.Errorf("got %v, want the calculator's error", err)
 	}
 	if kept, err := s.Calculations(ctx, "EXM"); err != nil || len(kept) != 0 {

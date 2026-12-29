@@ -25,11 +25,11 @@ func state() outline.State {
 			Caveats:  []string{"mind this"}, Unknown: []string{"time to fair value"},
 		}},
 		Problems: map[string]string{"BAD": "analyse BAD: no prices"},
-		Kinds:    []app.Kind{{Name: "returns", Title: "Average return"}, {Name: "chaos", Title: "Chaos and memory"}},
+		Kinds:    []app.Kind{{Name: "returns", Title: "Average return"}, {Name: "simulation", Title: "Simulated paths"}},
 		Calculations: map[string][]app.Calculation{"EXM": {{
 			Kind: "returns", Evidence: "describes the past", Lines: []app.Line{{Label: "Average", Text: "7.5% a year"}},
 		}}},
-		Failures: map[string][]string{"EXM": {"chaos: too few prices"}},
+		Failures: map[string][]string{"EXM": {"simulation: too few prices"}},
 		Notes:    map[string][]app.Note{app.USMarket: {{Text: "Rates rose.\nAgain.", Source: "https://example.com", Made: "2026-06-30"}}},
 		Opinions: map[string][]app.Opinion{"EXM": {{Lean: "bearish", Author: "claude-code", Made: "2026-06-30", Text: "Debt is rising."}, {Lean: "bullish"}}},
 		Evidence: app.Evidence{Tested: 2, Findings: []app.Finding{
@@ -106,7 +106,7 @@ func TestWhatItemsHold(t *testing.T) {
 		"stocks/EXM/fair value":            {"No model fits this company."},
 		"stocks/EXM/calculations":          {"▸ ● Average return", "▸ ✗ Not possible"},
 		"stocks/EXM/calculations/returns":  {"Average · 7.5% a year", "trust · describes the past"},
-		"stocks/EXM/calculations/failed":   {"· chaos: too few prices"},
+		"stocks/EXM/calculations/failed":   {"· simulation: too few prices"},
 		"stocks/EXM/agents/opinion 2":      {"▾ bearish · claude-code · 2026-06-30", "Debt is rising."},
 		"stocks/EXM/data":                  {"✗ EXM prices · failed on 2026-06-30", "no answer"},
 		"stocks/EXM/limits":                {"· mind this", "Cannot say", "· time to fair value"},

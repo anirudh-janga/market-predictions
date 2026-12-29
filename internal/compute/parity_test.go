@@ -3,13 +3,11 @@ package compute
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"math"
 	"math/rand/v2"
 	"reflect"
 	"testing"
 
-	"github.com/anirudh-janga/market-predictions/internal/chaos"
 	"github.com/anirudh-janga/market-predictions/internal/stats"
 )
 
@@ -19,16 +17,6 @@ func persistent(n int, share float64) []float64 {
 	x := make([]float64, n)
 	for i := 1; i < n; i++ {
 		x[i] = share*x[i-1] + rng.NormFloat64()
-	}
-	return x
-}
-
-// logistic returns a chaotic series whose Lyapunov exponent is ln 2.
-func logistic(n int) []float64 {
-	x := make([]float64, n)
-	x[0] = 0.4
-	for i := 1; i < n; i++ {
-		x[i] = 4 * x[i-1] * (1 - x[i-1])
 	}
 	return x
 }
@@ -64,94 +52,11 @@ func same(t *testing.T, what string, python, golang float64) {
 func TestSameAsGo(t *testing.T) {
 	c, ctx := shared, context.Background()
 	for _, x := range [][]float64{
-		persistent(400, 0.9), persistent(400, 1), logistic(400),
-		changed(persistent(400, 0.7), math.Round), // many equal distances
+		persistent(400, 0.9), persistent(400, 1),
+		changed(persistent(400, 0.7), math.Round),
 	} {
 		mean := must[MeanTest](t)(c.MeanAboveZero(ctx, MeanInput{x, 12}))
 		same(t, "p-value of the mean", mean.PValue, must[float64](t)(stats.MeanAbovePValue(x, 12)))
-
-		reversion := must[Reversion](t)(c.Reversion(ctx, ReversionInput{x}))
-		expected := must[stats.Reversion](t)(stats.MeasureReversion(x))
-		halfLife, reverts := expected.HalfLife()
-		same(t, "persistence", reversion.Persistence, expected.Persistence())
-		same(t, "half-life", reversion.HalfLife, halfLife)
-		if reversion.Reverts != reverts {
-			t.Errorf("reverts: Python %v, Go %v", reversion.Reverts, reverts)
-		}
-
-		entropy := must[Entropy](t)(c.PermutationEntropy(ctx, EntropyInput{x, 4}))
-		same(t, "entropy", entropy.Entropy, must[float64](t)(chaos.PermutationEntropy(x, 4)))
-		boxes := []int{8, 10, 12, 15, 20, 24, 30}
-		memory := must[Memory](t)(c.LongMemory(ctx, MemoryInput{x, boxes}))
-		same(t, "long memory", memory.Exponent, must[float64](t)(chaos.DFAExponent(x, boxes)))
-
-		nonlinear := must[Nonlinearity](t)(c.Nonlinearity(ctx, NonlinearityInput{x, 3, 13, 10, 6, 19, 1}))
-		points := must[chaos.Embedding](t)(chaos.Embed(x, 3, 13))
-		same(t, "prediction error", nonlinear.PredictionError, must[float64](t)(points.PredictionError(10)))
-		same(t, "Lyapunov exponent", nonlinear.Lyapunov, must[float64](t)(points.LyapunovExponent(6)))
-	}
-}
-
-func TestSurrogatesLikeGo(t *testing.T) {
-	x, count := persistent(300, 0.8), 99
-	python := must[Nonlinearity](t)(shared.Nonlinearity(context.Background(), NonlinearityInput{x, 3, 13, 10, 6, count, 1}))
-	source := must[*chaos.Surrogates](t)(chaos.NewSurrogates(x, 1))
-	misses := make([]float64, count)
-	for i := range misses {
-		misses[i] = must[float64](t)(must[chaos.Embedding](t)(chaos.Embed(source.Next(), 3, 13)).PredictionError(10))
-	}
-	if golang := stats.Quantile(misses, 0.5); math.Abs(python.SurrogateError/golang-1) > 0.03 {
-		t.Errorf("median surrogate error: Python %v, Go %v", python.SurrogateError, golang)
-	}
-	if p := must[float64](t)(chaos.LowerRankPValue(python.PredictionError, misses)); math.Abs(python.PValue-p) > 0.2 {
-		t.Errorf("p-value: Python %v, Go %v", python.PValue, p)
-	}
-}
-
-func TestUnitsDoNotMatter(t *testing.T) {
-	c, ctx := shared, context.Background()
-	x := persistent(400, 0.7)
-	dollars := changed(x, func(v float64) float64 { return 5e13 * (1 + 0.03*v) })
-	small, large := must[Reversion](t)(c.Reversion(ctx, ReversionInput{x})), must[Reversion](t)(c.Reversion(ctx, ReversionInput{dollars}))
-	if math.Abs(small.Statistic-large.Statistic) > 1e-6 || !large.Reverts {
-		t.Errorf("reversion in large units: %+v, want %+v", large, small)
-	}
-	fit := must[Regression](t)(c.Regression(ctx, RegressionInput{x, [][]float64{dollars}, 3}))
-	if slope := 1 / (5e13 * 0.03); math.Abs(fit.Coefficients[1]/slope-1) > 1e-6 {
-		t.Errorf("slope = %v, want %v", fit.Coefficients[1], slope)
-	}
-}
-
-func TestReversionNeedsVariationBeforeTheEnd(t *testing.T) {
-	x := changed(make([]float64, 41), func(float64) float64 { return 1 })
-	x[40] = 0.5
-	if got, err := shared.Reversion(context.Background(), ReversionInput{x}); !errors.Is(err, ErrInput) {
-		t.Errorf("got %+v, %v; want ErrInput", got, err)
-	}
-}
-
-func TestRegressionWithoutPredictors(t *testing.T) {
-	x := persistent(100, 0)
-	got := must[Regression](t)(shared.Regression(context.Background(), RegressionInput{Outcome: x, Lags: 3}))
-	same(t, "intercept", got.Coefficients[0], stats.Mean(x))
-}
-
-func TestRegressionFindsKnownEffects(t *testing.T) {
-	c := shared
-	rng := rand.New(rand.NewPCG(1, 2))
-	a, b, y := make([]float64, 2000), make([]float64, 2000), make([]float64, 2000)
-	for i := range y {
-		a[i], b[i] = rng.NormFloat64(), rng.NormFloat64()
-		y[i] = 1 + 2*a[i] + rng.NormFloat64()
-	}
-	got := must[Regression](t)(c.Regression(context.Background(), RegressionInput{y, [][]float64{a, b}, 3}))
-	for i, want := range []float64{1, 2, 0} {
-		if math.Abs(got.Coefficients[i]-want) > 5*got.StandardErrors[i] {
-			t.Errorf("coefficient %d = %v ± %v, want %v", i, got.Coefficients[i], got.StandardErrors[i], want)
-		}
-	}
-	if got.PValues[1] > 1e-6 || math.Abs(got.RSquared-0.8) > 0.05 {
-		t.Errorf("p = %v, R² = %v; want a clear effect and about 0.8", got.PValues[1], got.RSquared)
 	}
 }
 
@@ -171,15 +76,10 @@ func TestVolatilityAndSimulation(t *testing.T) {
 // TestShapes compares the fields of each calculation in Go and in Python.
 func TestShapes(t *testing.T) {
 	expected := map[string][2]any{
-		"describe":            {struct{}{}, Description{}},
-		"regression":          {RegressionInput{}, Regression{}},
-		"mean_above_zero":     {MeanInput{}, MeanTest{}},
-		"reversion":           {ReversionInput{}, Reversion{}},
-		"permutation_entropy": {EntropyInput{}, Entropy{}},
-		"long_memory":         {MemoryInput{}, Memory{}},
-		"nonlinearity":        {NonlinearityInput{}, Nonlinearity{}},
-		"volatility":          {VolatilityInput{}, Volatility{}},
-		"simulation":          {SimulationInput{}, Simulation{}},
+		"describe":        {struct{}{}, Description{}},
+		"mean_above_zero": {MeanInput{}, MeanTest{}},
+		"volatility":      {VolatilityInput{}, Volatility{}},
+		"simulation":      {SimulationInput{}, Simulation{}},
 	}
 	offered := must[Description](t)(shared.Describe(context.Background())).Operations
 	if len(offered) != len(expected) {

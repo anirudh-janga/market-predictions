@@ -21,9 +21,6 @@ import (
 // Calculator does the numerical work.
 type Calculator interface {
 	MeanAboveZero(context.Context, compute.MeanInput) (compute.MeanTest, error)
-	PermutationEntropy(context.Context, compute.EntropyInput) (compute.Entropy, error)
-	LongMemory(context.Context, compute.MemoryInput) (compute.Memory, error)
-	Nonlinearity(context.Context, compute.NonlinearityInput) (compute.Nonlinearity, error)
 	Volatility(context.Context, compute.VolatilityInput) (compute.Volatility, error)
 	Simulation(context.Context, compute.SimulationInput) (compute.Simulation, error)
 	State() compute.State
@@ -93,8 +90,6 @@ type kind struct {
 	trust func(evidence.Report) string
 }
 
-const untested = "untested; a picture of its assumptions, not a forecast"
-
 func kinds() []kind {
 	return []kind{
 		{
@@ -110,16 +105,9 @@ func kinds() []kind {
 			},
 		},
 		{
-			Kind{"chaos", "Chaos and memory", "Whether returns show order, memory or structure beyond linear correlation."},
-			chaosMeasures,
-			func(found evidence.Report) string {
-				return fmt.Sprintf("as a forecast of US market risk: entropy %s; memory %s", grades(found, "entropy"), grades(found, "hurst"))
-			},
-		},
-		{
 			Kind{"simulation", "Simulated paths", "Ten thousand price paths over 5 years, drawn from past shocks."},
 			simulatedPaths,
-			func(evidence.Report) string { return untested },
+			func(evidence.Report) string { return "untested; a picture of its assumptions, not a forecast" },
 		},
 	}
 }
@@ -178,7 +166,7 @@ func (s calculations) Calculate(ctx context.Context, name, subject string) (Calc
 	if err != nil {
 		return Calculation{}, fmt.Errorf("calculate %s for %s: %w", name, subject, err)
 	}
-	return s.show(kept)
+	return s.show(kept, k)
 }
 
 // CalculateAll runs every kind, or only those named. Those that fail are named with the
@@ -226,8 +214,12 @@ func (s calculations) Calculations(ctx context.Context, subject string) ([]Calcu
 		return nil, err
 	}
 	var out []Calculation
-	for _, k := range kept {
-		c, err := s.show(k)
+	for _, one := range kept {
+		k, err := findKind(one.Kind())
+		if err != nil {
+			continue // a kind that the program no longer offers
+		}
+		c, err := s.show(one, k)
 		if err != nil {
 			return nil, err
 		}
@@ -237,15 +229,12 @@ func (s calculations) Calculations(ctx context.Context, subject string) ([]Calcu
 }
 
 // show adds what must be current and is therefore not kept.
-func (s calculations) show(kept domain.Calculation) (Calculation, error) {
+func (s calculations) show(kept domain.Calculation, k kind) (Calculation, error) {
 	var out Calculation
 	if err := json.Unmarshal(kept.Result(), &out); err != nil {
 		return Calculation{}, fmt.Errorf("read the kept %s for %s: %w", kept.Kind(), kept.Subject(), err)
 	}
-	out.Notice, out.Evidence = Notice, untested
-	if k, err := findKind(kept.Kind()); err == nil { // a kind may have been dropped since
-		out.Evidence = k.trust(s.evidence)
-	}
+	out.Notice, out.Evidence = Notice, k.trust(s.evidence)
 	return out, nil
 }
 
