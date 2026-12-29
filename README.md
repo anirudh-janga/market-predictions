@@ -13,7 +13,7 @@ It does not day trade or cover options.
 **What we found:** none of the models tested here, including those from chaos theory
 and game theory, could be shown to predict which way a price goes. Recent movements do predict how
 much it moves over the next month or quarter, clearly better than a plain average. See
-[the evidence](docs/EVIDENCE.md).
+[the evidence](docs/EVIDENCE.md), and [how the prediction works](#how-the-prediction-works) in plain words.
 
 ## Start
 
@@ -36,6 +36,78 @@ an MCP server. The [user guide](docs/GUIDE.md#with-an-ai-agent) says how to set 
 Code, OpenCode and Antigravity.
 
 [The plan](docs/PLAN.md) lists how it was built, and [AGENTS.md](AGENTS.md) how to change it.
+
+## How the prediction works
+
+You need no knowledge of finance or maths to read this.
+
+Nobody can say what a share will cost in three months. What can be estimated is how far its price
+might move, much as a weather forecast gives a range of temperatures. So the prediction is a
+range, such as "-10% to +16%", and a chance of a gain. The app works it out in three steps.
+
+**1. Where is the middle?** The app starts from what the whole US stock market has typically
+returned over three months since 1926, which is about 2.5%. It does not guess whether this company
+will do better or worse: we tested thirteen ideas for telling that, and
+[all of them failed](docs/EVIDENCE.md#returns).
+
+It then usually takes a little off, and more for a share that jumps around, because losses hurt more
+than equal gains help. $100 that falls 50% and then rises 50% ends at $75, not at $100.
+
+**2. How wide is the range?** This is the real forecast. Prices have calm spells and wild spells,
+and both tend to last: a share that jumped around last month will probably do so next month.
+
+The app measures how much the share moved from day to day over the last month, three months
+and twelve months, and compares each with its average over up to five years. A formula turns the
+three results into the movement to expect. We fitted that formula to a century of prices of the US
+market and 49 industries, by the method that draws the best line through dots on a chart. A share
+that has been jumpy lately gets a wider range. With less than two years of daily prices, the app
+uses the share's average movement instead.
+
+**3. What are the chances?** The app draws a bell curve around the middle: results near it are
+likely, and results far from it are rare. The range covers the central 80% of the curve, so the
+real result should land inside it about 8 times out of 10, and outside it the other 2. The chance of
+a gain is the part of the curve above zero.
+
+Here are two invented shares:
+
+| | Range for three months | Chance of a gain |
+|---|---|---|
+| A calm share | -10% to +16% | 59% |
+| A jumpy share | -24% to +35% | 52% |
+
+The calm share does not have a higher chance because it is a better company. Its price is only
+less likely to swing below zero.
+
+The app also shows the chance to beat the market. For that it estimates how closely the share
+follows the market, called its *beta*, and how much it moves for reasons of its own.
+
+### How far to trust it
+
+- **It does not know which way the price will go.** The middle is an average of the past, not an
+  opinion on the company.
+- **The width has some evidence behind it.** We replayed every month since 2007 for the market and the
+  49 industries, using only what was known at the time. The 80% ranges held 83% of the time, and
+  scored about 5% better than ranges from a plain five-year average. [The evidence](docs/EVIDENCE.md#volatility) has the details.
+- **For single companies it is not proven.** They move more than whole industries. The app saves
+  every prediction and checks it later, under **Past forecasts**.
+- **It underestimates crashes.** Extreme moves happen more often than a bell curve says.
+- **It does not read the news.** It knows of no coming earnings report or lawsuit. What an AI agent
+  finds is shown beside the prediction and does not change it.
+
+### Read more
+
+| Idea | Where to start | Research |
+|---|---|---|
+| Calm and wild spells last | [Volatility clustering](https://en.wikipedia.org/wiki/Volatility_clustering) | [Corsi, 2009](https://econpapers.repec.org/RePEc:oup:jfinec:v:7:y:2009:i:2:p:174-196): forecasting movement from several lengths of time, the idea behind step 2 |
+| Direction is hard to predict | [What we tested](docs/EVIDENCE.md#returns) | [Goyal and Welch, 2004](https://ideas.repec.org/p/nbr/nberwo/10483.html): well-known signals did not beat the plain average |
+| A few big winners lift the average | | [Bessembinder, 2018](https://econpapers.repec.org/RePEc:eee:jfinec:v:129:y:2018:i:3:p:440-457): the best 4% of US companies account for the whole gain of the US market since 1926, and the rest together only matched safe government bills |
+| Fitting a formula to data | [Least squares](https://www.mathsisfun.com/data/least-squares-regression.html) | |
+| The bell curve | [Normal distribution](https://www.mathsisfun.com/data/standard-normal-distribution.html) | [Fat tails](https://en.wikipedia.org/wiki/Fat-tailed_distribution): why it misses crashes |
+| Following the market | [Beta](https://en.wikipedia.org/wiki/Beta_(finance)) | |
+
+The market and industry prices come from [Ken French's data library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html).
+The code is in [outlook.go](internal/company/outlook.go) and
+[volatility.go](internal/volatility/volatility.go).
 
 ## Keys
 
