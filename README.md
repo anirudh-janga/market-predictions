@@ -5,7 +5,7 @@
 > model, including the models that failed, is shown next to every number.
 
 A terminal app, with an MCP server for AI agents, that asks one question about a listed
-company: *is it likely to be worth more over the next month and quarter, and
+company: *is it likely to be worth more over the next three months, and
 how much should anyone believe that answer?*
 
 It does not day trade or cover options.
@@ -65,7 +65,7 @@ Agents do everything through these tools. The plugin starts their server, `marke
 | `refresh_data` | Download new research data, and accounts and prices of every followed company |
 | `import_prices` | Store daily closing prices from CSV text |
 | `import_prices_file` | Store daily closing prices from a CSV file on this computer |
-| `analyse_company` | Forecast a followed company over one month and one quarter |
+| `analyse_company` | Forecast a followed company over the next quarter, with one month beside it |
 | `compare_companies` | Analyse several followed companies, or all of them, side by side |
 | `show_evidence` | Show how every model did when tested on history, failures included |
 | `review_forecasts` | Compare past forecasts with what happened since |

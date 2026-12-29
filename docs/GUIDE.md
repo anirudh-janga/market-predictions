@@ -194,6 +194,8 @@ Any other agent that speaks the Model Context Protocol can start `market mcp`.
 
 - **Lean** counts only models that the tests support. At present that is none, so it is
   neutral for every company. The lean of unproven models is shown apart.
+- **Outlook** is for three months from now. A prediction for one month is saved with it, and shows
+  only under **Past forecasts**, to learn sooner how the methods do.
 - **Range** holds the outcome with the probability shown, if the assumptions hold. Returns
   are over the whole month or quarter, with dividends and before inflation.
   Its width follows how much the share moved lately, which the tests support. That needs two

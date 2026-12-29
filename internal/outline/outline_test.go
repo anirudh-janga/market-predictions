@@ -98,7 +98,7 @@ func inside(s outline.State, path string) string {
 func TestWhatItemsHold(t *testing.T) {
 	for path, wanted := range map[string][]string{
 		"stocks/EXM": {
-			"3 months -10.0% to +20.0%  +0.0%", "bearish ", "neutral: no model here has shown", "▸ What the models say · 1", "▸ Fair value",
+			"Outlook for 3 months from now", "Likely range · -10.0% to +20.0%", "bearish ", "neutral: no model here has shown", "▸ What the models say · 1", "▸ Fair value",
 			"Risk · beta", "▸ Calculations · 1 done", "▸ From agents · 2 · untested", "▸ ✗ Data · 1 failed", "▸ Limits",
 		},
 		"stocks/EXM/models":                {"▸ ● value · for · evidence: 1 month not supported, 3 months weak"},

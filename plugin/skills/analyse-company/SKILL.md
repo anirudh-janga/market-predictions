@@ -1,6 +1,6 @@
 ---
 name: analyse-company
-description: Analyse one US-listed company over the next month and quarter with marketpred, covering forecast range, reasons for and against, fair value and risk. Use when the user asks how a stock or company may do in the coming weeks or months, or whether it looks cheap or expensive.
+description: Analyse one US-listed company over the next three months with marketpred, covering forecast range, reasons for and against, fair value and risk. Use when the user asks how a stock or company may do in the coming weeks or months, or whether it looks cheap or expensive.
 ---
 
 # Analyse a company
@@ -27,7 +27,8 @@ Start with: "An experiment, for fun. Not financial advice."
 
 - The lean and its `summary`. Use `lean.supported`. Mention `lean.suggested` only as what
   unproven models would say.
-- Each horizon as a range with its probability, never the middle figure alone.
+- The outlook for 3 months as a range with its probability, never the middle figure alone. Mention
+  the one for 1 month only if asked.
 - Reasons for and against, each with its evidence grade. D means not supported by the tests.
 - Calculations in a line or two. They describe risk and past behaviour, and predict nothing.
 - What you noted, with its source, apart from what the program computed.

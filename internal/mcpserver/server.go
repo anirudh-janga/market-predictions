@@ -34,7 +34,7 @@ type Service interface {
 
 const instructions = app.Notice + `
 
-Forecasts how US-listed companies may do over the next month and quarter. No model here has
+Forecasts how US-listed companies may do over the next quarter. The outlook for 3 months is the main one; the one for 1 month is kept to learn sooner. No model here has
 been shown to predict returns, unless show_evidence says otherwise. When you pass a result
 on, say so, give the range and not only the middle, and repeat the caveats. Do not present
 a result as a reason to buy or sell.
