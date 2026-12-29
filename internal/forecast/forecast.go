@@ -89,10 +89,6 @@ func effect(ctx context.Context, src study.Source, p premium.Premium, h domain.H
 
 // Outlook forecasts a company over one horizon from its ranks and its risk.
 func (f Forecaster) Outlook(ranks []company.Rank, r company.Risk, h domain.Horizon) (company.Outlook, error) {
-	views := make([]company.View, len(ranks))
-	for i, rank := range ranks {
-		views[i] = f.view(rank, f.found.GradeOf(rank.Premium(), h), h)
-	}
 	market := f.markets[h]
 	if fit, ok := f.found.Volatility(h); ok {
 		var err error
@@ -100,7 +96,21 @@ func (f Forecaster) Outlook(ranks []company.Rank, r company.Risk, h domain.Horiz
 			return company.Outlook{}, err
 		}
 	}
-	return company.Forecast(market, r, views)
+	return company.Forecast(market, r, f.views(ranks, h))
+}
+
+// Plain is Outlook with a range that follows from the average movement alone. Later it shows
+// whether the method in use was worth it.
+func (f Forecaster) Plain(ranks []company.Rank, r company.Risk, h domain.Horizon) (company.Outlook, error) {
+	return company.Forecast(f.markets[h], r, f.views(ranks, h))
+}
+
+func (f Forecaster) views(ranks []company.Rank, h domain.Horizon) []company.View {
+	out := make([]company.View, len(ranks))
+	for i, rank := range ranks {
+		out[i] = f.view(rank, f.found.GradeOf(rank.Premium(), h), h)
+	}
+	return out
 }
 
 // Claimed returns the yearly return beyond the market that a rank would mean over a
@@ -113,8 +123,8 @@ func (f Forecaster) view(r company.Rank, g evidence.Grade, h domain.Horizon) com
 	return company.NewView(r, f.effects[claim{r.Premium(), h}], g)
 }
 
-// Record puts an outlook in the form that is kept for review.
-func Record(t domain.Ticker, day domain.Date, q domain.Quote, o company.Outlook) (domain.Forecast, error) {
+// Record puts an outlook in the form that is kept for review, beside the plain one.
+func Record(t domain.Ticker, day domain.Date, q domain.Quote, o, plain company.Outlook) (domain.Forecast, error) {
 	level, err := domain.NewProbability(rangeLevel)
 	if err != nil {
 		return domain.Forecast{}, err
@@ -123,7 +133,15 @@ func Record(t domain.Ticker, day domain.Date, q domain.Quote, o company.Outlook)
 	if err != nil {
 		return domain.Forecast{}, err
 	}
-	return domain.NewForecast(t, day, q, o.Horizon(), Version, o.Return(), i, o.Gains(), o.BeatsMarket())
+	average, err := plain.Range(level)
+	if err != nil {
+		return domain.Forecast{}, err
+	}
+	basis, err := domain.NewBasis(Version, o.Method(), average)
+	if err != nil {
+		return domain.Forecast{}, err
+	}
+	return domain.NewForecast(t, day, q, o.Horizon(), basis, o.Return(), i, o.Gains(), o.BeatsMarket())
 }
 
 // Direction is the way a score or a lean points.

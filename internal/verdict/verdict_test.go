@@ -23,6 +23,13 @@ func quote(t *testing.T, day string, usd float64) domain.Quote {
 	return domain.NewQuote(must[domain.Date](t)(domain.ParseDate(day)), must[domain.Price](t)(domain.NewPrice(usd)))
 }
 
+// average is the basis of a forecast by the plain average, whose range is -20% to +30%.
+func average(t *testing.T, level domain.Probability) domain.Basis {
+	t.Helper()
+	plain := must[domain.Interval](t)(domain.NewInterval(-0.2, 0.3, level))
+	return must[domain.Basis](t)(domain.NewBasis("1", "past-average", plain))
+}
+
 // year is a horizon of forecasts kept from before, which are still judged.
 func year(t *testing.T) domain.Horizon {
 	t.Helper()
@@ -33,7 +40,7 @@ func TestVerdicts(t *testing.T) {
 	half := must[domain.Probability](t)(domain.NewProbability(0.5))
 	made := quote(t, "2020-06-30", 100)
 	f := must[domain.Forecast](t)(domain.NewForecast(
-		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, year(t), "1", 0.05,
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, year(t), average(t, half), 0.05,
 		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
 	for name, c := range map[string]struct {
 		today  string
@@ -63,7 +70,7 @@ func TestTheFirstPriceDoesNotSettleAMonth(t *testing.T) {
 	half := must[domain.Probability](t)(domain.NewProbability(0.5))
 	made := quote(t, "2020-06-30", 100)
 	f := must[domain.Forecast](t)(domain.NewForecast(
-		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, domain.OneMonth, "1", 0.05,
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, domain.OneMonth, average(t, half), 0.05,
 		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
 	if got := verdict.On(f, []domain.Quote{made}, made.Day().AddMonths(3)); got.State() != verdict.NoPrice {
 		t.Errorf("got %+v, want no price", got)
@@ -74,10 +81,36 @@ func TestTheFirstPriceDoesNotSettleAMonth(t *testing.T) {
 func TestASplitDoesNotChangeTheVerdict(t *testing.T) {
 	half := must[domain.Probability](t)(domain.NewProbability(0.5))
 	f := must[domain.Forecast](t)(domain.NewForecast(
-		must[domain.Ticker](t)(domain.NewTicker("EXM")), quote(t, "2020-06-30", 100).Day(), quote(t, "2020-06-30", 100), year(t), "1", 0.05,
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), quote(t, "2020-06-30", 100).Day(), quote(t, "2020-06-30", 100), year(t), average(t, half), 0.05,
 		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
 	restated := []domain.Quote{quote(t, "2020-06-30", 50), quote(t, "2021-06-30", 55)}
 	if growth, _ := verdict.On(f, restated, restated[1].Day()).Growth(); math.Abs(growth-0.1) > 1e-9 {
 		t.Errorf("growth = %v, want 0.1", growth)
+	}
+}
+
+// With a range of 50%, a miss costs four times its size.
+func TestMethodsAreScoredBesideThePlainAverage(t *testing.T) {
+	half := must[domain.Probability](t)(domain.NewProbability(0.5))
+	made := quote(t, "2020-06-30", 100)
+	f := must[domain.Forecast](t)(domain.NewForecast(
+		must[domain.Ticker](t)(domain.NewTicker("EXM")), made.Day(), made, year(t), average(t, half), 0.05,
+		must[domain.Interval](t)(domain.NewInterval(-0.1, 0.2, half)), half, half))
+	var tallies verdict.Tallies
+	for _, usd := range []float64{110, 125} { // within both ranges, then only within the plain one
+		later := quote(t, "2021-06-30", usd)
+		tallies.Add(f, verdict.On(f, []domain.Quote{made, later}, later.Day()))
+	}
+	tallies.Add(f, verdict.Verdict{}) // one that waits does not count
+	all := tallies.All()
+	if len(all) != 1 || all[0].Judged() != 2 {
+		t.Fatalf("got %+v, want one group of two", all)
+	}
+	own, plain := all[0].Score()
+	if math.Abs(own-(0.3+0.3+4*0.05)/2) > 1e-9 || math.Abs(plain-0.5) > 1e-9 {
+		t.Errorf("scores %v and %v, want 0.4 and 0.5", own, plain)
+	}
+	if own, plain := all[0].Inside(); own != 0.5 || plain != 1 {
+		t.Errorf("inside %v and %v, want a half and all", own, plain)
 	}
 }

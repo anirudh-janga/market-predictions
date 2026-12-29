@@ -83,6 +83,9 @@ func (s State) past() item {
 	}
 	summary := fmt.Sprintf("%d waiting · %d judged · %d inside their range · %d due without a price", r.Waiting, r.Judged, r.Inside, r.NoPrice)
 	out.children = []item{{id: "summary", title: summary, detail: []string{r.Note}}}
+	if len(r.Scores) > 0 {
+		out.children = append(out.children, scores(r.Scores))
+	}
 	for _, f := range r.Items {
 		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Ticker })
 		if i < 0 {
@@ -101,10 +104,23 @@ func (s State) past() item {
 	return out
 }
 
+// scores compares methods. Lower scores are better.
+func scores(all []app.Score) item {
+	out := item{id: "scores", title: "How the methods did"}
+	for _, s := range all {
+		out.detail = append(out.detail,
+			fmt.Sprintf("%s · %s · version %s · %d judged", s.Horizon, s.Method, s.Version, s.Judged),
+			fmt.Sprintf("  in range %s · score %.1f", present.Chance(s.Inside), 100*s.Score),
+			fmt.Sprintf("  plain average, same forecasts · in range %s · score %.1f", present.Chance(s.PlainInside), 100*s.PlainScore))
+	}
+	out.detail = append(out.detail, "", "Ranges are meant to hold 80% of the time. The score is lower for ranges that are narrower and right. Forecasts of neighbouring days share most of their outcome, so many of them can still be little evidence.")
+	return out
+}
+
 func forecast(f app.Result, note string) item {
 	out := item{
 		title: fmt.Sprintf("%s · due %s", f.Outlook.Horizon, f.Due), status: tree.Empty, notes: []string{"made " + f.Made + " · " + f.Status},
-		detail: []string{"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High)},
+		detail: []string{"Range · " + present.Percent(f.Outlook.Low) + " to " + present.Percent(f.Outlook.High), "Made with · " + f.Method + ", version " + f.Version},
 	}
 	if f.Growth != nil && f.Inside != nil {
 		out.status = map[bool]tree.Status{true: tree.Ready, false: tree.Failed}[*f.Inside]

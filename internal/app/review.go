@@ -156,7 +156,22 @@ type Review struct {
 	Inside  int      `json:"inside_range"`
 	Waiting int      `json:"waiting"`
 	NoPrice int      `json:"due_without_price"` // often a company that failed or was bought
+	Scores  []Score  `json:"scores"`
 	Items   []Result `json:"forecasts"`
+}
+
+// Score says how the judged forecasts made with one method did, beside ranges that follow from
+// the average movement alone, for the same shares and days. Scores are in units of return and
+// reward ranges that are both narrow and right; lower is better.
+type Score struct {
+	Horizon     string  `json:"horizon"`
+	Version     string  `json:"version"`
+	Method      string  `json:"method"`
+	Judged      int     `json:"judged"`
+	Inside      float64 `json:"share_inside_range"`
+	Score       float64 `json:"range_score"`
+	PlainInside float64 `json:"share_inside_plain_average_range"`
+	PlainScore  float64 `json:"plain_average_range_score"`
 }
 
 // Result is one forecast and, once due, its outcome.
@@ -165,6 +180,8 @@ type Result struct {
 	Made    string   `json:"made"`
 	Due     string   `json:"due"`
 	Outlook Outlook  `json:"forecast"`
+	Version string   `json:"version"`
+	Method  string   `json:"method"`
 	Status  string   `json:"status"`
 	Growth  *float64 `json:"price_growth,omitempty"` // over the whole horizon, once due
 	Inside  *bool    `json:"inside_range,omitempty"`
@@ -190,6 +207,7 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 		Notice: Notice,
 		Note:   "Judged on the share price alone. Forecasts include dividends, which the price does not, so growth looks slightly low. Forecasts due without a price are often of companies that failed: leaving them out would flatter the record.",
 	}
+	var tallies verdict.Tallies
 	prices := map[domain.Ticker][]domain.Quote{} // there can be thousands of forecasts for a company
 	for _, f := range forecasts {
 		t := f.Ticker()
@@ -198,13 +216,24 @@ func (s forecasts) Review(ctx context.Context) (Review, error) {
 				return Review{}, err
 			}
 		}
-		out.add(f, verdict.On(f, prices[t], s.clock.today()))
+		v := verdict.On(f, prices[t], s.clock.today())
+		tallies.Add(f, v)
+		out.add(f, v)
+	}
+	for _, t := range tallies.All() {
+		out.Scores = append(out.Scores, score(t))
 	}
 	return out, nil
 }
 
+func score(t verdict.Tally) Score {
+	inside, plainInside := t.Inside()
+	own, plain := t.Score()
+	return Score{t.Horizon.String(), t.Version, t.Method, t.Judged(), inside, own, plainInside, plain}
+}
+
 func (r *Review) add(f domain.Forecast, v verdict.Verdict) {
-	out := Result{Ticker: f.Ticker().String(), Made: f.Made().String(), Due: f.Due().String(), Outlook: outlook(f)}
+	out := Result{Ticker: f.Ticker().String(), Made: f.Made().String(), Due: f.Due().String(), Version: f.Version(), Method: f.Method(), Outlook: outlook(f)}
 	switch v.State() {
 	case verdict.Judged:
 		growth, _ := v.Growth()

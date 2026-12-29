@@ -24,6 +24,8 @@ Start with: "An experiment, for fun. Not financial advice."
 Then, in a few lines:
 - what was updated and what failed, with each company in `failed` and its reason;
 - forecasts judged since last time, inside or outside their range, and any due without a price;
+- `scores`, if there are any: whether each method beat the plain average. Lower is better, and a few
+  dozen forecasts of neighbouring days prove nothing;
 - each company's range for the quarter. Do not call a change from yesterday meaningful: most
   daily changes are noise.
 

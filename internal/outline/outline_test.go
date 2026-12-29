@@ -36,7 +36,7 @@ func state() outline.State {
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 1}, Horizon: "1 month", Grade: "D", GradeText: "not supported"},
 			{Finding: evidence.Finding{Study: "risk", Model: "garch", Months: 3}, Horizon: "3 months", Grade: "D", GradeText: "not supported"},
 		}},
-		Review: app.Review{Waiting: 1, Judged: 1, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Horizon: "1 month"}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
+		Review: app.Review{Waiting: 1, Judged: 1, Scores: []app.Score{{Horizon: "1 month", Version: "3", Method: "three-windows", Judged: 9, Inside: 0.78, Score: 0.2, PlainInside: 0.89, PlainScore: 0.25}}, Items: []app.Result{{Ticker: "EXM", Made: "2024-01-01", Outlook: app.Outlook{Horizon: "1 month"}, Due: "2025-01-01", Growth: &growth, Inside: &inside}, {Ticker: "EXM", Due: "2027-01-01"}}},
 		Status: app.Status{
 			Sources: []app.Source{
 				{Refreshed: app.Refreshed{Dataset: "Shiller", Added: 3}, Tried: "2026-06-30", Updated: "2026-06-30"},
@@ -116,6 +116,7 @@ func TestWhatItemsHold(t *testing.T) {
 		"evidence/us-market/agents/note 1": {"Rates rose.", "Again.", "source · https://example.com"},
 		"evidence/garch/3 months":          {"Not run on the held-back data"},
 		"past/EXM/2024-01-01 1 month":      {"made 2024-01-01", "Price growth · +3.0%"},
+		"past/scores":                      {"1 month · three-windows · version 3 · 9 judged", "in range 78% · score 20.0", "in range 89% · score 25.0"},
 		"data/EXM prices":                  {"no answer", "Last updated · 2026-06-18"},
 		"data/Shiller":                     {"Updated · 2026-06-30"},
 		"data/NEW prices":                  {"Not downloaded yet"},

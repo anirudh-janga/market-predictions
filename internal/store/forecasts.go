@@ -15,12 +15,13 @@ func (s *Store) SaveForecasts(ctx context.Context, forecasts []domain.Forecast) 
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		for _, f := range forecasts {
 			result, err := tx.ExecContext(ctx,
-				`INSERT INTO forecast (ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+				`INSERT INTO forecast (ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats, method, plain_low, plain_high)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 				f.Ticker().String(), f.Made().String(), f.Horizon().Months(), f.Version(),
 				f.Quote().Day().String(), f.Quote().Price().USD(), f.Return(),
 				f.Range().Low(), f.Range().High(), f.Range().Level().Float(),
-				f.Gains().Float(), f.BeatsMarket().Float())
+				f.Gains().Float(), f.BeatsMarket().Float(),
+				f.Method(), f.Plain().Low(), f.Plain().High())
 			if err != nil {
 				return err
 			}
@@ -41,7 +42,8 @@ func (s *Store) SaveForecasts(ctx context.Context, forecasts []domain.Forecast) 
 // Forecasts returns every forecast kept, oldest first.
 func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats
+		`SELECT ticker, made, months, version, priced, usd, middle, low, high, level, gains, beats,
+			method, coalesce(plain_low, low), coalesce(plain_high, high)
 		 FROM forecast ORDER BY made, ticker, months, version`)
 	if err != nil {
 		return nil, fmt.Errorf("load forecasts: %w", err)
@@ -51,7 +53,8 @@ func (s *Store) Forecasts(ctx context.Context) ([]domain.Forecast, error) {
 	for rows.Next() {
 		var r forecastRow
 		if err := rows.Scan(&r.ticker, &r.made, &r.months, &r.version, &r.priced, &r.usd,
-			&r.middle, &r.low, &r.high, &r.level, &r.gains, &r.beats); err != nil {
+			&r.middle, &r.low, &r.high, &r.level, &r.gains, &r.beats,
+			&r.method, &r.plainLow, &r.plainHigh); err != nil {
 			return nil, fmt.Errorf("load forecasts: %w", err)
 		}
 		f, err := r.decode()
@@ -68,6 +71,8 @@ type forecastRow struct {
 	months                        int
 	usd, middle, low, high        float64
 	level, gains, beats           float64
+	method                        string
+	plainLow, plainHigh           float64
 }
 
 func (r forecastRow) decode() (domain.Forecast, error) {
@@ -85,7 +90,15 @@ func (r forecastRow) decode() (domain.Forecast, error) {
 	if err != nil {
 		return domain.Forecast{}, err
 	}
-	return domain.NewForecast(ticker, made, domain.NewQuote(priced, price), horizon, r.version, r.middle, interval, gains, beats)
+	plain, err := domain.NewInterval(r.plainLow, r.plainHigh, level)
+	if err != nil {
+		return domain.Forecast{}, err
+	}
+	basis, err := domain.NewBasis(r.version, r.method, plain)
+	if err != nil {
+		return domain.Forecast{}, err
+	}
+	return domain.NewForecast(ticker, made, domain.NewQuote(priced, price), horizon, basis, r.middle, interval, gains, beats)
 }
 
 // decoder keeps the first error, so that a row of many columns can be read in one go.

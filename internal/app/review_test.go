@@ -36,6 +36,9 @@ func TestReviewJudgesOnlyWhatIsDue(t *testing.T) {
 	if late, err := s.Review(ctx); err != nil || late.NoPrice != 1 || late.Judged != 1 {
 		t.Errorf("years after the last price: %+v, %v; want one forecast due without a price", late, err)
 	}
+	if len(after.Scores) != 1 || after.Scores[0].Judged != 1 || after.Scores[0].Method != "past-average" || after.Scores[0].Score != after.Scores[0].PlainScore {
+		t.Errorf("scores = %+v; want one, equal to the plain average that made it", after.Scores)
+	}
 	r := after.Items[0]
 	if want := 1/a.Price - 1; r.Growth == nil || *r.Growth-want > 1e-9 || want-*r.Growth > 1e-9 {
 		t.Errorf("growth = %v, want %v", r.Growth, want)
