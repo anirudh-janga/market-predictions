@@ -77,7 +77,8 @@ func finding(f app.Finding) item {
 func (s State) past() item {
 	r := s.Review
 	out := item{id: Past, title: "Past forecasts"}
-	if len(r.Items) == 0 {
+	opinions, some := views(r.Views)
+	if len(r.Items) == 0 && !some {
 		out.detail = []string{"No forecasts yet. The first analysis of a stock each day keeps one here, which is judged when it falls due."}
 		return out
 	}
@@ -85,6 +86,9 @@ func (s State) past() item {
 	out.children = []item{{id: "summary", title: summary, detail: []string{r.Note}}}
 	if len(r.Scores) > 0 {
 		out.children = append(out.children, scores(r.Scores))
+	}
+	if some {
+		out.children = append(out.children, opinions)
 	}
 	for _, f := range r.Items {
 		i := slices.IndexFunc(out.children, func(i item) bool { return i.id == f.Ticker })
@@ -102,6 +106,25 @@ func (s State) past() item {
 		out.children[i].children = append(out.children[i].children, one)
 	}
 	return out
+}
+
+// views says what prices did after the opinions of agents. It reports false if there are none.
+func views(all []app.View) (item, bool) {
+	out, some := item{id: "views", title: "How the agents' views did"}, false
+	for _, v := range all {
+		line := fmt.Sprintf("%s · %d judged", v.Lean, v.Judged)
+		if v.Gained != nil && v.Growth != nil {
+			line += fmt.Sprintf(" · %s gained · %s on average", present.Chance(*v.Gained), present.Percent(*v.Growth))
+		}
+		line += fmt.Sprintf(" · %d waiting", v.Waiting)
+		if v.NoPrice > 0 {
+			line += fmt.Sprintf(" · %d due without a price", v.NoPrice)
+		}
+		out.detail = append(out.detail, line)
+		some = some || v.Judged+v.Waiting+v.NoPrice > 0
+	}
+	out.detail = append(out.detail, "", "Each is judged on the price three months later. If agents can tell, stocks do better after bullish than after bearish. A gain after bullish alone proves little, because share prices tend to rise.")
+	return out, some
 }
 
 // scores compares methods. Lower scores are better.

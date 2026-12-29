@@ -48,7 +48,8 @@ Each stock shows one word for the next three months: **bullish** (more likely to
 news, which you start by pressing `g`. It says neutral until an agent has looked, and again
 once a view is three months old.
 
-**Nothing has tested yet whether these views are any good.** The word does not come from the
+**Nothing has tested yet whether these views are any good.** The app checks each one against the price
+three months later, under **Past forecasts**. The word does not come from the
 calculations below, because none of them could tell which way a price goes, and it does not change them.
 
 ### The chances

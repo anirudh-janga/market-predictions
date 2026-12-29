@@ -45,20 +45,25 @@ func (v Verdict) Inside() bool { return v.inside }
 // known today, oldest first. The price at the start is looked up among them again, because a
 // split since then restates it.
 func On(f domain.Forecast, prices []domain.Quote, today domain.Date) Verdict {
-	if today.Before(f.Due()) {
-		return Verdict{}
+	state, growth := settle(f.Quote().Day(), f.Due(), prices, today)
+	return Verdict{state, growth, state == Judged && within(f.Range(), f.Horizon(), growth)}
+}
+
+// settle returns the growth of the price from one day to another, once it is certain.
+func settle(from, due domain.Date, prices []domain.Quote, today domain.Date) (State, float64) {
+	if today.Before(due) {
+		return Waiting, 0
 	}
-	complete := len(prices) > 0 && !prices[len(prices)-1].Day().Before(f.Due())
-	if !complete && today.DaysSince(f.Due()) <= waitDays {
-		return Verdict{}
+	complete := len(prices) > 0 && !prices[len(prices)-1].Day().Before(due)
+	if !complete && today.DaysSince(due) <= waitDays {
+		return Waiting, 0
 	}
-	first, okFirst := priceOn(prices, f.Quote().Day())
-	last, okLast := priceOn(prices, f.Due())
+	first, okFirst := priceOn(prices, from)
+	last, okLast := priceOn(prices, due)
 	if !okFirst || !okLast {
-		return Verdict{state: NoPrice}
+		return NoPrice, 0
 	}
-	growth := last/first - 1
-	return Verdict{Judged, growth, within(f.Range(), f.Horizon(), growth)}
+	return Judged, last/first - 1
 }
 
 // priceOn returns the last price up to a day, if there is one from the week before it.

@@ -25,6 +25,7 @@ type forecastStore interface {
 	Quotes(ctx context.Context, t domain.Ticker, until domain.Date) ([]domain.Quote, error)
 	SaveForecasts(ctx context.Context, forecasts []domain.Forecast) (int, error)
 	Forecasts(ctx context.Context) ([]domain.Forecast, error)
+	AllOpinions(ctx context.Context) ([]domain.Opinion, error)
 }
 
 // forecasts holds the use cases that make forecasts, compare them, and judge them later.
