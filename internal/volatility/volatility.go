@@ -15,6 +15,8 @@ const (
 	Months    = 60 // that a forecast looks back on
 	MinMonths = 24 // for a company with a shorter past
 	decay     = 0.53
+
+	tradingDays = 252 // in a year
 )
 
 // The features, each ½·log of a recent variance over the average of the whole past.
@@ -72,9 +74,11 @@ func (p Past) Change(later []float64) float64 { return p.against(stats.Mean(late
 
 // Expected returns the yearly standard deviation that a forecast of Change means.
 func (p Past) Expected(change float64) float64 {
-	const tradingDays = 252
 	return math.Exp(change) * math.Sqrt(p.Average()*tradingDays)
 }
+
+// ChangeTo is the inverse of Expected: the change that a yearly standard deviation means.
+func (p Past) ChangeTo(yearly float64) float64 { return p.against(yearly * yearly / tradingDays) }
 
 // Features returns what the models learn from.
 func (p Past) Features() map[model.Feature]float64 {
