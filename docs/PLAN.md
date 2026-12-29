@@ -249,6 +249,11 @@ analysis is what the user starts.
 | 54 | Details in the tree | Everything about a stock, and any other item, opens below it in the tree; long text can be scrolled; there is no separate page |
 | 55 | Prices from a documented service | The user pastes a free token once, in the interface; it is checked, kept in a file only they can read, and shown nowhere; prices are adjusted for splits only |
 | 56 | Python without a step by the user | Without uv, the program downloads a fixed version of it, checks its hash and uses that; the calculations then run |
+| 57 | Registration at one month and one quarter | Horizons, a volatility study and its use are fixed before any result |
+| 58 | Forecasts up to a quarter | One month and one quarter replace one, three and five years everywhere; forecasts kept before stay readable and are still judged |
+| 59 | Tests at the new horizons | Every result published, failures included; the holdout is run once |
+| 60 | Range from recent movements | A company's range uses the volatility model that passed, or the average if none did |
+| 61 | Score of past forecasts | Each forecast records its method and version; the record compares versions and the plain average on the same prices |
 
 ## Not planned
 

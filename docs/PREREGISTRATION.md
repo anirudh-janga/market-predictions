@@ -189,3 +189,71 @@ their figures.
 **Simulation of prices.** The program can also simulate paths of a company's price from its own
 past. That is a picture of assumptions and not a tested forecast. It is always marked as
 untested, is not kept as a forecast, and never changes one.
+
+### 2026-12-29: one month and one quarter
+
+Written before its code and before any result at these horizons. The program stops forecasting
+one, three and five years ahead, because its user finds that no use. H is now **1 or 3 months**.
+One week is left out: the figures behind the return studies are monthly. The results at one to
+five years stay in [EVIDENCE.md](EVIDENCE.md) as published.
+
+**What is already known.** The author has seen the results at long horizons, holdout included,
+and knows from the literature that volatility persists over months, and that momentum was strong
+before 2007 and weak after. The daily returns below have not been used in this project before.
+Only their first rows were looked at, to learn the layout of the files.
+
+**Returns, tested again: M1 to M6, X1 to X6 and C1.** As registered, except:
+
+- The market outcome is the total return of US stocks **before inflation**, from Ken French's
+  month-end returns, from 1926-07. Shiller's monthly average prices understate movements over
+  one month. His figures still give the features of M1 to M3, with the same delays. No month is
+  skipped, because the outcome starts after the month whose average is the last price used.
+- **Economic test.** It has no horizon, and its results are known: only profitability earned
+  more than the market after assumed costs. A premium with a loss there is graded D whatever its
+  R² is. This decides against the other five in advance, and their R² is reported all the same.
+- One company is assumed to keep the whole of a premium for up to a quarter. This is a
+  judgement, as before.
+
+**Not tested again:** R1 to R3. Their outcome, the standard deviation of monthly returns, does
+not exist for one month and says little for three. The study below takes their place.
+
+**Volatility, a new study.** Its question is whether recent movements tell how much a price will
+move next, better than the plain average over five years that the program uses today.
+
+- **Data.** Daily value-weighted returns of Ken French's 49 industry portfolios, and of the US
+  market, from 1926-07. They stand in for single companies, for which there is no data without
+  survivorship. A month's variance is the mean squared daily log return. A month with fewer than
+  15 days of data for a portfolio is missing.
+- **Notation.** A(n) is the average of the last n months' variances. E is their weighted average
+  over 60 months, in which each month counts 0.53 times the one after it. This is close to the
+  factor of 0.97 a day that RiskMetrics uses for monthly forecasts.
+- **Outcome.** ½·log(average variance of the next H months / A(60)), so that figures of any
+  portfolio or company are comparable. A case needs 60 months, all above zero.
+- **Fitting.** Least squares with a constant, over all portfolios together, without shrinkage
+  or tuning.
+
+| ID | Model | Features | Claim |
+|---|---|---|---|
+| Baseline | `five-year-average` | None: a constant times A(60) | |
+| V1 | `ewma` | ½·log(E / A(60)) | Error falls |
+| V2 | `three-windows` | ½·log(A(1)/A(60)), ½·log(A(3)/A(60)), ½·log(A(12)/A(60)); the idea of Corsi's HAR model (2009) | Error falls |
+
+**Procedure and grades.** As registered, except:
+
+- Bootstrap blocks are 12 months at both horizons, because calm and wild periods last longer
+  than H.
+- Holm's correction covers all tests of a study at the two new horizons.
+- **Holdout.** Forecasts from 2007-01. It is run once, and only for tests that pass
+  development. The grade is at most C, until 60 months of data dated after today exist. This is
+  stricter than the five blocks asked for above, which would be over in a few months.
+
+**Use in a forecast.** A premium graded C has the registered weight. The volatility model sets
+only how wide the range is. If one is graded C at a horizon, it replaces the average there in
+full. If both are, the one with the higher R² in development is used. A company's own past
+variances are put into the fitted model, with months of 21 trading days that end on the day of
+the forecast, and as many of the 60 as it has, at least 24.
+
+**Reported, not graded.** For the same portfolios in the holdout: how often the 80% range of
+the return over H months held the outcome, and the mean interval score of Gneiting and Raftery
+(2007), which rewards ranges that are both narrow and right. Ranges are normal around the
+market's past mean return. Those of the baseline and of each model that passed are compared.
