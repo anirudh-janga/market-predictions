@@ -162,8 +162,8 @@ will call the worker for it.
 ╭──────────────────────────────────────────────────────────────╮
 │ An experiment, for fun. Not financial advice; ... · n folds  │
 ╰──────────────────────────────────────────────────────────────╯
-market · ● data updated today · ● worker ready
 1 My stocks 2 · 2 Catalog · 3 Past forecasts · 4 Evidence · 5 Data
+● data updated today · ● worker ready
 
 ▌ ▾ ● IBM · INTERNATIONAL BUSINESS MACHINES CORP
 ▌   neutral · an agent's view of 2026-12-28, untested
@@ -286,6 +286,7 @@ analysis is what the user starts.
 | 80 | Header and key help in the look of career-os | The program and its health on one line; tabs with counts, the current one marked without colour; one line of keys for what is selected, and `?` for all |
 | 81 | Filter | `/` narrows the current tab with each letter typed, also to items inside closed ones; each tab keeps its own filter |
 | 82 | Notice as a banner | A box sets the notice apart; one key folds it to a line that still says "Not financial advice"; each start shows it in full |
+| 83 | Status under the tabs | The health of the data and the worker shows below the tabs, not above them |
 
 ## Not planned
 

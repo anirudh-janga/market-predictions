@@ -49,7 +49,7 @@ func block(text string, width, height int) string {
 const roomy = 18
 
 func (m Model) top() string {
-	lines := []string{m.notice(), m.header(), m.tabBar()}
+	lines := []string{m.notice(), m.tabBar(), m.health()}
 	if m.height >= roomy {
 		lines = append(lines, "")
 	}
@@ -71,9 +71,9 @@ func (m Model) notice() string {
 	}
 }
 
-// header names the program and says how its data and worker are.
-func (m Model) header() string {
-	parts := []string{m.styles.brand.Render("market")}
+// health says how the data and the worker are.
+func (m Model) health() string {
+	var parts []string
 	for _, f := range m.state.Health() {
 		text := m.styles.quiet.Render(f.Text)
 		if f.Status != tree.None {

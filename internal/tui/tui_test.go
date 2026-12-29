@@ -243,7 +243,7 @@ func (s *screen) shows(wanted ...string) {
 
 func TestOpeningShowsTheStocksWithTheirPredictions(t *testing.T) {
 	s := open(t)
-	s.shows("market · ○ data not updated yet", "1 My stocks 2 · 2 Catalog · 3 Past forecasts · 4 Evidence · 5 Data", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
+	s.shows("4 Evidence · 5 Data\n○ data not updated yet", "1 My stocks 2 · 2 Catalog · 3 Past forecasts", "✗ BAD · Bad Corp", "no prediction · enter shows why", "● EXM · Example Corp", "$12.50",
 		"neutral · no agent has looked yet")
 }
 

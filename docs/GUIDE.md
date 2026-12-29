@@ -117,7 +117,7 @@ interface only, not that of an agent.
 
 Importing a file of prices does not count as an update of the data.
 
-The line under the notice says how old the data is, counted from the last successful update of
+The line under the tabs says how old the data is, counted from the last successful update of
 the source that has waited longest, and how many sources failed last time. It also shows the
 worker, which runs the calculations and starts when one first needs it. "Not available" means
 that Python or uv is missing and could not be downloaded, and "failed" that the worker stopped.
