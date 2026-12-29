@@ -60,7 +60,7 @@ func (service) CalculateAll(_ context.Context, subject string, _ ...string) (don
 	return []app.Calculation{{
 		Notice: app.Notice, Title: "Average return", Subject: subject, Evidence: "describes the past",
 		Lines: []app.Line{{Label: "Average", Text: "7.5% a year"}}, Figures: map[string]any{"mean": 0.006},
-	}}, []string{"chaos: too few months"}
+	}}, []string{"simulation: too few months"}
 }
 func (s service) Calculations(ctx context.Context, subject string) ([]app.Calculation, error) {
 	done, _ := s.CalculateAll(ctx, subject)

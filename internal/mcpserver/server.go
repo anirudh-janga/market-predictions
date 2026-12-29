@@ -44,7 +44,7 @@ compare_companies. If refresh_data reports no prices, download closing prices fr
 that allows it, or ask the user for a CSV file, and pass the file's path to import_prices_file.
 Do not make prices up.
 
-list_calculations and run_calculations cover statistics, volatility, chaos measures and
+list_calculations and run_calculations cover the average return, volatility and
 simulations. add_note keeps what you found elsewhere, with its source, and add_opinion your own
 conclusion. None of them changes a forecast.`
 

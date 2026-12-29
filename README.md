@@ -24,7 +24,7 @@ app then downloads its data, runs the calculations and makes a prediction. Press
 to open it in place: the prediction shows first, and below it are what each model says and the
 evidence for it, fair value, risk and what is not known, each to open in turn. While it is open, the app brings every stock
 up to date once a day by itself. For a company outside the catalog, press `a` and type its
-ticker and SEC number, such as `KO 21344`. Volatility, chaos measures and simulations are
+ticker and SEC number, such as `KO 21344`. Average returns, volatility and simulations are
 calculated in Python, which the app sets up on first use with [uv](https://docs.astral.sh/uv/).
 
 Share prices need one step from you: a free account at [Tiingo](https://www.tiingo.com), whose token

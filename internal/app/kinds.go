@@ -46,42 +46,6 @@ func expectedVolatility(ctx context.Context, c Calculator, s sample) ([]Line, ma
 	return withFigures(lines, got)
 }
 
-func chaosMeasures(ctx context.Context, c Calculator, s sample) ([]Line, map[string]any, error) {
-	entropy, err := c.PermutationEntropy(ctx, compute.EntropyInput{Values: s.Returns, Order: 4})
-	if err != nil {
-		return nil, nil, err
-	}
-	sizes := make([]float64, len(s.Returns))
-	for i, x := range s.Returns {
-		sizes[i] = math.Abs(x)
-	}
-	memory, err := c.LongMemory(ctx, compute.MemoryInput{Values: sizes, Boxes: []int{8, 10, 12, 15, 20, 24, 30}})
-	if err != nil {
-		return nil, nil, err
-	}
-	// The settings of the published test, which first scaled the returns by past volatility.
-	structure, err := c.Nonlinearity(ctx, compute.NonlinearityInput{
-		Values: s.Returns, Dimension: 3, Exclude: 12, Neighbours: 10, Steps: 6, Surrogates: 199, Seed: 1,
-	})
-	if err != nil {
-		return nil, nil, err
-	}
-	verdict := "none found beyond linear correlation"
-	if structure.PValue < 0.05 {
-		verdict = "found, which changing volatility can also cause"
-	}
-	lines := []Line{
-		{"Order", fmt.Sprintf("entropy %.3f, where 1 is pure noise", entropy.Entropy)},
-		{"Memory", fmt.Sprintf("exponent %.2f for the size of moves, where 0.5 is none", memory.Exponent)},
-		{"Structure", fmt.Sprintf("%s (p %s)", verdict, chance(structure.PValue))},
-	}
-	return withFigures(lines, struct {
-		compute.Entropy
-		compute.Memory
-		compute.Nonlinearity
-	}{entropy, memory, structure})
-}
-
 func simulatedPaths(ctx context.Context, c Calculator, s sample) ([]Line, map[string]any, error) {
 	const paths, seed = 10_000, 1
 	got, err := c.Simulation(ctx, compute.SimulationInput{
