@@ -258,6 +258,11 @@ analysis is what the user starts.
 | 62 | Score of past forecasts | Each forecast records its method and version; the record compares versions and the plain average on the same prices |
 | 63 | One outlook, three months ahead | A stock shows the prediction for a quarter alone; the one for a month is saved and scored |
 | 64 | Failed models removed | Market timing, combinations, crowding, chaos measures and GARCH on stocks are gone, with the downloads only they used; their results stay in the evidence; forecasts are the same as before |
+| 65 | Registration of a weighted blend with Chronos-3 | Inputs, weights, the tests and the rule for using the blend are fixed before any result |
+| 66 | Chronos-3 in Python | It runs in a process of its own at a fixed revision; its forecast for one series does not depend on the others; without it, everything else works |
+| 67 | Test of the blend | Results published, also if it fails; months that Chronos-3 cannot have seen are shown alone |
+| 68 | Blend in the forecasts | Any number of methods; each one's own number is saved; the range uses the blend only if it passed |
+| 69 | Weights from the record | Weights follow the registered formula from judged forecasts, and are shown |
 
 ## Not planned
 

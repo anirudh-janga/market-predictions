@@ -257,3 +257,66 @@ the forecast, and as many of the 60 as it has, at least 24.
 the return over H months held the outcome, and the mean interval score of Gneiting and Raftery
 (2007), which rewards ranges that are both narrow and right. Ranges are normal around the
 market's past mean return. Those of the baseline and of each model that passed are compared.
+
+### 2026-12-29: a weighted blend, with Chronos-3
+
+Written before any forecast by Chronos-3 of the data below was made or seen. It was tried only on
+random numbers, to learn its interface and its speed. H is 1 or 3 months, as above.
+
+**The idea.** The size of a company's range comes from several methods at once, each with a
+weight. The direction of a price stays out of it: no method for that has passed, and adding noise
+with a small weight is still adding noise.
+
+**The blend.** A method gives one number for a share, a day and a horizon: the yearly standard
+deviation of daily returns that it expects, or nothing if it cannot say. The blend is their
+geometric mean, exp(Σ wᵢ·log vᵢ / Σ wᵢ), over the methods that have a number that day. So the
+weight of one that is missing goes to the others in proportion. A method enters with a starting
+weight from a dated entry like this one, chosen by a rule written before its test.
+
+**Chronos-3.** Amazon's `chronos-3-small`, revision
+`970fce788f2d59b637d65c748afc6e6ee580a14c`, used as published, without fine-tuning.
+
+- **Input:** the monthly variances of the volatility study, up to 60 and at least 24, each divided
+  by A(60). Nothing else: no dates, names or text.
+- **Output:** the median of the sum of the next H, from the model's own forecast of a sum. The
+  feature is c = ½·log(that median / H).
+- **Each series is forecast by itself.** By default the model lets the series in a batch inform one
+  another, which would let one month see a later one.
+- **V3 `chronos-3`:** least squares on c with a constant, fitted as V1 and V2 are.
+
+**What the past can show.** The model was trained on data up to **2025-01-15**. Its published list
+of sources names no share prices, but includes the M4 competition, which has financial series. So
+it may know something of any earlier month, and results on earlier months may flatter it. Only
+forecasts made from 2025-02 are free of this. They are few, about 20 months, and industries move
+together, so they can expose a bad method but cannot prove a good one. The outcomes since 2007
+have also been used once, for V1 and V2. Real proof can only come from forecasts saved from now on.
+
+| ID | Model | Definition | Claim |
+|---|---|---|---|
+| B1 | `blend` | (1 − w)·V2 + w·V3, on the scale of the outcome | Error below that of V2 alone |
+
+- **Weight w:** in each month, the one of {0.1, 0.2, 0.3, 0.4} with the least squared error in the
+  forecasts of V2 and V3 whose outcomes were public by then. It is 0.2 until 120 such months are
+  known. Ties go to the smaller. It stays below one half because Chronos-3 is to be the lesser
+  voice, and because its past results may flatter it.
+- **Baseline of this study:** V2, `three-windows`, which the program uses today. The error of V3
+  alone is reported and is not a test.
+- **Development:** outcomes that ended by 2006-12, with Holm's correction over the two horizons.
+- **Holdout:** forecasts from 2007-01, run once, only for a horizon that passes development. Those
+  made from 2025-02 are also reported alone.
+
+**When the blend is used.** At a horizon it replaces V2 for the range of a company if all three
+hold: corrected p < 0.05 in development, R² above zero since 2007, and R² above zero in the
+forecasts made from 2025-02. R² is against V2. The grade is at most C. If any fails, V2 stays, and
+the blend is saved and scored beside it all the same.
+
+**Weights that learn.** Every method's own number is saved with each forecast and scored when it is
+due by (log v − log of the standard deviation that followed)². Errors are averaged over the shares
+of a month, so a month counts once. For a method i, ρ is its mean error over that of V2, on the
+forecasts where both had a number, and n is the number of such months divided by H. Its weight is
+
+`starting weight · (24 + n) / (24 + n·ρ)`
+
+and then all are divided by their sum. V2 keeps its starting weight before that division. The 24
+makes the weights slow: at one month, a method with twice the error for a year loses a quarter of its
+weight.
